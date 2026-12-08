@@ -13,9 +13,9 @@
   "dependencies": {
     "@astrojs/check": "^0.9.12",
     "@astrojs/react": "^7.1.8",
-    "@astrojs/starlight": "^0.43.1",
+    "@astrojs/starlight": "^0.43.2",
     "@eekodigital/raster": "workspace:*",
-    "astro": "^7.4.11",
+    "astro": "^7.4.14",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "typescript": "^6.0.3"
@@ -23,8 +23,8 @@
   "devDependencies": {
     "@axe-core/playwright": "~4.13.0",
     "@emnapi/runtime": "^1.11.3",
-    "@playwright/test": "^1.65.0",
-    "@types/react": "^19.3.0",
+    "@playwright/test": "^1.65.2",
+    "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "world-atlas": "^2.0.2"
   }
