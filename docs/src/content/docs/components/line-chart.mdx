@@ -13,6 +13,7 @@ import {
   LineChartDenseDemo,
   LineChartReferenceDemo,
   LineChartFittedDemo,
+  LineChartDashDemo,
 } from "../../../components/LineChartDemo.tsx";
 
 ## Basic
@@ -51,6 +52,16 @@ The value axis starts at 0 by default. When values sit in a narrow band far from
   code={`<LineChart\n  series={[{ name: 'Price', data: [100, 104, 103, 109, 112, 108, 115] }]}\n  categories={['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']}\n  zero={false}\n  title="Daily price, fitted axis"\n/>`}
 >
   <LineChartFittedDemo client:load />
+</Example>
+
+## Dashed lines
+
+Colour alone can't tell two series apart for everyone (WCAG 1.4.1, use of colour). Give a series `dash: "dashed"` or `"dotted"` and the line and its legend swatch both carry the pattern. Dashed lines skip the draw-in animation.
+
+<Example
+  code={`<LineChart\n  series={[\n    { name: 'Buy', data: [100, 104, 103, 109, 112, 108, 115] },\n    { name: 'Sell', data: [98, 101, 100, 106, 109, 105, 111], dash: 'dashed' },\n  ]}\n  categories={['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']}\n  zero={false}\n  title="Buy and sell prices"\n/>`}
+>
+  <LineChartDashDemo client:load />
 </Example>
 
 ## Selection
@@ -174,7 +185,9 @@ See the <a href="/guides/accessibility/">Accessibility guide</a> for the shared 
         <code>LineSeries[]</code>
       </td>
       <td>
-        Required. <code>&#123; name, data: number[], color? &#125;</code>.
+        Required. <code>&#123; name, data: number[], color?, dash? &#125;</code>. <code>dash</code>{" "}
+        is
+        <code>"solid"</code> (default), <code>"dashed"</code> or <code>"dotted"</code>.
       </td>
     </tr>
     <tr>

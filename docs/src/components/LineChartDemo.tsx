@@ -140,3 +140,22 @@ export function LineChartFittedDemo() {
     />
   );
 }
+
+export function LineChartDashDemo() {
+  return (
+    <LineChart
+      series={[
+        { name: "Buy", data: [100, 104, 103, 109, 112, 108, 115], color: "var(--demo-accent)" },
+        {
+          name: "Sell",
+          data: [98, 101, 100, 106, 109, 105, 111],
+          color: "var(--demo-accent)",
+          dash: "dashed",
+        },
+      ]}
+      categories={["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]}
+      zero={false}
+      title="Buy and sell prices"
+    />
+  );
+}

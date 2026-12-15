@@ -1,6 +1,11 @@
 import { markerPath } from "../../utils/chart-math.js";
 
-export type ChartLegendItem = { label: string; color: string };
+export type ChartLegendItem = {
+  label: string;
+  color: string;
+  /** A `stroke-dasharray` for the swatch's line. */
+  dash?: string;
+};
 
 type ChartLegendProps = {
   items: ChartLegendItem[];
@@ -28,7 +33,9 @@ export function ChartLegend({ items, swatch = "line", marker = false }: ChartLeg
             aria-hidden="true"
             data-series={(i % 8) + 1}
           >
-            {line && <line x1={2} x2={14} y1={4} y2={4} stroke={item.color} />}
+            {line && (
+              <line x1={2} x2={14} y1={4} y2={4} stroke={item.color} strokeDasharray={item.dash} />
+            )}
             {marker ? (
               <path
                 className="raster-legend__marker"

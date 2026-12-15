@@ -34,10 +34,22 @@ import { markProps, useChart } from "../shared/use-chart.js";
 import type { MarkClick } from "../shared/use-chart.js";
 import { DenseOverlay } from "./DenseOverlay.js";
 
+/** How a line is drawn: unbroken, in dashes or in dots. */
+export type LineDash = "solid" | "dashed" | "dotted";
+
+// Dashes and dots (zero-length dashes) both use round caps, set in the stylesheet.
+const DASHES = { solid: undefined, dashed: "4 6", dotted: "0 4" };
+
 export type LineSeries = {
   name: string;
   data: number[];
   color?: string;
+  /**
+   * How the line is drawn: `"solid"` (default), `"dashed"` or `"dotted"`. The
+   * legend swatch repeats it, so series that differ only by colour can still
+   * be told apart.
+   */
+  dash?: LineDash;
 };
 
 type GridOption = "horizontal" | "vertical" | "both" | "none";
@@ -307,7 +319,11 @@ export function LineChart({
         series.length > 1 && (
           <ChartLegend
             marker
-            items={series.map((s, i) => ({ label: s.name, color: s.color ?? seriesColor(i) }))}
+            items={series.map((s, i) => ({
+              label: s.name,
+              color: s.color ?? seriesColor(i),
+              dash: DASHES[s.dash ?? "solid"],
+            }))}
           />
         )
       }
@@ -399,6 +415,7 @@ export function LineChart({
         {(stacked ? [...series].toReversed() : series).map((s, rawIdx) => {
           const si = stacked ? series.length - 1 - rawIdx : rawIdx;
           const color = s.color ?? seriesColor(si);
+          const dash = DASHES[s.dash ?? "solid"];
           // Each point carries its area baseline: the series below, or the x axis.
           const below = stacked && si > 0 && stackedData[si - 1];
           const points = pos[si].map((p, i) => ({
@@ -456,10 +473,12 @@ export function LineChart({
                 className={
                   isDense ? "raster-line__line raster-line__line--dense" : "raster-line__line"
                 }
+                // A dashed line needs its dasharray, so it can't draw in by dash offset.
+                data-dash={s.dash === "solid" ? undefined : s.dash}
                 style={
                   {
                     "--line-length": `${lineLength}`,
-                    strokeDasharray: `${lineLength}`,
+                    strokeDasharray: dash ?? `${lineLength}`,
                   } as React.CSSProperties
                 }
               />

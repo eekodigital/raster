@@ -5,6 +5,7 @@ import { focusedName, openTable, press, tableText, tabStops } from "../../test-u
 import { renderToString } from "react-dom/server";
 import { timeAxis } from "../../utils/time.js";
 import { LineChart } from "./LineChart.js";
+import type { LineSeries, ReferenceLine } from "./LineChart.js";
 
 const SERIES = [{ name: "Assessed", data: [10, 25, 40, 60, 86] }];
 const CATEGORIES = ["Week 1", "Week 2", "Week 3", "Week 4", "Week 5"];
@@ -934,7 +935,16 @@ describe("LineChart zero option", () => {
     return { ticks, values, plotHeight, pointYs, lo: Math.min(...values), hi: Math.max(...values) };
   }
 
-  const draw = (props: Partial<React.ComponentProps<typeof LineChart>>) =>
+  const draw = (
+    props: Partial<{
+      zero: boolean;
+      area: boolean;
+      stacked: boolean;
+      series: LineSeries[];
+      categories: string[];
+      referenceLines: ReferenceLine[];
+    }>,
+  ) =>
     render(
       <LineChart
         series={[{ name: "Price", data: [10000, 10500, 11200, 12500] }]}
@@ -1102,5 +1112,69 @@ describe("LineChart zero option", () => {
     const a = axis(container);
     expect(a.ticks.every((t) => t.y >= -1e-6 && t.y <= a.plotHeight + 1e-6)).toBe(true);
     screen.getByRole("img", { name: /^Price, a: 10000/ });
+  });
+});
+
+describe("LineChart dash option", () => {
+  const dashed = [
+    { name: "Buy", data: [5, 10, 15], dash: "dashed" as const },
+    { name: "Sell", data: [1, 2, 3], dash: "dotted" as const },
+    { name: "Mid", data: [3, 4, 5] },
+  ];
+  const lines = (c: HTMLElement) => [...c.querySelectorAll("path.raster-line__line")];
+  const swatches = (c: HTMLElement) => [...c.querySelectorAll("svg.raster-legend__swatch line")];
+
+  it("draws a dashed or dotted line with a dash pattern, and solid lines without one", () => {
+    const { container } = render(<LineChart series={dashed} categories={MONTHS} title="D" />);
+    const [buy, sell, mid] = lines(container).map((l) => l.getAttribute("style") ?? "");
+    expect(buy).toMatch(/stroke-dasharray: 4 6/);
+    expect(sell).toMatch(/stroke-dasharray: 0 4/);
+    // A solid line keeps its draw-in length, not a pattern.
+    expect(mid).toMatch(/stroke-dasharray: \d/);
+    expect(mid).not.toMatch(/stroke-dasharray: 4 6|stroke-dasharray: 0 4/);
+    expect(lines(container).map((l) => l.getAttribute("data-dash"))).toEqual([
+      "dashed",
+      "dotted",
+      null,
+    ]);
+  });
+
+  it("treats dash: 'solid' as no dash", () => {
+    const { container } = render(
+      <LineChart
+        series={[{ name: "A", data: [1, 2, 3], dash: "solid" }]}
+        categories={MONTHS}
+        title="S"
+      />,
+    );
+    expect(lines(container)[0].getAttribute("data-dash")).toBeNull();
+  });
+
+  it("repeats each dash in the legend swatch so the legend still identifies the line", () => {
+    const { container } = render(<LineChart series={dashed} categories={MONTHS} title="D" />);
+    const [buy, sell, mid] = swatches(container);
+    expect(buy.getAttribute("stroke-dasharray")).toBe("4 6");
+    expect(sell.getAttribute("stroke-dasharray")).toBe("0 4");
+    expect(mid.getAttribute("stroke-dasharray")).toBeNull();
+  });
+
+  it("dashes dense lines too", () => {
+    const data = Array.from({ length: 300 }, (_, i) => i);
+    const { container } = render(
+      <LineChart
+        series={[
+          { name: "A", data, dash: "dashed" },
+          { name: "B", data },
+        ]}
+        categories={data.map(String)}
+        title="Dense"
+      />,
+    );
+    expect(lines(container)[0].getAttribute("style")).toMatch(/stroke-dasharray: 4 6/);
+  });
+
+  it("has no axe violations", async () => {
+    const { container } = render(<LineChart series={dashed} categories={MONTHS} title="D" />);
+    expect(await axe(container)).toHaveNoViolations();
   });
 });
