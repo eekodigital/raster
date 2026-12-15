@@ -41,7 +41,7 @@ export { LineChart } from "./components/LineChart/LineChart.js";
 export type {
   LineChartProps,
   LinePointIndex,
-  LineDash,
+  LineStyle,
   LineSeries,
   XAxis,
 } from "./components/LineChart/LineChart.js";

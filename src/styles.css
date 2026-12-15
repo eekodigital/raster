@@ -268,11 +268,11 @@
 }
 
 /* Dashed and dotted lines keep their pattern, so they don't draw in. */
-.raster-line__line[data-dash] {
+.raster-line__line[data-line-style] {
   animation: none;
 }
 
-.raster-line__line[data-dash],
+.raster-line__line[data-line-style],
 .raster-legend__swatch line[stroke-dasharray] {
   stroke-linecap: round;
 }
@@ -804,35 +804,35 @@
     animation: none;
   }
 
-  [data-series="2"] > .raster-line__line:not([data-dash]),
+  [data-series="2"] > .raster-line__line:not([data-line-style]),
   [data-series="2"] > .raster-radar__line,
   [data-series="2"] > .raster-bar__bar,
   .raster-legend__swatch[data-series="2"] line:not([stroke-dasharray]) {
     stroke-dasharray: 6 3 !important;
   }
 
-  [data-series="3"] > .raster-line__line:not([data-dash]),
+  [data-series="3"] > .raster-line__line:not([data-line-style]),
   [data-series="3"] > .raster-radar__line,
   [data-series="3"] > .raster-bar__bar,
   .raster-legend__swatch[data-series="3"] line:not([stroke-dasharray]) {
     stroke-dasharray: 2 2 !important;
   }
 
-  [data-series="4"] > .raster-line__line:not([data-dash]),
+  [data-series="4"] > .raster-line__line:not([data-line-style]),
   [data-series="4"] > .raster-radar__line,
   [data-series="4"] > .raster-bar__bar,
   .raster-legend__swatch[data-series="4"] line:not([stroke-dasharray]) {
     stroke-dasharray: 8 3 2 3 !important;
   }
 
-  [data-series="5"] > .raster-line__line:not([data-dash]),
+  [data-series="5"] > .raster-line__line:not([data-line-style]),
   [data-series="5"] > .raster-radar__line,
   [data-series="5"] > .raster-bar__bar,
   .raster-legend__swatch[data-series="5"] line:not([stroke-dasharray]) {
     stroke-dasharray: 4 4 !important;
   }
 
-  [data-series="6"] > .raster-line__line:not([data-dash]),
+  [data-series="6"] > .raster-line__line:not([data-line-style]),
   [data-series="6"] > .raster-radar__line,
   [data-series="6"] > .raster-bar__bar,
   .raster-legend__swatch[data-series="6"] line:not([stroke-dasharray]) {

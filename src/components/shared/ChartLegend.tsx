@@ -4,7 +4,7 @@ export type ChartLegendItem = {
   label: string;
   color: string;
   /** A `stroke-dasharray` for the swatch's line. */
-  dash?: string;
+  dashArray?: string;
 };
 
 type ChartLegendProps = {
@@ -34,7 +34,14 @@ export function ChartLegend({ items, swatch = "line", marker = false }: ChartLeg
             data-series={(i % 8) + 1}
           >
             {line && (
-              <line x1={2} x2={14} y1={4} y2={4} stroke={item.color} strokeDasharray={item.dash} />
+              <line
+                x1={2}
+                x2={14}
+                y1={4}
+                y2={4}
+                stroke={item.color}
+                strokeDasharray={item.dashArray}
+              />
             )}
             {marker ? (
               <path

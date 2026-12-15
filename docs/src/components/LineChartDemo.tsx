@@ -141,7 +141,7 @@ export function LineChartFittedDemo() {
   );
 }
 
-export function LineChartDashDemo() {
+export function LineChartLineStyleDemo() {
   return (
     <LineChart
       series={[
@@ -150,7 +150,7 @@ export function LineChartDashDemo() {
           name: "Sell",
           data: [98, 101, 100, 106, 109, 105, 111],
           color: "var(--demo-accent)",
-          dash: "dashed",
+          lineStyle: "dashed",
         },
       ]}
       categories={["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]}

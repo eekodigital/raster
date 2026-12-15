@@ -1115,10 +1115,10 @@ describe("LineChart zero option", () => {
   });
 });
 
-describe("LineChart dash option", () => {
+describe("LineChart lineStyle option", () => {
   const dashed = [
-    { name: "Buy", data: [5, 10, 15], dash: "dashed" as const },
-    { name: "Sell", data: [1, 2, 3], dash: "dotted" as const },
+    { name: "Buy", data: [5, 10, 15], lineStyle: "dashed" as const },
+    { name: "Sell", data: [1, 2, 3], lineStyle: "dotted" as const },
     { name: "Mid", data: [3, 4, 5] },
   ];
   const lines = (c: HTMLElement) => [...c.querySelectorAll("path.raster-line__line")];
@@ -1132,25 +1132,25 @@ describe("LineChart dash option", () => {
     // A solid line keeps its draw-in length, not a pattern.
     expect(mid).toMatch(/stroke-dasharray: \d/);
     expect(mid).not.toMatch(/stroke-dasharray: 4 6|stroke-dasharray: 0 4/);
-    expect(lines(container).map((l) => l.getAttribute("data-dash"))).toEqual([
+    expect(lines(container).map((l) => l.getAttribute("data-line-style"))).toEqual([
       "dashed",
       "dotted",
       null,
     ]);
   });
 
-  it("treats dash: 'solid' as no dash", () => {
+  it("treats lineStyle: 'solid' as no dash pattern", () => {
     const { container } = render(
       <LineChart
-        series={[{ name: "A", data: [1, 2, 3], dash: "solid" }]}
+        series={[{ name: "A", data: [1, 2, 3], lineStyle: "solid" }]}
         categories={MONTHS}
         title="S"
       />,
     );
-    expect(lines(container)[0].getAttribute("data-dash")).toBeNull();
+    expect(lines(container)[0].getAttribute("data-line-style")).toBeNull();
   });
 
-  it("repeats each dash in the legend swatch so the legend still identifies the line", () => {
+  it("repeats each line style in the legend swatch so the legend still identifies the line", () => {
     const { container } = render(<LineChart series={dashed} categories={MONTHS} title="D" />);
     const [buy, sell, mid] = swatches(container);
     expect(buy.getAttribute("stroke-dasharray")).toBe("4 6");
@@ -1163,7 +1163,7 @@ describe("LineChart dash option", () => {
     const { container } = render(
       <LineChart
         series={[
-          { name: "A", data, dash: "dashed" },
+          { name: "A", data, lineStyle: "dashed" },
           { name: "B", data },
         ]}
         categories={data.map(String)}
