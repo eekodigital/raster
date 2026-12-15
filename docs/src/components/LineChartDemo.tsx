@@ -129,3 +129,14 @@ export function LineChartSelectDemo() {
     </div>
   );
 }
+
+export function LineChartFittedDemo() {
+  return (
+    <LineChart
+      series={[{ name: "Price", data: [100, 104, 103, 109, 112, 108, 115] }]}
+      categories={["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]}
+      zero={false}
+      title="Daily price, fitted axis"
+    />
+  );
+}

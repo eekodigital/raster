@@ -912,3 +912,195 @@ describe("LineChart dense mode", () => {
     expect(await axe(r.container)).toHaveNoViolations();
   });
 });
+
+describe("LineChart zero option", () => {
+  const raw = (v: number) => String(v);
+
+  /** The value axis as drawn: tick values with their y, the plot height and every line point's y. */
+  function axis(container: HTMLElement) {
+    const ticks = [...container.querySelectorAll("g[transform^='translate(0,']")]
+      .filter((g) => g.querySelector("text.raster-chart__tick"))
+      .map((g) => ({
+        value: Number(g.querySelector("text")!.textContent),
+        y: Number(/translate\(0, ([-\d.e]+)\)/.exec(g.getAttribute("transform")!)![1]),
+      }));
+    const plotHeight = Number(
+      container.querySelector("line.raster-chart__axis")!.getAttribute("y1"),
+    );
+    const pointYs = [...container.querySelectorAll("path.raster-line__line")].flatMap((p) =>
+      [...p.getAttribute("d")!.matchAll(/[ML] ([-\d.e]+) ([-\d.e]+)/g)].map((m) => Number(m[2])),
+    );
+    const values = ticks.map((t) => t.value);
+    return { ticks, values, plotHeight, pointYs, lo: Math.min(...values), hi: Math.max(...values) };
+  }
+
+  const draw = (props: Partial<React.ComponentProps<typeof LineChart>>) =>
+    render(
+      <LineChart
+        series={[{ name: "Price", data: [10000, 10500, 11200, 12500] }]}
+        categories={["a", "b", "c", "d"]}
+        formatValue={raw}
+        title="Prices"
+        {...props}
+      />,
+    ).container;
+
+  const inside = (a: ReturnType<typeof axis>) => {
+    for (const y of a.pointYs) {
+      expect(y).toBeGreaterThanOrEqual(-1e-6);
+      expect(y).toBeLessThanOrEqual(a.plotHeight + 1e-6);
+    }
+  };
+
+  it("pins today's domain: zero omitted and zero={true} both start at 0", () => {
+    const omitted = axis(draw({}));
+    const explicit = axis(draw({ zero: true }));
+    expect(omitted.values).toEqual([0, 2000, 4000, 6000, 8000, 10000, 12000, 14000]);
+    expect(explicit.values).toEqual(omitted.values);
+    expect(explicit.ticks.map((t) => t.y)).toEqual(omitted.ticks.map((t) => t.y));
+    expect(axis(draw({ series: [{ name: "x", data: [-30, 10, 40] }] })).lo).toBeLessThanOrEqual(
+      -30,
+    );
+  });
+
+  it("fits the domain to the data when zero={false}, never clipping a point", () => {
+    const a = axis(draw({ zero: false }));
+    expect(a.lo).toBeGreaterThan(0);
+    expect(a.lo).toBeLessThanOrEqual(10000);
+    expect(a.hi).toBeGreaterThanOrEqual(12500);
+    expect(a.hi - a.lo).toBeLessThan(5000);
+    inside(a);
+  });
+
+  it("spans the lowest to the highest value across all series", () => {
+    const a = axis(
+      draw({
+        zero: false,
+        series: [
+          { name: "A", data: [100, 101, 102] },
+          { name: "B", data: [120, 125, 130] },
+        ],
+        categories: ["a", "b", "c"],
+      }),
+    );
+    expect(a.lo).toBeLessThanOrEqual(100);
+    expect(a.hi).toBeGreaterThanOrEqual(130);
+    inside(a);
+  });
+
+  it("gives equal values a span around them, not a zero-height or NaN domain", () => {
+    const a = axis(
+      draw({
+        zero: false,
+        series: [{ name: "Flat", data: [100, 100, 100] }],
+        categories: ["a", "b", "c"],
+      }),
+    );
+    expect(a.values.every(Number.isFinite)).toBe(true);
+    expect(a.lo).toBeLessThan(100);
+    expect(a.hi).toBeGreaterThan(100);
+    expect(a.pointYs.every(Number.isFinite)).toBe(true);
+    inside(a);
+  });
+
+  it("gives all-zero data a span too", () => {
+    const a = axis(
+      draw({ zero: false, series: [{ name: "Flat", data: [0, 0] }], categories: ["a", "b"] }),
+    );
+    expect(a.lo).toBeLessThan(0);
+    expect(a.hi).toBeGreaterThan(0);
+    inside(a);
+  });
+
+  it("handles a single point", () => {
+    const a = axis(
+      draw({ zero: false, series: [{ name: "One", data: [1.1] }], categories: ["a"] }),
+    );
+    expect(a.lo).toBeLessThan(1.1);
+    expect(a.hi).toBeGreaterThan(1.1);
+    expect(a.pointYs).toHaveLength(1);
+    inside(a);
+  });
+
+  it("handles no data", () => {
+    const a = axis(draw({ zero: false, series: [], categories: [] }));
+    expect(a.values.every(Number.isFinite)).toBe(true);
+  });
+
+  it("includes negative values and data that crosses zero", () => {
+    const neg = axis(
+      draw({
+        zero: false,
+        series: [{ name: "N", data: [-50, -42, -45] }],
+        categories: ["a", "b", "c"],
+      }),
+    );
+    expect(neg.lo).toBeLessThanOrEqual(-50);
+    expect(neg.hi).toBeGreaterThanOrEqual(-42);
+    expect(neg.hi).toBeLessThan(0);
+    inside(neg);
+    const cross = axis(
+      draw({
+        zero: false,
+        series: [{ name: "C", data: [-8, 3, 12] }],
+        categories: ["a", "b", "c"],
+      }),
+    );
+    expect(cross.lo).toBeLessThanOrEqual(-8);
+    expect(cross.hi).toBeGreaterThanOrEqual(12);
+    inside(cross);
+  });
+
+  it("keeps small fractional values distinguishable", () => {
+    const a = axis(
+      draw({
+        zero: false,
+        series: [{ name: "S", data: [0.0101, 0.0125, 0.011] }],
+        categories: ["a", "b", "c"],
+      }),
+    );
+    expect(a.lo).toBeLessThanOrEqual(0.0101);
+    expect(a.hi).toBeGreaterThanOrEqual(0.0125);
+    expect(a.hi - a.lo).toBeLessThan(0.01);
+    inside(a);
+  });
+
+  it("still reaches reference lines", () => {
+    const a = axis(draw({ zero: false, referenceLines: [{ value: 9000, label: "Floor" }] }));
+    expect(a.lo).toBeLessThanOrEqual(9000);
+    expect(a.hi).toBeGreaterThanOrEqual(12500);
+  });
+
+  it("fills an area to the bottom of the plot, not to y=0 off-screen", () => {
+    const container = draw({ zero: false, area: true });
+    const a = axis(container);
+    const d = container.querySelector("path.raster-line__area")!.getAttribute("d")!;
+    const ys = [...d.matchAll(/[ML] ([-\d.e]+) ([-\d.e]+)/g)].map((m) => Number(m[2]));
+    expect(Math.max(...ys)).toBeCloseTo(a.plotHeight);
+    expect(Math.min(...ys)).toBeGreaterThanOrEqual(0);
+  });
+
+  it("keeps stacked areas and totals inside the plot", () => {
+    const container = draw({
+      zero: false,
+      stacked: true,
+      area: true,
+      series: [
+        { name: "A", data: [100, 110] },
+        { name: "B", data: [50, 60] },
+      ],
+      categories: ["a", "b"],
+    });
+    const a = axis(container);
+    expect(a.hi).toBeGreaterThanOrEqual(170);
+    expect(a.lo).toBeLessThanOrEqual(100);
+    inside(a);
+  });
+
+  it("keeps the ticks inside the plot and marks named by their real value", () => {
+    const container = draw({ zero: false });
+    const a = axis(container);
+    expect(a.ticks.every((t) => t.y >= -1e-6 && t.y <= a.plotHeight + 1e-6)).toBe(true);
+    screen.getByRole("img", { name: /^Price, a: 10000/ });
+  });
+});

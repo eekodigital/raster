@@ -81,6 +81,14 @@ export type LineChartProps = ChartFrameOptions &
     xTickFilter?: (index: number, category: string) => boolean;
     /** Text for an x-axis tick, given its text and index. Return `""` to hide it. Default: the category, or the date tick's label. */
     formatXTick?: (category: string, index: number) => string;
+    /**
+     * Whether the value axis always includes 0. Default: `true`. Set `false` to
+     * fit the axis to the data (the lowest to the highest value, rounded out to
+     * tick values), so small movements in large values stay visible. A line
+     * chart doesn't need a zero baseline, but fitted axes exaggerate change:
+     * the axis labels show the real range.
+     */
+    zero?: boolean;
     area?: boolean;
     stacked?: boolean;
     curve?: "linear" | "smooth";
@@ -114,6 +122,23 @@ export type LineChartProps = ChartFrameOptions &
     referenceLines?: ReferenceLine[];
   };
 
+/**
+ * The value axis's range: always from 0 by default, otherwise fitted to the
+ * data and references, rounded out to tick values. A flat range gets a span of
+ * 5% of its value (or 1 at zero) so the axis is never zero-height.
+ */
+function valueDomain(min: number, max: number, refs: number[], zero: boolean): [number, number] {
+  if (zero) return niceExtent(Math.min(0, min, ...refs), Math.max(max, 1, ...refs), 4);
+  let lo = Math.min(min, ...refs);
+  let hi = Math.max(max, ...refs);
+  if (!(hi > lo)) {
+    const pad = Math.abs(lo) * 0.05 || 1;
+    lo -= pad;
+    hi += pad;
+  }
+  return niceExtent(lo, hi, 4);
+}
+
 // The left margin fits the value axis's labels.
 const MARGIN = { top: 8, right: 8, bottom: 40 };
 
@@ -121,6 +146,7 @@ export function LineChart({
   series,
   categories,
   xAxis: x,
+  zero = true,
   area = false,
   stacked = false,
   curve = "linear",
@@ -160,7 +186,7 @@ export function LineChart({
   // The value scale reaches every horizontal reference line.
   const yRefs = referenceValues(referenceLines, "y");
   // Rounded out to whole ticks, so no point is above the top gridline.
-  const [yMin, yMax] = niceExtent(Math.min(0, minVal, ...yRefs), Math.max(maxVal, 1, ...yRefs), 4);
+  const [yMin, yMax] = valueDomain(minVal, maxVal, yRefs, zero);
   const yTicks = ticks(yMin, yMax, 4);
   const left = valueAxisMargin(yTicks.map(format), yLabel);
 
