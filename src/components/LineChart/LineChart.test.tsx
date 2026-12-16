@@ -1261,6 +1261,118 @@ describe("LineChart yRange option", () => {
   });
 });
 
+describe("LineChart lineStyle option", () => {
+  const styled: LineSeries[] = [
+    { name: "Buy", data: [5, 10, 15], lineStyle: "dashed" },
+    { name: "Sell", data: [1, 2, 3], lineStyle: "dotted" },
+    { name: "Mid", data: [3, 4, 5] },
+    { name: "Low", data: [0, 1, 1], lineStyle: "solid" },
+  ];
+  const lines = (c: HTMLElement) => [...c.querySelectorAll("path.raster-line__line")];
+  const swatches = (c: HTMLElement) => [...c.querySelectorAll("svg.raster-legend__swatch line")];
+
+  it("marks each styled line with a modifier; the stylesheet draws the pattern", () => {
+    const { container } = render(<LineChart series={styled} categories={MONTHS} title="D" />);
+    expect(lines(container).map((l) => l.getAttribute("class"))).toEqual([
+      "raster-line__line raster-line__line--dashed",
+      "raster-line__line raster-line__line--dotted",
+      "raster-line__line",
+      // "solid" is the same as unset, so it keeps the forced-colours pattern.
+      "raster-line__line",
+    ]);
+    const [buy, sell, mid, low] = lines(container).map((l) => l.getAttribute("style") ?? "");
+    // Dashed and dotted lines carry no inline dash array to fight the pattern.
+    expect(buy).not.toMatch(/stroke-dasharray/);
+    expect(sell).not.toMatch(/stroke-dasharray/);
+    // Solid lines keep their draw-in length.
+    expect(mid).toMatch(/stroke-dasharray: \d/);
+    expect(low).toMatch(/stroke-dasharray: \d/);
+  });
+
+  it("treats an unknown lineStyle (from plain JS) as unset", () => {
+    const { container } = render(
+      <LineChart
+        series={[{ name: "A", data: [1, 2, 3], lineStyle: "dashdot" as "dashed" }]}
+        categories={MONTHS}
+        title="S"
+      />,
+    );
+    expect(lines(container)[0].getAttribute("class")).toBe("raster-line__line");
+    expect(lines(container)[0].getAttribute("style")).toMatch(/stroke-dasharray: \d/);
+  });
+
+  it("repeats each line style in the legend swatch, beside the series marker", () => {
+    const { container } = render(<LineChart series={styled} categories={MONTHS} title="D" />);
+    expect(swatches(container).map((l) => l.getAttribute("class"))).toEqual([
+      "raster-legend__line raster-legend__line--dashed",
+      "raster-legend__line raster-legend__line--dotted",
+      "raster-legend__line",
+      "raster-legend__line",
+    ]);
+    // Wide enough for a whole period after the marker, for every series.
+    for (const svg of container.querySelectorAll("svg.raster-legend__swatch"))
+      expect(svg.getAttribute("width")).toBe("32");
+    expect(container.querySelectorAll(".raster-legend__marker")).toHaveLength(4);
+  });
+
+  it("keeps the 16 px legend swatch when every series is solid", () => {
+    const { container } = render(
+      <LineChart
+        series={MULTI.map((s) => ({ ...s, lineStyle: "solid" as const }))}
+        categories={MONTHS}
+        title="S"
+      />,
+    );
+    const plain = render(<LineChart series={MULTI} categories={MONTHS} title="S" />).container;
+    expect(container.querySelector(".raster-legend")!.innerHTML).toBe(
+      plain.querySelector(".raster-legend")!.innerHTML,
+    );
+    for (const svg of container.querySelectorAll("svg.raster-legend__swatch"))
+      expect(svg.getAttribute("width")).toBe("16");
+  });
+
+  it('draws "solid" exactly as unset', () => {
+    const solid = render(
+      <LineChart
+        series={MULTI.map((s) => ({ ...s, lineStyle: "solid" as const }))}
+        categories={MONTHS}
+        title="S"
+      />,
+    ).container.innerHTML;
+    cleanup();
+    const unset = render(<LineChart series={MULTI} categories={MONTHS} title="S" />).container
+      .innerHTML;
+    // Ids differ between renders; nothing else may.
+    const strip = (html: string) => html.replace(/(id|aria-\w+|for)="[^"]*"/g, "");
+    expect(strip(solid)).toBe(strip(unset));
+  });
+
+  it("styles dense lines too, with the same legend", () => {
+    const data = Array.from({ length: 300 }, (_, i) => i);
+    const { container } = render(
+      <LineChart
+        series={[
+          { name: "A", data, lineStyle: "dashed" },
+          { name: "B", data },
+        ]}
+        categories={data.map(String)}
+        title="Dense"
+      />,
+    );
+    expect(lines(container)[0].getAttribute("class")).toBe(
+      "raster-line__line raster-line__line--dense raster-line__line--dashed",
+    );
+    expect(swatches(container)[0].getAttribute("class")).toBe(
+      "raster-legend__line raster-legend__line--dashed",
+    );
+  });
+
+  it("has no axe violations", async () => {
+    const { container } = render(<LineChart series={styled} categories={MONTHS} title="D" />);
+    expect(await axe(container)).toHaveNoViolations();
+  });
+});
+
 describe("LineChart value axis", () => {
   /** The value axis's tick values, and whether anything was placed at NaN. */
   const axis = (container: HTMLElement) => ({

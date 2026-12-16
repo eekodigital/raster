@@ -162,7 +162,7 @@ In Windows High Contrast and other forced-colours modes, browsers keep the fill 
 
 - text and axes use `CanvasText`; gridlines use `GrayText`, drawn solid so they can't pass for a dotted series, except a LineChart's gridline at 0 (`raster-chart__grid--zero`), which is `CanvasText`;
 - focus and selection use `Highlight`;
-- series marks use `CanvasText`, with point and segment fills alternating with `GrayText`, and each series' lines and legend swatch get their own dash pattern, mixing dashes with dots;
+- series marks use `CanvasText`, with point and segment fills alternating with `GrayText`, and each series' lines and legend swatch get their own dash pattern, mixing dashes with dots; a dashed or dotted `lineStyle` (LineChart) replaces it, so those lines look the same in every mode;
 - in multi-series bar charts, series 1 stays solid and later series become outlined bars carrying their legend line's dash pattern;
 - legend swatches are inline SVG, so they follow the same rules as the marks.
 

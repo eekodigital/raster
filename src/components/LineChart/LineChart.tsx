@@ -16,7 +16,7 @@ import type { NumberFormat } from "../../utils/labels.js";
 import type { XAxis, XTick } from "../../utils/time.js";
 import { seriesColor } from "../../utils/palette.js";
 
-export type { ReferenceLine, XAxis };
+export type { LineStyle, ReferenceLine, XAxis };
 import { plotSize, useContainerWidth } from "../../utils/use-container-width.js";
 import type { PlotSizeOptions } from "../../utils/use-container-width.js";
 import { HORIZONTAL_KEYS, VERTICAL_KEYS, useRovingFocus } from "../../utils/use-roving-focus.js";
@@ -31,6 +31,8 @@ import {
   referenceValues,
 } from "../shared/ReferenceLines.js";
 import type { ReferenceLine } from "../shared/ReferenceLines.js";
+import { lineStyleModifier } from "../shared/line-style.js";
+import type { LineStyle } from "../shared/line-style.js";
 import { markProps, useChart } from "../shared/use-chart.js";
 import type { MarkClick } from "../shared/use-chart.js";
 import { DenseOverlay } from "./DenseOverlay.js";
@@ -39,6 +41,11 @@ export type LineSeries = {
   name: string;
   data: number[];
   color?: string;
+  /**
+   * How the line is drawn. The legend swatch repeats it, so series that differ
+   * only by colour can be told apart. Default: `"solid"`.
+   */
+  lineStyle?: LineStyle;
 };
 
 type GridOption = "horizontal" | "vertical" | "both" | "none";
@@ -301,7 +308,11 @@ export function LineChart({
         series.length > 1 && (
           <ChartLegend
             marker
-            items={series.map((s, i) => ({ label: s.name, color: s.color ?? seriesColor(i) }))}
+            items={series.map((s, i) => ({
+              label: s.name,
+              color: s.color ?? seriesColor(i),
+              lineStyle: s.lineStyle,
+            }))}
           />
         )
       }
@@ -404,6 +415,9 @@ export function LineChart({
         {(stacked ? [...series].toReversed() : series).map((s, rawIdx) => {
           const si = stacked ? series.length - 1 - rawIdx : rawIdx;
           const color = s.color ?? seriesColor(si);
+          // Dashed and dotted lines take their pattern from the stylesheet;
+          // solid ones draw in with a dash as long as the line.
+          const style = lineStyleModifier("raster-line__line", s.lineStyle);
           // Each point carries its area baseline: the series below, or the x axis.
           const below = stacked && si > 0 && stackedData[si - 1];
           const points = pos[si].map((p, i) => ({
@@ -458,14 +472,14 @@ export function LineChart({
               <path
                 d={linePath}
                 stroke={color}
-                className={
-                  isDense ? "raster-line__line raster-line__line--dense" : "raster-line__line"
-                }
+                className={`raster-line__line${isDense ? " raster-line__line--dense" : ""}${style}`}
                 style={
-                  {
-                    "--line-length": `${lineLength}`,
-                    strokeDasharray: `${lineLength}`,
-                  } as React.CSSProperties
+                  style
+                    ? undefined
+                    : ({
+                        "--line-length": `${lineLength}`,
+                        strokeDasharray: `${lineLength}`,
+                      } as React.CSSProperties)
                 }
               />
               {isDense && runs.some((r) => r.length === 1) && (
