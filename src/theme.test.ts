@@ -164,6 +164,45 @@ describe("/theme contract", () => {
     const pattern = (text: string, selector: string) =>
       dash(rules(text).find((r) => r.sel.split(/,\s*/).includes(selector))?.body ?? "");
 
+    it("draws each lineStyle the same on the line and the swatch", () => {
+      for (const style of ["dashed", "dotted"]) {
+        const line = pattern(normal, `.raster-line__line--${style}`);
+        expect(line, style).toBeTruthy();
+        expect(pattern(normal, `.raster-legend__line--${style}`), style).toBe(line);
+      }
+      // dashed is 8 px dashes only, dotted 2 px dots only.
+      const marks = (p: string | undefined) => new Set(p!.split(" ").filter((_, i) => i % 2 === 0));
+      expect(marks(pattern(normal, ".raster-line__line--dashed"))).toEqual(new Set(["8"]));
+      expect(marks(pattern(normal, ".raster-line__line--dotted"))).toEqual(new Set(["2"]));
+      // Neither is a gridline's or reference line's pattern.
+      for (const other of [".raster-chart__grid", ".raster-chart__reference-line"])
+        expect([
+          pattern(normal, ".raster-line__line--dashed"),
+          pattern(normal, ".raster-line__line--dotted"),
+        ]).not.toContain(pattern(normal, other));
+    });
+
+    it("lets a dashed or dotted lineStyle replace the automatic pattern on any series", () => {
+      const all = rules(forced);
+      const lastAuto = all.findLastIndex((r) => /\[data-series="\d"\]/.test(r.sel));
+      for (const style of ["dashed", "dotted"]) {
+        const i = all.findIndex((r) =>
+          r.sel.split(/,\s*/).includes(`[data-series] > .raster-line__line--${style}`),
+        );
+        // Later than every per-series rule, at least as specific, and !important.
+        expect(i, style).toBeGreaterThan(lastAuto);
+        expect(all[i].sel.split(/,\s*/), style).toEqual([
+          `[data-series] > .raster-line__line--${style}`,
+          `.raster-legend__swatch[data-series] .raster-legend__line--${style}`,
+        ]);
+        expect(all[i].body, style).toMatch(/!important/);
+        // The same pattern as outside forced colours.
+        expect(dash(all[i].body), style).toBe(pattern(normal, `.raster-line__line--${style}`));
+      }
+      // "solid" is the same as unset: no modifier, so no rule.
+      expect(css).not.toMatch(/--solid/);
+    });
+
     /**
      * How a stretch of line reads: its marks and gaps in order, each a class
      * (D a dot up to 3 px, S a short dash up to 6, L a long one up to 11, V
@@ -234,7 +273,7 @@ describe("/theme contract", () => {
       return turns.toSorted()[0];
     };
 
-    it("keeps every series distinct in a 12 px bar swatch and on the line", () => {
+    it("keeps every series distinct in a 12 px bar swatch, a 32 px line swatch and on the line", () => {
       const series = [1, 2, 3, 4, 5, 6, 7, 8];
       // Bars: the swatch's 12 px line (series 1 is solid).
       const bar = series.map((n) =>
@@ -281,10 +320,19 @@ describe("/theme contract", () => {
             p,
           );
       }
+      // Then dashed and dotted lineStyles, which keep their patterns there.
+      const lines = [
+        ...auto,
+        pattern(normal, ".raster-line__line--dashed"),
+        pattern(normal, ".raster-line__line--dotted"),
+      ];
+      // The wide swatch's 23 px of line after its marker, from the pattern's start.
+      const swatch = lines.map((p) => reads(p, 0, 23));
+      expect(new Set(swatch).size, swatch.join(" | ")).toBe(10);
       // On the line, one period's rhythm, whatever the phase; reference lines
       // keep their dash in forced colours, so they count too.
-      const line = [...auto, pattern(normal, ".raster-chart__reference-line")].map(rhythm);
-      expect(new Set(line).size, line.join(" | ")).toBe(9);
+      const line = [...lines, pattern(normal, ".raster-chart__reference-line")].map(rhythm);
+      expect(new Set(line).size, line.join(" | ")).toBe(11);
     });
 
     it("draws forced-colours gridlines solid in GrayText, and the 0 baseline in CanvasText", () => {

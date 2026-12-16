@@ -157,3 +157,18 @@ export function LineChartFittedDemo() {
     </div>
   );
 }
+
+export function LineChartLineStyleDemo() {
+  const color = "var(--demo-accent)";
+  return (
+    <LineChart
+      series={[
+        { name: "High", data: [14, 17, 16, 21, 19], color },
+        { name: "Mean", data: [10, 12, 11, 15, 14], color, lineStyle: "dashed" },
+        { name: "Low", data: [6, 8, 7, 10, 9], color, lineStyle: "dotted" },
+      ]}
+      categories={["Mon", "Tue", "Wed", "Thu", "Fri"]}
+      title="Daily temperature (°C)"
+    />
+  );
+}

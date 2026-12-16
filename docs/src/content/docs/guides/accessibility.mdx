@@ -78,7 +78,7 @@ Changes you make on the focused mark are announced by the mark itself (its `aria
 ## Colour, motion and forced colours
 
 - **Not colour alone.** Line, scatter and radar series use a different marker shape each (circle, square, triangle, diamond, inverted triangle, cross), and the legend repeats it.
-- **Forced colours** (Windows High Contrast): marks switch to system colours; series are told apart by dash pattern and marker shape (stacked and grouped bars: series after the first are outlined with their legend dash pattern); focus and selection use `Highlight`. A line's pattern mixes dashes with dots. Gridlines turn solid `GrayText`, so they can't pass for a dotted series.
+- **Forced colours** (Windows High Contrast): marks switch to system colours; series are told apart by dash pattern and marker shape (stacked and grouped bars: series after the first are outlined with their legend dash pattern); focus and selection use `Highlight`. A line's pattern mixes dashes with dots, unless the series is dashed or dotted with `lineStyle` (LineChart), which keeps that pattern. Gridlines turn solid `GrayText`, so they can't pass for a dotted series.
 - **Reduced motion:** every draw-in and transition stops under `prefers-reduced-motion: reduce`. DonutChart's draw-in is a CSS class, so it stops too.
 
 ## Labels
