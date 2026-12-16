@@ -41,3 +41,18 @@ test("codeblocks follow [data-theme] without inverting against page bg", async (
   // Dark page → dark codeblock; light page → light codeblock.
   expect(dark.bodyBg).not.toBe(dark.preBg.replace("rgb", "rgba").replace(")", ", 1)"));
 });
+
+test("the code under each demo follows [data-theme] too", async ({ page }) => {
+  await page.goto("/components/line-chart/");
+  const background = (theme: string) =>
+    page.evaluate((t) => {
+      document.documentElement.dataset["theme"] = t;
+      return getComputedStyle(document.querySelector(".example-code pre")!).backgroundColor;
+    }, theme);
+  const light = await background("light");
+  const dark = await background("dark");
+  expect(dark).not.toBe(light);
+  // A dark page gets a dark block, not a white panel.
+  const [r, g, b] = dark.match(/\d+/g)!.map(Number);
+  expect(r + g + b).toBeLessThan(150);
+});
