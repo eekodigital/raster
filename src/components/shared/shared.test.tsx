@@ -128,6 +128,65 @@ describe("ChartLegend", () => {
     expect(markers[1].getAttribute("fill")).toBe("blue");
   });
 
+  it("marks a line swatch with a marker, which takes its line's pattern in forced colours", () => {
+    const marked = render(<ChartLegend items={items} marker />).container;
+    for (const swatch of marked.querySelectorAll("svg.raster-legend__swatch"))
+      expect(swatch.getAttribute("class")).toBe(
+        "raster-legend__swatch raster-legend__swatch--marker",
+      );
+    // A line swatch without one takes its bar's.
+    const plain = render(<ChartLegend items={items} />).container;
+    expect(plain.querySelector("svg")?.getAttribute("class")).toBe("raster-legend__swatch");
+  });
+
+  it("widens every marker swatch when a series is dashed or dotted, the marker first", () => {
+    const { container } = render(
+      <ChartLegend
+        items={[
+          { label: "A", color: "red", lineStyle: "dashed" },
+          { label: "B", color: "blue", lineStyle: "dotted" },
+          { label: "C", color: "green" },
+        ]}
+        marker
+      />,
+    );
+    for (const swatch of container.querySelectorAll("svg.raster-legend__swatch")) {
+      expect(swatch.getAttribute("width")).toBe("32");
+      expect(swatch.getAttribute("class")).toBe(
+        "raster-legend__swatch raster-legend__swatch--marker raster-legend__swatch--wide",
+      );
+      // The marker at the start, then 23 px of line clear of it, drawn from the
+      // swatch's far edge so each pattern starts on a mark flush with it.
+      const line = swatch.querySelector("line")!;
+      expect([line.getAttribute("x1"), line.getAttribute("x2")]).toEqual(["32", "9"]);
+    }
+    expect(container.querySelector(".raster-legend__marker")?.getAttribute("d")).toMatch(
+      /^M0.5 4a3 3/,
+    );
+    expect([...container.querySelectorAll("line")].map((l) => l.getAttribute("class"))).toEqual([
+      "raster-legend__line raster-legend__line--dashed",
+      "raster-legend__line raster-legend__line--dotted",
+      "raster-legend__line",
+    ]);
+  });
+
+  it("keeps marker swatches 16 px, the marker centred, when every line is solid", () => {
+    const { container } = render(
+      <ChartLegend items={[...items, { label: "S", color: "red", lineStyle: "solid" }]} marker />,
+    );
+    for (const swatch of container.querySelectorAll("svg.raster-legend__swatch")) {
+      expect(swatch.getAttribute("width")).toBe("16");
+      expect(swatch.getAttribute("class")).toBe(
+        "raster-legend__swatch raster-legend__swatch--marker",
+      );
+      const line = swatch.querySelector("line")!;
+      expect([line.getAttribute("x1"), line.getAttribute("x2")]).toEqual(["2", "14"]);
+    }
+    expect(container.querySelector(".raster-legend__marker")?.getAttribute("d")).toMatch(
+      /^M5 4a3 3/,
+    );
+  });
+
   it("renders marker-only swatches", () => {
     const { container } = render(<ChartLegend items={items} swatch="dot" marker />);
     expect(container.querySelectorAll("line")).toHaveLength(0);

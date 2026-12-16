@@ -129,3 +129,46 @@ export function LineChartSelectDemo() {
     </div>
   );
 }
+
+const PRICE = [1012, 1018, 1009, 1024, 1031, 1027, 1036];
+const WEEK = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+
+export function LineChartFittedDemo() {
+  return (
+    <div
+      style={{
+        display: "grid",
+        gridTemplateColumns: "repeat(auto-fit, minmax(16rem, 1fr))",
+        gap: "1.5rem",
+        width: "100%",
+      }}
+    >
+      <LineChart
+        series={[{ name: "Price", data: PRICE }]}
+        categories={WEEK}
+        title="Default: from 0"
+      />
+      <LineChart
+        series={[{ name: "Price", data: PRICE }]}
+        categories={WEEK}
+        yRange="data"
+        title='yRange="data": fitted'
+      />
+    </div>
+  );
+}
+
+export function LineChartLineStyleDemo() {
+  const color = "var(--demo-accent)";
+  return (
+    <LineChart
+      series={[
+        { name: "High", data: [14, 17, 16, 21, 19], color },
+        { name: "Mean", data: [10, 12, 11, 15, 14], color, lineStyle: "dashed" },
+        { name: "Low", data: [6, 8, 7, 10, 9], color, lineStyle: "dotted" },
+      ]}
+      categories={["Mon", "Tue", "Wed", "Thu", "Fri"]}
+      title="Daily temperature (°C)"
+    />
+  );
+}

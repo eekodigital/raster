@@ -4,6 +4,7 @@ import {
   decimate,
   polylinePath,
   extent,
+  fitExtent,
   linearScale,
   markerPath,
   ticks,
@@ -15,7 +16,7 @@ import type { NumberFormat } from "../../utils/labels.js";
 import type { XAxis, XTick } from "../../utils/time.js";
 import { seriesColor } from "../../utils/palette.js";
 
-export type { ReferenceLine, XAxis };
+export type { LineStyle, ReferenceLine, XAxis };
 import { plotSize, useContainerWidth } from "../../utils/use-container-width.js";
 import type { PlotSizeOptions } from "../../utils/use-container-width.js";
 import { HORIZONTAL_KEYS, VERTICAL_KEYS, useRovingFocus } from "../../utils/use-roving-focus.js";
@@ -30,6 +31,8 @@ import {
   referenceValues,
 } from "../shared/ReferenceLines.js";
 import type { ReferenceLine } from "../shared/ReferenceLines.js";
+import { lineStyleModifier } from "../shared/line-style.js";
+import type { LineStyle } from "../shared/line-style.js";
 import { markProps, useChart } from "../shared/use-chart.js";
 import type { MarkClick } from "../shared/use-chart.js";
 import { DenseOverlay } from "./DenseOverlay.js";
@@ -38,6 +41,11 @@ export type LineSeries = {
   name: string;
   data: number[];
   color?: string;
+  /**
+   * How the line is drawn. The legend swatch repeats it, so series that differ
+   * only by colour can be told apart. Default: `"solid"`.
+   */
+  lineStyle?: LineStyle;
 };
 
 type GridOption = "horizontal" | "vertical" | "both" | "none";
@@ -81,11 +89,20 @@ export type LineChartProps = ChartFrameOptions &
     xTickFilter?: (index: number, category: string) => boolean;
     /** Text for an x-axis tick, given its text and index. Return `""` to hide it. Default: the category, or the date tick's label. */
     formatXTick?: (category: string, index: number) => string;
+    /** Fills below each line. Always includes 0: `yRange` is ignored. */
     area?: boolean;
+    /** Stacks each series on the ones before it. Always includes 0: `yRange` is ignored. */
     stacked?: boolean;
     curve?: "linear" | "smooth";
     xLabel?: string;
     yLabel?: string;
+    /**
+     * How the value axis's range is chosen. `"zero"` (default) always includes
+     * 0. `"data"` fits it to the data, so small movements in large values stay
+     * visible, and the summary says where it runs. Ignored with `area` or
+     * `stacked`. See [Fitted value axis](https://raster.eeko.digital/components/line-chart/#fitted-value-axis).
+     */
+    yRange?: "zero" | "data";
     grid?: GridOption;
     /** Formats values in ticks, marks and the table. Default: `Intl.NumberFormat(labels.locale)`. */
     formatValue?: NumberFormat;
@@ -121,6 +138,7 @@ export function LineChart({
   series,
   categories,
   xAxis: x,
+  yRange = "zero",
   area = false,
   stacked = false,
   curve = "linear",
@@ -155,12 +173,19 @@ export function LineChart({
       }, [])
     : series.map((s) => s.data);
 
-  const allValues = stackedData.flat();
-  const [minVal, maxVal] = allValues.length ? extent(allValues) : [0, 1];
-  // The value scale reaches every horizontal reference line.
-  const yRefs = referenceValues(referenceLines, "y");
+  // The value scale reaches every horizontal reference line, and ignores
+  // values that aren't finite. A loop, not Math.min(...values): spreading a
+  // long series overflows the call stack.
+  const values = [...stackedData.flat(), ...referenceValues(referenceLines, "y")].filter(
+    Number.isFinite,
+  );
+  // Areas need 0 for their size to mean anything.
+  const fitted = yRange === "data" && !area && !stacked;
+  const [lo, hi] = extent(values);
   // Rounded out to whole ticks, so no point is above the top gridline.
-  const [yMin, yMax] = niceExtent(Math.min(0, minVal, ...yRefs), Math.max(maxVal, 1, ...yRefs), 4);
+  const [yMin, yMax] = fitted
+    ? fitExtent(values, 4)
+    : niceExtent(Math.min(0, lo), Math.max(1, hi), 4);
   const yTicks = ticks(yMin, yMax, 4);
   const left = valueAxisMargin(yTicks.map(format), yLabel);
 
@@ -263,6 +288,8 @@ export function LineChart({
     points: rawValues.length,
     x: named.length ? [named[0], named[named.length - 1]] : undefined,
     y: rawValues.length ? [format(rawMin), format(rawMax)] : undefined,
+    // A fitted axis that leaves out 0 exaggerates change, so say where it runs.
+    yAxis: yMin > 0 || yMax < 0 ? [format(yMin), format(yMax)] : undefined,
     references: referenceTexts,
   });
 
@@ -281,7 +308,14 @@ export function LineChart({
         series.length > 1 && (
           <ChartLegend
             marker
-            items={series.map((s, i) => ({ label: s.name, color: s.color ?? seriesColor(i) }))}
+            // Dense lines have no markers: in forced colours the swatch's
+            // pattern is all that ties a line to its name, so show all of it.
+            wide={isDense}
+            items={series.map((s, i) => ({
+              label: s.name,
+              color: s.color ?? seriesColor(i),
+              lineStyle: s.lineStyle,
+            }))}
           />
         )
       }
@@ -314,9 +348,20 @@ export function LineChart({
       }}
     >
       <g transform={`translate(${left}, ${MARGIN.top})`}>
-        {yTicks.map((tick) => (
-          <g key={tick} transform={`translate(0, ${yScale(tick)})`}>
-            {showHGrid && <line x1={0} x2={plotWidth} className="raster-chart__grid" />}
+        {yTicks.map((tick, i) => (
+          <g key={i} transform={`translate(0, ${yScale(tick)})`}>
+            {showHGrid && (
+              <line
+                x1={0}
+                x2={plotWidth}
+                // 0 inside the axis is a baseline: solid, unlike the other gridlines.
+                className={
+                  tick === 0 && yMin < 0
+                    ? "raster-chart__grid raster-chart__grid--zero"
+                    : "raster-chart__grid"
+                }
+              />
+            )}
             <text x={-8} dy="0.35em" textAnchor="end" className="raster-chart__tick">
               {format(tick)}
             </text>
@@ -373,6 +418,9 @@ export function LineChart({
         {(stacked ? [...series].toReversed() : series).map((s, rawIdx) => {
           const si = stacked ? series.length - 1 - rawIdx : rawIdx;
           const color = s.color ?? seriesColor(si);
+          // Dashed and dotted lines take their pattern from the stylesheet;
+          // solid ones draw in with a dash as long as the line.
+          const style = lineStyleModifier("raster-line__line", s.lineStyle);
           // Each point carries its area baseline: the series below, or the x axis.
           const below = stacked && si > 0 && stackedData[si - 1];
           const points = pos[si].map((p, i) => ({
@@ -427,14 +475,14 @@ export function LineChart({
               <path
                 d={linePath}
                 stroke={color}
-                className={
-                  isDense ? "raster-line__line raster-line__line--dense" : "raster-line__line"
-                }
+                className={`raster-line__line${isDense ? " raster-line__line--dense" : ""}${style}`}
                 style={
-                  {
-                    "--line-length": `${lineLength}`,
-                    strokeDasharray: `${lineLength}`,
-                  } as React.CSSProperties
+                  style
+                    ? undefined
+                    : ({
+                        "--line-length": `${lineLength}`,
+                        strokeDasharray: `${lineLength}`,
+                      } as React.CSSProperties)
                 }
               />
               {isDense && runs.some((r) => r.length === 1) && (

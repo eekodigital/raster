@@ -19,6 +19,7 @@ import {
   markerPath,
   strokeArcPath,
   extent,
+  fitExtent,
   linearScale,
   pieAngles,
   sum,
@@ -349,6 +350,118 @@ describe("niceExtent", () => {
       [0, 3e-11],
     ]) {
       expect(niceExtent(lo, hi, 4).every(Number.isFinite)).toBe(true);
+    }
+  });
+});
+
+/** A seeded random number generator (mulberry32), so property tests are repeatable. */
+function random(seed: number) {
+  return () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Random data: a magnitude from 1e-12 to 1e15, either sign, a relative span from 1e-9 to 10. */
+function randomRanges(count: number, seed: number): [number, number][] {
+  const r = random(seed);
+  return Array.from({ length: count }, () => {
+    const magnitude = 10 ** (r() * 27 - 12) * (r() < 0.3 ? -1 : 1);
+    const span = Math.abs(magnitude) * 10 ** (r() * 10 - 9);
+    const lo = magnitude + (r() < 0.1 ? -span / 2 : 0);
+    return [lo, lo + span];
+  });
+}
+
+describe("niceExtent and ticks at any scale", () => {
+  it("rounds to the step, not to a fixed number of decimals", () => {
+    // A fixed 10 decimals gave these ticks 0.018992545 three times, then 0.0189925451 three times.
+    expect(niceExtent(0.01899254498, 0.01899254512, 4)).toEqual([0.01899254498, 0.01899254512]);
+    expect(ticks(0.01899254498, 0.01899254512, 4)).toEqual([
+      0.01899254498, 0.018992545, 0.01899254502, 0.01899254504, 0.01899254506, 0.01899254508,
+      0.0189925451, 0.01899254512,
+    ]);
+    expect(ticks(0.00001, 0.000035, 4)[0]).toBe(0.00001);
+    expect(niceExtent(0.1 + 0.2, 0.7, 4)).toEqual([0.3, 0.7]);
+  });
+
+  it("always contains the range, ends on ticks and never repeats a tick", () => {
+    for (const [min, max] of randomRanges(20_000, 1)) {
+      const [lo, hi] = niceExtent(min, max, 4);
+      expect(lo, `${min}..${max}`).toBeLessThanOrEqual(min);
+      expect(hi, `${min}..${max}`).toBeGreaterThanOrEqual(max);
+      const t = ticks(lo, hi, 4);
+      expect(t[0], `${min}..${max}`).toBe(lo);
+      expect(t.at(-1), `${min}..${max}`).toBe(hi);
+      expect(new Set(t).size, `${min}..${max}`).toBe(t.length);
+      expect(t.length, `${min}..${max}`).toBeGreaterThanOrEqual(3);
+    }
+  });
+});
+
+describe("fitExtent", () => {
+  it("rounds out to ticks and leaves room at an end a value would touch", () => {
+    // 10,000 and 12,500 are ticks: each end gets more room, and the wider
+    // axis takes a larger step.
+    expect(fitExtent([10_000, 10_500, 11_200, 12_500], 4, 0.04)).toEqual([9_000, 13_000]);
+    // 10,010 sits 10 above the 10,000 tick: too close.
+    expect(fitExtent([10_010, 12_300], 4, 0.04)).toEqual([9_500, 12_500]);
+    expect(fitExtent([-300, 200], 4, 0.04)).toEqual([-400, 400]);
+    // Far enough from both ends: no extra step.
+    expect(fitExtent([10_200, 12_300], 4, 0.04)).toEqual([10_000, 12_500]);
+  });
+
+  it("stops at 0 rather than crossing it", () => {
+    expect(fitExtent([0, 40, 86], 4, 0.04)).toEqual([0, 100]);
+    expect(fitExtent([-86, -40, 0], 4, 0.04)).toEqual([-100, 0]);
+  });
+
+  it("puts equal values on the middle of five gridlines, a tenth of their size apart", () => {
+    expect(fitExtent([5_000, 5_000], 4, 0.04)).toEqual([4_000, 6_000]);
+    expect(fitExtent([100], 4, 0.04)).toEqual([80, 120]);
+    expect(fitExtent([1.1], 4, 0.04)).toEqual([0.9, 1.3]);
+    expect(fitExtent([-50], 4, 0.04)).toEqual([-60, -40]);
+    expect(fitExtent([0, 0], 4, 0.04)).toEqual([-1, 1]);
+    // A value that isn't round sits on the nearest step to the middle.
+    expect(fitExtent([7_342], 4, 0.04)).toEqual([6_500, 8_500]);
+  });
+
+  it("treats a span too small to show (under a billionth of the values) as flat", () => {
+    expect(fitExtent([1e15, 1e15 + 3], 4, 0.04)).toEqual([0.8e15, 1.2e15]);
+    expect(fitExtent([1, 1 + 1e-12], 4, 0.04)).toEqual([0.8, 1.2]);
+  });
+
+  it("ignores values that aren't finite", () => {
+    expect(fitExtent([], 4, 0.04)).toEqual([0, 1]);
+    expect(fitExtent([NaN, NaN], 4, 0.04)).toEqual([0, 1]);
+    expect(fitExtent([1, Infinity, -Infinity, NaN], 4, 0.04)).toEqual([0.8, 1.2]);
+    expect(fitExtent([100, 104, NaN, 115], 4, 0.04)).toEqual(fitExtent([100, 104, 115], 4, 0.04));
+  });
+
+  it("keeps every value inside and off the ends, with unique ticks ending on the axis ends", () => {
+    const r = random(2);
+    for (const [min, max] of randomRanges(20_000, 3)) {
+      const room = r() * 0.1;
+      const values = [min, max, min + (max - min) * r()];
+      const [lo, hi] = fitExtent(values, 4, room);
+      const label = `${values.join(", ")} (room ${room})`;
+      expect(Number.isFinite(lo) && Number.isFinite(hi) && hi > lo, label).toBe(true);
+      for (const v of values) {
+        expect(v, label).toBeGreaterThanOrEqual(lo);
+        expect(v, label).toBeLessThanOrEqual(hi);
+      }
+      // Off both ends by `room` of the axis, except where the axis stops at 0.
+      if (lo !== 0) expect(min - lo, label).toBeGreaterThanOrEqual(room * (hi - lo) * (1 - 1e-9));
+      if (hi !== 0) expect(hi - max, label).toBeGreaterThanOrEqual(room * (hi - lo) * (1 - 1e-9));
+      // Never crosses 0 unless the values do.
+      if (min >= 0) expect(lo, label).toBeGreaterThanOrEqual(0);
+      if (max <= 0) expect(hi, label).toBeLessThanOrEqual(0);
+      const t = ticks(lo, hi, 4);
+      expect(t[0], label).toBe(lo);
+      expect(t.at(-1), label).toBe(hi);
+      expect(new Set(t).size, label).toBe(t.length);
     }
   });
 });

@@ -79,51 +79,14 @@
   align-items: center;
 }
 
-.example-code {
-  position: relative;
+/* The code under a demo: flat, its frame merged into the example's border. */
+.example-code .expressive-code {
+  margin: 0;
 }
 
-.example-code pre {
-  margin: 0 !important;
-  border: none !important;
-  border-radius: 0 !important;
-  padding: 0.75rem 1rem !important;
-}
-
-.copy-btn {
-  position: absolute;
-  top: 0.5rem;
-  right: 0.5rem;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 1.75rem;
-  height: 1.75rem;
-  border: 1px solid var(--sl-color-gray-5);
-  border-radius: 0.25rem;
-  background: var(--sl-color-bg);
-  cursor: pointer;
-  color: var(--sl-color-gray-3);
-  z-index: 1;
-  transition:
-    color 150ms ease,
-    background-color 150ms ease;
-}
-
-.copy-btn:hover {
-  background: var(--sl-color-gray-6);
-  color: var(--sl-color-white);
-}
-
-.check-icon {
-  display: none;
-}
-.copy-btn[data-copied] .copy-icon {
-  display: none;
-}
-.copy-btn[data-copied] .check-icon {
-  display: block;
-  color: var(--sl-color-green);
+.example-code .expressive-code .frame pre {
+  border: none;
+  border-radius: 0;
 }
 
 /* Props table */
