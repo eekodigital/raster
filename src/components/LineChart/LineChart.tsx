@@ -155,12 +155,15 @@ export function LineChart({
       }, [])
     : series.map((s) => s.data);
 
-  const allValues = stackedData.flat();
-  const [minVal, maxVal] = allValues.length ? extent(allValues) : [0, 1];
-  // The value scale reaches every horizontal reference line.
-  const yRefs = referenceValues(referenceLines, "y");
+  // The value scale reaches every horizontal reference line, and ignores
+  // values that aren't finite. A loop, not Math.min(...values): spreading a
+  // long series overflows the call stack.
+  const values = [...stackedData.flat(), ...referenceValues(referenceLines, "y")].filter(
+    Number.isFinite,
+  );
+  const [lo, hi] = extent(values);
   // Rounded out to whole ticks, so no point is above the top gridline.
-  const [yMin, yMax] = niceExtent(Math.min(0, minVal, ...yRefs), Math.max(maxVal, 1, ...yRefs), 4);
+  const [yMin, yMax] = niceExtent(Math.min(0, lo), Math.max(1, hi), 4);
   const yTicks = ticks(yMin, yMax, 4);
   const left = valueAxisMargin(yTicks.map(format), yLabel);
 

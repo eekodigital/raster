@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { axe } from "../../test-utils/axe.js";
 import { focusedName, openTable, press, tableText, tabStops } from "../../test-utils/chart.js";
@@ -910,5 +910,41 @@ describe("LineChart dense mode", () => {
     );
     fireEvent.keyDown(slider(), { key: "Enter" });
     expect(await axe(r.container)).toHaveNoViolations();
+  });
+});
+
+describe("LineChart value axis", () => {
+  /** The value axis's tick values, and whether anything was placed at NaN. */
+  const axis = (container: HTMLElement) => ({
+    values: [...container.querySelectorAll("g[transform^='translate(0,']")]
+      .filter((g) => g.querySelector("text.raster-chart__tick"))
+      .map((g) => Number(g.querySelector("text")!.textContent)),
+    nan: container.querySelector("[transform*='NaN']") !== null,
+  });
+  const draw = (data: number[], props: { dataTable?: "none" } = {}) =>
+    render(
+      <LineChart
+        series={[{ name: "P", data }]}
+        categories={data.map(String)}
+        formatValue={String}
+        title="P"
+        {...props}
+      />,
+    ).container;
+
+  it("leaves values that aren't finite out of the range", () => {
+    const a = axis(draw([100, Infinity, 104, NaN, 115]));
+    cleanup();
+    expect(a.values).toEqual(axis(draw([100, 104, 115])).values);
+    expect(a.nan).toBe(false);
+  });
+
+  it("draws very long series without spreading them into arguments", () => {
+    // Math.min(...values) throws a RangeError above about 125,000 values.
+    const data = Array.from({ length: 140_000 }, (_, i) => 1000 + (i % 97));
+    // No data table: 140,000 rows would exhaust happy-dom's memory.
+    expect(axis(draw(data, { dataTable: "none" })).values).toEqual([
+      0, 200, 400, 600, 800, 1000, 1200,
+    ]);
   });
 });
