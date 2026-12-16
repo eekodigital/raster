@@ -308,6 +308,9 @@ export function LineChart({
         series.length > 1 && (
           <ChartLegend
             marker
+            // Dense lines have no markers: in forced colours the swatch's
+            // pattern is all that ties a line to its name, so show all of it.
+            wide={isDense}
             items={series.map((s, i) => ({
               label: s.name,
               color: s.color ?? seriesColor(i),

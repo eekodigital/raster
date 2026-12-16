@@ -15,6 +15,8 @@ type ChartLegendProps = {
   swatch?: "line" | "dot";
   /** Draw each series' marker shape (charts whose points use `markerPath`). */
   marker?: boolean;
+  /** Widen marker swatches even with no dashed or dotted series (dense lines have no markers). */
+  wide?: boolean;
 };
 
 /**
@@ -24,15 +26,20 @@ type ChartLegendProps = {
  * with a marker (`--marker`) takes its line's pattern in forced colours; one
  * without takes its bar's.
  *
- * When any series has a dashed or dotted `lineStyle`, every line swatch with a
- * marker is 32 px wide (`--wide`): the marker, then 23 px of line, 2 px wide
+ * When any series has a dashed or dotted `lineStyle` (or `wide` is set), every
+ * line swatch with a marker is 32 px wide (`--wide`): the marker, then 23 px of line, 2 px wide
  * like the plotted one, so a whole period of each pattern shows. Otherwise
  * swatches are 16 px, the marker on the line's middle.
  */
-export function ChartLegend({ items, swatch = "line", marker = false }: ChartLegendProps) {
+export function ChartLegend({
+  items,
+  swatch = "line",
+  marker = false,
+  wide: widen = false,
+}: ChartLegendProps) {
   const line = swatch === "line";
   const styles = items.map((item) => lineStyleModifier("raster-legend__line", item.lineStyle));
-  const wide = line && marker && styles.some(Boolean);
+  const wide = line && marker && (widen || styles.some(Boolean));
   const className = `raster-legend__swatch${line && marker ? " raster-legend__swatch--marker" : ""}${wide ? " raster-legend__swatch--wide" : ""}`;
   return (
     <div className="raster-legend">
