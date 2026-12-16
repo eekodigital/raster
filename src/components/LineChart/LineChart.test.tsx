@@ -1367,6 +1367,22 @@ describe("LineChart lineStyle option", () => {
     );
   });
 
+  it("widens a dense chart's legend, whose lines have no markers, with no lineStyle", () => {
+    const data = Array.from({ length: 300 }, (_, i) => i);
+    const { container } = render(
+      <LineChart
+        series={[
+          { name: "A", data },
+          { name: "B", data },
+        ]}
+        categories={data.map(String)}
+        title="Dense"
+      />,
+    );
+    for (const svg of container.querySelectorAll("svg.raster-legend__swatch"))
+      expect(svg.getAttribute("width")).toBe("32");
+  });
+
   it("has no axe violations", async () => {
     const { container } = render(<LineChart series={styled} categories={MONTHS} title="D" />);
     expect(await axe(container)).toHaveNoViolations();
