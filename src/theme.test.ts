@@ -164,10 +164,11 @@ describe("/theme contract", () => {
     const pattern = (text: string, selector: string) =>
       dash(rules(text).find((r) => r.sel.split(/,\s*/).includes(selector))?.body ?? "");
 
-    it("draws each lineStyle the same on the line and the swatch", () => {
+    it("draws each lineStyle the same on the line, the radar outline and the swatch", () => {
       for (const style of ["dashed", "dotted"]) {
         const line = pattern(normal, `.raster-line__line--${style}`);
         expect(line, style).toBeTruthy();
+        expect(pattern(normal, `.raster-radar__line--${style}`), style).toBe(line);
         expect(pattern(normal, `.raster-legend__line--${style}`), style).toBe(line);
       }
       // dashed is 8 px dashes only, dotted 2 px dots only.
@@ -193,6 +194,7 @@ describe("/theme contract", () => {
         expect(i, style).toBeGreaterThan(lastAuto);
         expect(all[i].sel.split(/,\s*/), style).toEqual([
           `[data-series] > .raster-line__line--${style}`,
+          `[data-series] > .raster-radar__line--${style}`,
           `.raster-legend__swatch[data-series] .raster-legend__line--${style}`,
         ]);
         expect(all[i].body, style).toMatch(/!important/);

@@ -8,6 +8,9 @@ import { useSelection } from "../../utils/use-selection.js";
 import { SvgChartFrame } from "../shared/ChartFrame.js";
 import type { ChartFrameOptions } from "../shared/ChartFrame.js";
 import { ChartLegend } from "../shared/ChartLegend.js";
+import { lineStyleModifier } from "../shared/line-style.js";
+import type { LineStyle } from "../shared/line-style.js";
+export type { LineStyle };
 import { markProps, useChart } from "../shared/use-chart.js";
 import type { MarkClick } from "../shared/use-chart.js";
 
@@ -15,6 +18,11 @@ export type RadarSeries = {
   name: string;
   data: number[];
   color?: string;
+  /**
+   * How the outline is drawn. The legend swatch repeats it, so series that
+   * differ only by colour can be told apart. Default: `"solid"`.
+   */
+  lineStyle?: LineStyle;
 };
 
 export type RadarPointIndex = { series: number; point: number };
@@ -120,7 +128,11 @@ export function RadarChart({
         series.length > 1 && (
           <ChartLegend
             marker
-            items={series.map((s, i) => ({ label: s.name, color: s.color ?? seriesColor(i) }))}
+            items={series.map((s, i) => ({
+              label: s.name,
+              color: s.color ?? seriesColor(i),
+              lineStyle: s.lineStyle,
+            }))}
           />
         )
       }
@@ -179,7 +191,11 @@ export function RadarChart({
             data-series={(si % 8) + 1}
           >
             <polygon points={polygon} fill={color} className="raster-radar__area" />
-            <polygon points={polygon} stroke={color} className="raster-radar__line" />
+            <polygon
+              points={polygon}
+              stroke={color}
+              className={`raster-radar__line${lineStyleModifier("raster-radar__line", s.lineStyle)}`}
+            />
             {points.map((p, pi) => {
               const selected = selection.isSelected({ series: si, point: pi });
               return (

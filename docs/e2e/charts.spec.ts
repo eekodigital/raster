@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { LineChart } from "@eekodigital/raster";
+import { LineChart, RadarChart } from "@eekodigital/raster";
 import type { LineStyle } from "@eekodigital/raster";
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
@@ -476,6 +476,26 @@ test.describe("line styles", () => {
       }
     });
   }
+
+  test("a radar outline keeps its lineStyle in forced colours", async ({ page }) => {
+    await page.emulateMedia({ forcedColors: "active" });
+    const html = renderToStaticMarkup(
+      createElement(RadarChart, {
+        axes: ["A", "B", "C"],
+        series: STYLES.map((lineStyle, i) => ({ name: lineStyle, data: [i + 1, 2, 3], lineStyle })),
+        size: 300,
+        title: "Radar",
+      }),
+    );
+    await page.setContent(`<style>${css}</style>${html}`);
+    const dashes = await page.evaluate(() =>
+      [...document.querySelectorAll(".raster-radar__line")].map(
+        (l) => getComputedStyle(l).strokeDasharray,
+      ),
+    );
+    // "solid" on series 1 is solid in every mode.
+    expect(dashes).toEqual(STYLES.map((s) => PATTERN[s]));
+  });
 
   for (const [mode, dense] of [
     ["normal", false],

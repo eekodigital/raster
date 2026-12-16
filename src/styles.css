@@ -293,11 +293,13 @@
  * and the forced-colours patterns below are all mixed (dash-dot and the like).
  */
 .raster-line__line--dashed,
+.raster-radar__line--dashed,
 .raster-legend__line--dashed {
   stroke-dasharray: 8 4;
 }
 
 .raster-line__line--dotted,
+.raster-radar__line--dotted,
 .raster-legend__line--dotted {
   stroke-dasharray: 2 3;
 }
@@ -937,11 +939,13 @@
   /* A dashed or dotted lineStyle replaces the automatic pattern, on any
      series: the same patterns as outside forced colours. */
   [data-series] > .raster-line__line--dashed,
+  [data-series] > .raster-radar__line--dashed,
   .raster-legend__swatch[data-series] .raster-legend__line--dashed {
     stroke-dasharray: 8 4 !important;
   }
 
   [data-series] > .raster-line__line--dotted,
+  [data-series] > .raster-radar__line--dotted,
   .raster-legend__swatch[data-series] .raster-legend__line--dotted {
     stroke-dasharray: 2 3 !important;
   }
