@@ -145,6 +145,12 @@
   stroke-dasharray: 2 4;
 }
 
+/* Where the value axis crosses 0, that gridline is a solid baseline. */
+.raster-chart__grid--zero {
+  stroke: var(--raster-axis, currentColor);
+  stroke-dasharray: none;
+}
+
 /* Reference lines (targets, thresholds): dashed, and longer dashes than the
    grid. The pointer passes through to marks underneath. */
 .raster-chart__reference {

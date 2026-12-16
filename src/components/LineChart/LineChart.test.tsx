@@ -947,4 +947,28 @@ describe("LineChart value axis", () => {
       0, 200, 400, 600, 800, 1000, 1200,
     ]);
   });
+
+  it("draws the gridline at 0 solid when the axis crosses 0", () => {
+    const zeroLine = (c: HTMLElement) => c.querySelectorAll(".raster-chart__grid--zero");
+    const cross = draw([-30, 10, 40]);
+    expect(zeroLine(cross)).toHaveLength(1);
+    expect(cross.querySelector(".raster-chart__grid--zero")!.parentElement!.textContent).toBe("0");
+    cleanup();
+    // At the bottom, 0 is the axis line itself.
+    expect(zeroLine(draw([10, 20, 30]))).toHaveLength(0);
+    cleanup();
+    // No gridlines, no zero line.
+    expect(
+      zeroLine(
+        render(
+          <LineChart
+            series={[{ name: "x", data: [-30, 10, 40] }]}
+            categories={["a", "b", "c"]}
+            grid="none"
+            title="G"
+          />,
+        ).container,
+      ),
+    ).toHaveLength(0);
+  });
 });

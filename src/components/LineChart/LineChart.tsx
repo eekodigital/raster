@@ -319,7 +319,18 @@ export function LineChart({
       <g transform={`translate(${left}, ${MARGIN.top})`}>
         {yTicks.map((tick) => (
           <g key={tick} transform={`translate(0, ${yScale(tick)})`}>
-            {showHGrid && <line x1={0} x2={plotWidth} className="raster-chart__grid" />}
+            {showHGrid && (
+              <line
+                x1={0}
+                x2={plotWidth}
+                // 0 inside the axis is a baseline: solid, unlike the other gridlines.
+                className={
+                  tick === 0 && yMin < 0
+                    ? "raster-chart__grid raster-chart__grid--zero"
+                    : "raster-chart__grid"
+                }
+              />
+            )}
             <text x={-8} dy="0.35em" textAnchor="end" className="raster-chart__tick">
               {format(tick)}
             </text>
