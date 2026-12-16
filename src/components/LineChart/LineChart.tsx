@@ -4,6 +4,7 @@ import {
   decimate,
   polylinePath,
   extent,
+  fitExtent,
   linearScale,
   markerPath,
   ticks,
@@ -81,11 +82,20 @@ export type LineChartProps = ChartFrameOptions &
     xTickFilter?: (index: number, category: string) => boolean;
     /** Text for an x-axis tick, given its text and index. Return `""` to hide it. Default: the category, or the date tick's label. */
     formatXTick?: (category: string, index: number) => string;
+    /** Fills below each line. Always includes 0: `yRange` is ignored. */
     area?: boolean;
+    /** Stacks each series on the ones before it. Always includes 0: `yRange` is ignored. */
     stacked?: boolean;
     curve?: "linear" | "smooth";
     xLabel?: string;
     yLabel?: string;
+    /**
+     * How the value axis's range is chosen. `"zero"` (default) always includes
+     * 0. `"data"` fits it to the data, so small movements in large values stay
+     * visible, and the summary says where it runs. Ignored with `area` or
+     * `stacked`. See [Fitted value axis](https://raster.eeko.digital/components/line-chart/#fitted-value-axis).
+     */
+    yRange?: "zero" | "data";
     grid?: GridOption;
     /** Formats values in ticks, marks and the table. Default: `Intl.NumberFormat(labels.locale)`. */
     formatValue?: NumberFormat;
@@ -121,6 +131,7 @@ export function LineChart({
   series,
   categories,
   xAxis: x,
+  yRange = "zero",
   area = false,
   stacked = false,
   curve = "linear",
@@ -161,9 +172,13 @@ export function LineChart({
   const values = [...stackedData.flat(), ...referenceValues(referenceLines, "y")].filter(
     Number.isFinite,
   );
+  // Areas need 0 for their size to mean anything.
+  const fitted = yRange === "data" && !area && !stacked;
   const [lo, hi] = extent(values);
   // Rounded out to whole ticks, so no point is above the top gridline.
-  const [yMin, yMax] = niceExtent(Math.min(0, lo), Math.max(1, hi), 4);
+  const [yMin, yMax] = fitted
+    ? fitExtent(values, 4)
+    : niceExtent(Math.min(0, lo), Math.max(1, hi), 4);
   const yTicks = ticks(yMin, yMax, 4);
   const left = valueAxisMargin(yTicks.map(format), yLabel);
 
@@ -266,6 +281,8 @@ export function LineChart({
     points: rawValues.length,
     x: named.length ? [named[0], named[named.length - 1]] : undefined,
     y: rawValues.length ? [format(rawMin), format(rawMax)] : undefined,
+    // A fitted axis that leaves out 0 exaggerates change, so say where it runs.
+    yAxis: yMin > 0 || yMax < 0 ? [format(yMin), format(yMax)] : undefined,
     references: referenceTexts,
   });
 
@@ -317,8 +334,8 @@ export function LineChart({
       }}
     >
       <g transform={`translate(${left}, ${MARGIN.top})`}>
-        {yTicks.map((tick) => (
-          <g key={tick} transform={`translate(0, ${yScale(tick)})`}>
+        {yTicks.map((tick, i) => (
+          <g key={i} transform={`translate(0, ${yScale(tick)})`}>
             {showHGrid && (
               <line
                 x1={0}

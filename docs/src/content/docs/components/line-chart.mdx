@@ -12,6 +12,7 @@ import {
   LineChartDatesDemo,
   LineChartDenseDemo,
   LineChartReferenceDemo,
+  LineChartFittedDemo,
 } from "../../../components/LineChartDemo.tsx";
 
 ## Basic
@@ -41,6 +42,28 @@ Set `area` to fill below the line.
 >
   <LineChartAreaDemo client:load />
 </Example>
+
+## Fitted value axis
+
+The value axis includes 0 by default (`yRange="zero"`). When values sit in a narrow band far from 0, as prices often do, set `yRange="data"` to fit the axis to the data instead. The same week of prices both ways:
+
+<Example
+  code={`const price = [1012, 1018, 1009, 1024, 1031, 1027, 1036];\nconst week = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];\n\n<LineChart\n  series={[{ name: 'Price', data: price }]}\n  categories={week}\n  title="Default: from 0"\n/>\n<LineChart\n  series={[{ name: 'Price', data: price }]}\n  categories={week}\n  yRange="data"\n  title='yRange="data": fitted'\n/>`}
+>
+  <LineChartFittedDemo client:load />
+</Example>
+
+- **Range:** from the lowest to the highest value across all series (and any reference lines), rounded out to ticks. An axis that reaches 0 stops there, so it only crosses 0 when the data does.
+- **Areas always include 0:** `area` and `stacked` charts ignore `yRange`, because an area's size (and a band's thickness) shows its value.
+- **Honesty:** a fitted axis makes small changes look large, and shows any spread, however small, at full height. Keep the axis labels visible. When the axis leaves out 0, the summary says where it runs ("Value axis from 1,000 to 1,040.").
+
+Wherever the value axis crosses 0, fitted or not, the gridline at 0 is drawn solid as a baseline.
+
+### Details
+
+- **Room at the ends:** no point sits closer to the axis line or the top gridline than a twentieth of the axis's height; where one would, that end gets another tick. The room is a share of the axis, not pixels, so the same data gets the same axis at any size.
+- **Equal values** (or a spread under a billionth of their size, too small to label) sit on the middle of five gridlines: the axis runs two ticks either side of the value, a tick being about a tenth of it (1, 2 or 5 × a power of ten). 5,000 gets an axis from 4,000 to 6,000; a value that isn't a multiple of the tick, like 7,342, sits within half a tick of the middle.
+- **Not finite:** `NaN` and `Infinity` are left out of the range, as they are on the default axis.
 
 ## Selection
 
@@ -231,7 +254,9 @@ See the <a href="/guides/accessibility/">Accessibility guide</a> for the shared 
           Default: <code>false</code>
         </div>
       </td>
-      <td>Fill below the line.</td>
+      <td>
+        Fill below the line. Always includes 0: <code>yRange</code> is ignored.
+      </td>
     </tr>
     <tr>
       <td>
@@ -243,7 +268,9 @@ See the <a href="/guides/accessibility/">Accessibility guide</a> for the shared 
           Default: <code>false</code>
         </div>
       </td>
-      <td>Stack series.</td>
+      <td>
+        Stack series. Always includes 0: <code>yRange</code> is ignored.
+      </td>
     </tr>
     <tr>
       <td>
@@ -274,6 +301,22 @@ See the <a href="/guides/accessibility/">Accessibility guide</a> for the shared 
         <code>string</code>
       </td>
       <td>Y-axis title.</td>
+    </tr>
+    <tr>
+      <td>
+        <code>yRange</code>
+      </td>
+      <td>
+        <code>"zero" | "data"</code>
+        <div class="props-table__default">
+          Default: <code>"zero"</code>
+        </div>
+      </td>
+      <td>
+        The value axis's range: <code>"zero"</code> always includes 0, <code>"data"</code> fits it
+        to the data. Ignored with <code>area</code> or <code>stacked</code>. See{" "}
+        <a href="#fitted-value-axis">Fitted value axis</a>.
+      </td>
     </tr>
     <tr>
       <td>

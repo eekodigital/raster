@@ -5,6 +5,7 @@ import { focusedName, openTable, press, tableText, tabStops } from "../../test-u
 import { renderToString } from "react-dom/server";
 import { timeAxis } from "../../utils/time.js";
 import { LineChart } from "./LineChart.js";
+import type { LineSeries, ReferenceLine } from "./LineChart.js";
 
 const SERIES = [{ name: "Assessed", data: [10, 25, 40, 60, 86] }];
 const CATEGORIES = ["Week 1", "Week 2", "Week 3", "Week 4", "Week 5"];
@@ -913,6 +914,353 @@ describe("LineChart dense mode", () => {
   });
 });
 
+describe("LineChart yRange option", () => {
+  const raw = (v: number) => String(v);
+
+  /**
+   * The value axis as drawn: tick values with their y, the plot height, every
+   * line vertex's y and every marker's centre y.
+   */
+  function axis(container: HTMLElement) {
+    const ticks = [...container.querySelectorAll("g[transform^='translate(0,']")]
+      .filter((g) => g.querySelector("text.raster-chart__tick"))
+      .map((g) => ({
+        value: Number(g.querySelector("text")!.textContent),
+        y: Number(/translate\(0, ([-\d.e]+)\)/.exec(g.getAttribute("transform")!)![1]),
+      }));
+    const plotHeight = Number(
+      container.querySelector("line.raster-chart__axis")!.getAttribute("y1"),
+    );
+    const pointYs = [...container.querySelectorAll("path.raster-line__line")].flatMap((p) =>
+      [...p.getAttribute("d")!.matchAll(/[ML] ([-\d.e]+) ([-\d.e]+)/g)].map((m) => Number(m[2])),
+    );
+    // Series 1's markers are circles: "M{x - r} {y}a…". A value that isn't
+    // finite has no place, so it's left out.
+    const markerYs = [...container.querySelectorAll("[data-series='1'] > .raster-line__point")]
+      .map((p) => Number(/^M\S+ (\S+)a/.exec(p.getAttribute("d")!)![1]))
+      .filter(Number.isFinite);
+    const values = ticks.map((t) => t.value);
+    return {
+      ticks,
+      values,
+      plotHeight,
+      pointYs,
+      markerYs,
+      lo: Math.min(...values),
+      hi: Math.max(...values),
+    };
+  }
+
+  const draw = (
+    props: Partial<{
+      yRange: "zero" | "data";
+      height: number;
+      dataTable: "none";
+      area: boolean;
+      stacked: boolean;
+      grid: "horizontal" | "none";
+      series: LineSeries[];
+      categories: string[];
+      referenceLines: ReferenceLine[];
+    }>,
+  ) =>
+    render(
+      <LineChart
+        series={[{ name: "Price", data: [10000, 10500, 11200, 12500] }]}
+        categories={["a", "b", "c", "d"]}
+        formatValue={raw}
+        title="Prices"
+        {...props}
+      />,
+    ).container;
+
+  /** Every vertex and marker is in the plot, and there are some to check. */
+  const inside = (a: ReturnType<typeof axis>) => {
+    expect(a.pointYs.length).toBeGreaterThan(0);
+    for (const y of [...a.pointYs, ...a.markerYs]) {
+      expect(y).toBeGreaterThanOrEqual(-1e-6);
+      expect(y).toBeLessThanOrEqual(a.plotHeight + 1e-6);
+    }
+  };
+
+  /**
+   * Every vertex and marker is at least a twentieth of the plot's height off
+   * the axis line and the top gridline (7.6 px at the default height).
+   */
+  const clear = (a: ReturnType<typeof axis>) => {
+    inside(a);
+    const room = a.plotHeight / 20;
+    for (const y of [...a.pointYs, ...a.markerYs]) {
+      expect(y).toBeGreaterThanOrEqual(room - 1e-6);
+      expect(y).toBeLessThanOrEqual(a.plotHeight - room + 1e-6);
+    }
+  };
+
+  it('pins today\'s domain: yRange omitted and yRange="zero" both start at 0', () => {
+    const omitted = axis(draw({}));
+    const explicit = axis(draw({ yRange: "zero" }));
+    expect(omitted.values).toEqual([0, 2000, 4000, 6000, 8000, 10000, 12000, 14000]);
+    expect(explicit.values).toEqual(omitted.values);
+    expect(explicit.ticks.map((t) => t.y)).toEqual(omitted.ticks.map((t) => t.y));
+    expect(axis(draw({ series: [{ name: "x", data: [-30, 10, 40] }] })).values).toEqual([
+      -40, -20, 0, 20, 40,
+    ]);
+  });
+
+  it('fits the domain to the data with yRange="data", clear of the axis line and top gridline', () => {
+    // 10,000 and 12,500 fall on ticks, so each end gets more room.
+    const a = axis(draw({ yRange: "data" }));
+    expect(a.values).toEqual([9000, 10000, 11000, 12000, 13000]);
+    clear(a);
+  });
+
+  it("gives room below a low point near a tick (10,010 on a 10,000 axis)", () => {
+    const a = axis(
+      draw({ yRange: "data", series: [{ name: "P", data: [10010, 11000, 12300, 11800] }] }),
+    );
+    expect(a.values).toEqual([9500, 10000, 10500, 11000, 11500, 12000, 12500]);
+    clear(a);
+  });
+
+  it("spans the lowest to the highest value across all series", () => {
+    const a = axis(
+      draw({
+        yRange: "data",
+        series: [
+          { name: "A", data: [100, 101, 102] },
+          { name: "B", data: [120, 125, 130] },
+        ],
+        categories: ["a", "b", "c"],
+      }),
+    );
+    expect(a.values).toEqual([90, 100, 110, 120, 130, 140]);
+    clear(a);
+  });
+
+  it("puts a flat series on the middle gridline, two ticks either side", () => {
+    const a = axis(
+      draw({
+        yRange: "data",
+        series: [{ name: "Flat", data: [5000, 5000, 5000] }],
+        categories: ["a", "b", "c"],
+      }),
+    );
+    expect(a.values).toEqual([4000, 4500, 5000, 5500, 6000]);
+    const middle = a.ticks.find((t) => t.value === 5000)!.y;
+    expect(a.pointYs.every((y) => Math.abs(y - middle) < 1e-6)).toBe(true);
+    clear(a);
+  });
+
+  it("gives all-zero data and a single point the same kind of span", () => {
+    expect(
+      axis(draw({ yRange: "data", series: [{ name: "Z", data: [0, 0] }], categories: ["a", "b"] }))
+        .values,
+    ).toEqual([-1, -0.5, 0, 0.5, 1]);
+    const one = axis(
+      draw({ yRange: "data", series: [{ name: "One", data: [1.1] }], categories: ["a"] }),
+    );
+    expect(one.values).toEqual([0.9, 1, 1.1, 1.2, 1.3]);
+    expect(one.pointYs).toHaveLength(1);
+    clear(one);
+  });
+
+  it("draws a 0–1 axis for no data, and for data with no finite values", () => {
+    expect(axis(draw({ yRange: "data", series: [], categories: [] })).values).toEqual([
+      0, 0.2, 0.4, 0.6, 0.8, 1,
+    ]);
+    const container = draw({
+      yRange: "data",
+      series: [{ name: "Gaps", data: [NaN, NaN] }],
+      categories: ["a", "b"],
+    });
+    expect(axis(container).values).toEqual([0, 0.2, 0.4, 0.6, 0.8, 1]);
+    expect(container.querySelector("[transform*='NaN']")).toBeNull();
+  });
+
+  it("ignores values that aren't finite, as the default axis does", () => {
+    const container = draw({
+      yRange: "data",
+      series: [{ name: "I", data: [100, Infinity, 104, NaN, 115] }],
+      categories: ["a", "b", "c", "d", "e"],
+    });
+    expect(axis(container).values).toEqual(
+      axis(
+        draw({
+          yRange: "data",
+          series: [{ name: "F", data: [100, 104, 115] }],
+          categories: ["a", "b", "c"],
+        }),
+      ).values,
+    );
+    expect(container.querySelector("[transform*='NaN']")).toBeNull();
+  });
+
+  it("includes negative values and data that crosses zero", () => {
+    const neg = axis(
+      draw({
+        yRange: "data",
+        series: [{ name: "N", data: [-50, -42, -45] }],
+        categories: ["a", "b", "c"],
+      }),
+    );
+    expect(neg.values).toEqual([-52, -50, -48, -46, -44, -42, -40]);
+    clear(neg);
+    const cross = axis(
+      draw({
+        yRange: "data",
+        series: [{ name: "C", data: [-300, -120, 0, 90, 200] }],
+        categories: ["a", "b", "c", "d", "e"],
+      }),
+    );
+    expect(cross.values).toEqual([-400, -200, 0, 200, 400]);
+    clear(cross);
+  });
+
+  it("stops at 0 when the data does: the axis never crosses it unless the data does", () => {
+    const a = axis(
+      draw({
+        yRange: "data",
+        series: [{ name: "P", data: [0, 40, 86] }],
+        categories: ["a", "b", "c"],
+      }),
+    );
+    expect(a.lo).toBe(0);
+    inside(a);
+  });
+
+  it("keeps small fractional values distinguishable", () => {
+    const a = axis(
+      draw({
+        yRange: "data",
+        series: [{ name: "S", data: [0.0101, 0.0125, 0.011] }],
+        categories: ["a", "b", "c"],
+      }),
+    );
+    // 0.0101 is too near the 0.01 tick and 0.0125 is one, so both ends get room.
+    expect(a.values).toEqual([0.009, 0.01, 0.011, 0.012, 0.013]);
+    clear(a);
+  });
+
+  it("keeps tiny and huge-magnitude spans inside the plot, with unique ticks", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    for (const data of [
+      [0.01899254506, 0.01899254512, 0.01899254498],
+      [-2.18e-11, 8.36e-11],
+      [1e-12, 2e-12],
+      [1e15, 1e15 + 3],
+      [0.00001, 0.00003],
+    ]) {
+      const a = axis(
+        draw({ yRange: "data", series: [{ name: "T", data }], categories: data.map(String) }),
+      );
+      expect(new Set(a.values).size, String(data)).toBe(a.values.length);
+      expect(a.values.length, String(data)).toBeGreaterThanOrEqual(3);
+      // The axis ends are labelled.
+      expect(a.ticks.find((t) => t.value === a.lo)?.y, String(data)).toBeCloseTo(a.plotHeight);
+      expect(a.ticks.find((t) => t.value === a.hi)?.y, String(data)).toBeCloseTo(0);
+      inside(a);
+    }
+    expect(error).not.toHaveBeenCalled();
+    error.mockRestore();
+  });
+
+  it("still reaches reference lines, inside the plot", () => {
+    const container = draw({ yRange: "data", referenceLines: [{ value: 9000, label: "Floor" }] });
+    const a = axis(container);
+    expect(a.lo).toBeLessThanOrEqual(9000);
+    expect(a.hi).toBeGreaterThanOrEqual(12500);
+    const y = Number(container.querySelector(".raster-chart__reference-line")!.getAttribute("y1"));
+    expect(y).toBeGreaterThan(0);
+    expect(y).toBeLessThan(a.plotHeight);
+  });
+
+  it('ignores yRange="data" for an area: its size must show the value', () => {
+    expect(axis(draw({ yRange: "data", area: true })).values).toEqual(
+      axis(draw({ area: true })).values,
+    );
+    expect(axis(draw({ yRange: "data", area: true })).lo).toBe(0);
+  });
+
+  it('ignores yRange="data" when stacked: every band\'s thickness must show its value', () => {
+    const stack = {
+      stacked: true,
+      series: [
+        { name: "A", data: [100, 110] },
+        { name: "B", data: [50, 60] },
+      ],
+      categories: ["a", "b"],
+    };
+    const fitted = axis(draw({ ...stack, yRange: "data" }));
+    expect(fitted.values).toEqual(axis(draw(stack)).values);
+    expect(fitted.lo).toBe(0);
+    expect(fitted.hi).toBeGreaterThanOrEqual(170);
+  });
+
+  it("names marks by their real value and says where a fitted axis starts", () => {
+    draw({ yRange: "data" });
+    screen.getByRole("img", { name: /^Price, a: 10000/ });
+    const figure = screen.getByRole("figure");
+    expect(document.getElementById(figure.getAttribute("aria-describedby")!)?.textContent).toBe(
+      "Line chart, 4 points. a to d. Values from 10000 to 12500. Value axis from 9000 to 13000.",
+    );
+  });
+
+  it("doesn't mention the axis in the summary when it includes 0", () => {
+    const summary = () =>
+      document.getElementById(screen.getByRole("figure").getAttribute("aria-describedby")!)
+        ?.textContent;
+    const cases: { yRange?: "data"; series?: LineSeries[] }[] = [
+      {},
+      // Fitted, but the axis stops at 0 or crosses it: nothing is cut off.
+      { yRange: "data", series: [{ name: "P", data: [0, 3, 7] }] },
+      { yRange: "data", series: [{ name: "C", data: [-8, 3, 12] }] },
+    ];
+    for (const props of cases) {
+      cleanup();
+      const a = axis(draw({ ...props, categories: ["a", "b", "c"] }));
+      expect(a.lo <= 0 && a.hi >= 0).toBe(true);
+      expect(summary()).not.toMatch(/axis/);
+    }
+  });
+
+  it("gives the same data the same axis at any size", () => {
+    for (const data of [
+      [1012, 1018, 1009, 1024, 1031, 1027, 1036],
+      [0.971, 0.984, 0.99],
+      [10010, 11000, 12300, 11800],
+    ]) {
+      const at = (height: number) => {
+        cleanup();
+        const a = axis(
+          draw({
+            yRange: "data",
+            height,
+            series: [{ name: "P", data }],
+            categories: data.map(String),
+          }),
+        );
+        clear(a);
+        return a.values;
+      };
+      expect(at(400), String(data)).toEqual(at(100));
+    }
+  });
+
+  it("draws the gridline at 0 solid where a fitted axis crosses 0", () => {
+    const cross = draw({
+      yRange: "data",
+      series: [{ name: "C", data: [-8, 3, 12] }],
+      categories: ["a", "b", "c"],
+    });
+    expect(cross.querySelectorAll(".raster-chart__grid--zero")).toHaveLength(1);
+    const a = axis(cross);
+    const tick = cross.querySelector(".raster-chart__grid--zero")!.parentElement!;
+    expect(tick.getAttribute("transform")).toBe(
+      `translate(0, ${a.ticks.find((t) => t.value === 0)!.y})`,
+    );
+  });
+});
+
 describe("LineChart value axis", () => {
   /** The value axis's tick values, and whether anything was placed at NaN. */
   const axis = (container: HTMLElement) => ({
@@ -921,7 +1269,7 @@ describe("LineChart value axis", () => {
       .map((g) => Number(g.querySelector("text")!.textContent)),
     nan: container.querySelector("[transform*='NaN']") !== null,
   });
-  const draw = (data: number[], props: { dataTable?: "none" } = {}) =>
+  const draw = (data: number[], props: { dataTable?: "none"; yRange?: "data" } = {}) =>
     render(
       <LineChart
         series={[{ name: "P", data }]}
@@ -939,12 +1287,16 @@ describe("LineChart value axis", () => {
     expect(a.nan).toBe(false);
   });
 
-  it("draws very long series without spreading them into arguments", () => {
+  it("draws very long series on either axis without spreading them into arguments", () => {
     // Math.min(...values) throws a RangeError above about 125,000 values.
     const data = Array.from({ length: 140_000 }, (_, i) => 1000 + (i % 97));
     // No data table: 140,000 rows would exhaust happy-dom's memory.
     expect(axis(draw(data, { dataTable: "none" })).values).toEqual([
       0, 200, 400, 600, 800, 1000, 1200,
+    ]);
+    cleanup();
+    expect(axis(draw(data, { dataTable: "none", yRange: "data" })).values).toEqual([
+      980, 1000, 1020, 1040, 1060, 1080, 1100, 1120,
     ]);
   });
 

@@ -133,6 +133,49 @@ export function niceExtent(min: number, max: number, count: number): [number, nu
   return [min, max];
 }
 
+// The least room between a fitted axis's ends and any value, as a fraction of
+// the axis: about 8 px at the default height. A fraction of the axis, not px,
+// so the same data gets the same axis at any size.
+const ROOM = 0.05;
+
+/**
+ * A value axis fitted to `values` rather than starting at 0, with about
+ * `count` ticks. Values that aren't finite are ignored; with none left the
+ * axis is 0–1.
+ *
+ * The range is rounded out to whole ticks. Where a value would sit on an end,
+ * or closer to it than `room` (a fraction of the axis), that end gets one more
+ * tick, so no point touches the axis line or the top gridline. An end at 0
+ * stays there, so the axis never crosses 0 unless the values do.
+ *
+ * Equal values, or a spread under a billionth of their size (too small to
+ * label), are flat: the axis runs two ticks either side of them, a tick being
+ * about a tenth of their size (1, 2 or 5 × a power of ten; 0.5 at 0). The line
+ * sits on the middle gridline, or within half a tick of it when the value
+ * isn't a multiple of the tick.
+ */
+export function fitExtent(values: number[], count: number, room = ROOM): [number, number] {
+  const [min, max] = extent(values.filter(Number.isFinite));
+  if (min > max) return [0, 1];
+  if (max - min <= Math.max(Math.abs(min), Math.abs(max)) * 1e-9) {
+    const mid = (min + max) / 2;
+    const step = mid ? nice(Math.abs(mid) / 10) : 0.5;
+    const centre = Math.round(mid / step) * step;
+    return [snap(centre - 2 * step, step), snap(centre + 2 * step, step)];
+  }
+  let [lo, hi] = niceExtent(min, max, count);
+  // Push an end out past a value that's too close, then round out again
+  // (which can take a larger step) until both ends are clear.
+  for (let i = 0; i < 4; i++) {
+    const gap = room * (hi - lo);
+    const a = lo && min - lo < gap ? min - gap : lo;
+    const b = hi && hi - max < gap ? max + gap : hi;
+    if (a === lo && b === hi) break;
+    [lo, hi] = niceExtent(min >= 0 ? Math.max(0, a) : a, max <= 0 ? Math.min(0, b) : b, count);
+  }
+  return [lo, hi];
+}
+
 /**
  * Compute a label skip factor so that labels don't overlap.
  * Returns `n` where only every nth label should be rendered.
