@@ -319,11 +319,19 @@ test.describe("forced colours", () => {
     expect(await style('[data-series="1"] > .raster-line__line', "stroke")).toBe(canvasText);
     expect(await style('[data-series="1"] > .raster-line__line', "stroke-dasharray")).toBe("none");
     expect(await style('[data-series="2"] > .raster-line__line', "stroke-dasharray")).toBe(
-      "6px, 3px",
+      "8px, 3px, 2px, 3px",
     );
     expect(await style('[data-series="3"] > .raster-line__line', "stroke-dasharray")).toBe(
-      "2px, 2px",
+      "4px, 3px, 2px, 3px",
     );
+    // A marker swatch takes its line's pattern, not its bar's.
+    expect(
+      await chart
+        .locator('.raster-legend__swatch[data-series="2"] line')
+        .evaluate((el) => getComputedStyle(el).strokeDasharray),
+    ).toBe("8px, 3px, 2px, 3px");
+    // Gridlines are solid, so they can't pass for a dotted series.
+    expect(await style(".raster-chart__grid", "stroke-dasharray")).toBe("none");
 
     const shape = (series: number) =>
       chart.locator(`[data-series="${series}"] > .raster-line__point`).first().getAttribute("d");
@@ -352,7 +360,7 @@ test.describe("forced colours: bars", () => {
         .evaluate((el, p) => getComputedStyle(el).getPropertyValue(p), prop);
     expect(await style('[data-series="1"] > .raster-bar__bar', "stroke-dasharray")).toBe("none");
     const bar2 = await style('[data-series="2"] > .raster-bar__bar', "stroke-dasharray");
-    expect(bar2).toBe("6px, 3px");
+    expect(bar2).toBe("4px, 2px");
     expect(await style('.raster-legend__swatch[data-series="2"] line', "stroke-dasharray")).toBe(
       bar2,
     );

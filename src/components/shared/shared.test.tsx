@@ -128,6 +128,17 @@ describe("ChartLegend", () => {
     expect(markers[1].getAttribute("fill")).toBe("blue");
   });
 
+  it("marks a line swatch with a marker, which takes its line's pattern in forced colours", () => {
+    const marked = render(<ChartLegend items={items} marker />).container;
+    for (const swatch of marked.querySelectorAll("svg.raster-legend__swatch"))
+      expect(swatch.getAttribute("class")).toBe(
+        "raster-legend__swatch raster-legend__swatch--marker",
+      );
+    // A line swatch without one takes its bar's.
+    const plain = render(<ChartLegend items={items} />).container;
+    expect(plain.querySelector("svg")?.getAttribute("class")).toBe("raster-legend__swatch");
+  });
+
   it("renders marker-only swatches", () => {
     const { container } = render(<ChartLegend items={items} swatch="dot" marker />);
     expect(container.querySelectorAll("line")).toHaveLength(0);

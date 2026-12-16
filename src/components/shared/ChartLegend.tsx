@@ -13,7 +13,9 @@ type ChartLegendProps = {
 /**
  * HTML legend for multi-series charts. Swatches are inline SVG (not CSS
  * backgrounds) so forced-colours mode can restyle them to match the marks,
- * and they repeat the marks' dash pattern and marker shape.
+ * and they repeat the marks' dash pattern and marker shape. A line swatch
+ * with a marker (`--marker`) takes its line's pattern in forced colours; one
+ * without takes its bar's.
  */
 export function ChartLegend({ items, swatch = "line", marker = false }: ChartLegendProps) {
   const line = swatch === "line";
@@ -22,7 +24,11 @@ export function ChartLegend({ items, swatch = "line", marker = false }: ChartLeg
       {items.map((item, i) => (
         <span key={item.label} className="raster-legend__item">
           <svg
-            className="raster-legend__swatch"
+            className={
+              line && marker
+                ? "raster-legend__swatch raster-legend__swatch--marker"
+                : "raster-legend__swatch"
+            }
             width={line ? 16 : 8}
             height={8}
             aria-hidden="true"

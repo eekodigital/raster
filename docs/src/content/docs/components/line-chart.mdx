@@ -130,7 +130,7 @@ Above 200 points in a series, LineChart switches to dense mode. Each series is d
 - Points use a different marker shape per series (circle, square, triangle…) as well as colour.
 - A visible **Show data table** disclosure (a native `<details>`/`<summary>`, so it opens without JavaScript) reveals a real table captioned `Data for {title}`, with `th scope` headers and values run through `formatValue`.
 - Escape (inside the chart only) clears the selection and announces it in a polite live region; it doesn't close a surrounding dialog.
-- Animations stop under `prefers-reduced-motion`. In forced-colours mode marks use system colours, told apart by dash pattern and marker shape.
+- Animations stop under `prefers-reduced-motion`. In forced-colours mode marks use system colours, told apart by marker shape and dash pattern: each series after the first gets a rhythm of dashes and dots of its own (dash-dot, short dash-dot-dot and so on). Gridlines turn solid `GrayText` there, so they can't pass for a dotted series, and the gridline at 0 is `CanvasText`.
 
 | Key               | Action                               |
 | ----------------- | ------------------------------------ |
