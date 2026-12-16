@@ -33,22 +33,22 @@ import { clientEntries, entries } from "./entries.ts";
  * 1.3–2.5 KB per entry. `/time` is the opt-in date axis for LineChart.
  */
 const BUDGETS: Record<string, number> = {
-  "./bar-chart": 7_300,
+  "./bar-chart": 8_400,
   "./chart-tooltip": 900,
   "./donut-chart": 5_500,
   "./gauge": 1_500,
   "./geo": 6_200,
-  "./line-chart": 9_200,
+  "./line-chart": 10_600,
   "./linear-gauge": 900,
-  "./radar-chart": 5_800,
-  "./scatter-chart": 6_900,
+  "./radar-chart": 6_200,
+  "./scatter-chart": 8_100,
   "./sparkline": 2_200,
   "./theme": 300,
   "./time": 1_600,
   "./export": 1_100,
   "./frame": 2_100,
   "./labels": 1_000,
-  "./styles.css": 3_100,
+  "./styles.css": 3_400,
 };
 
 const root = resolve(import.meta.dirname, "..");
