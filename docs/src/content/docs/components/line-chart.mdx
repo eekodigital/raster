@@ -12,6 +12,8 @@ import {
   LineChartDatesDemo,
   LineChartDenseDemo,
   LineChartReferenceDemo,
+  LineChartFittedDemo,
+  LineChartLineStyleDemo,
 } from "../../../components/LineChartDemo.tsx";
 
 ## Basic
@@ -41,6 +43,43 @@ Set `area` to fill below the line.
 >
   <LineChartAreaDemo client:load />
 </Example>
+
+## Fitted value axis
+
+The value axis includes 0 by default (`yRange="zero"`). When values sit in a narrow band far from 0, as prices often do, set `yRange="data"` to fit the axis to the data instead. The same week of prices both ways:
+
+<Example
+  code={`const price = [1012, 1018, 1009, 1024, 1031, 1027, 1036];\nconst week = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];\n\n<LineChart\n  series={[{ name: 'Price', data: price }]}\n  categories={week}\n  title="Default: from 0"\n/>\n<LineChart\n  series={[{ name: 'Price', data: price }]}\n  categories={week}\n  yRange="data"\n  title='yRange="data": fitted'\n/>`}
+>
+  <LineChartFittedDemo client:load />
+</Example>
+
+- **Range:** from the lowest to the highest value across all series (and any reference lines), rounded out to ticks. An axis that reaches 0 stops there, so it only crosses 0 when the data does.
+- **Areas always include 0:** `area` and `stacked` charts ignore `yRange`, because an area's size (and a band's thickness) shows its value.
+- **Honesty:** a fitted axis makes small changes look large, and shows any spread, however small, at full height. Keep the axis labels visible. When the axis leaves out 0, the summary says where it runs ("Value axis from 1,000 to 1,040.").
+
+Wherever the value axis crosses 0, fitted or not, the gridline at 0 is drawn solid as a baseline.
+
+### Details
+
+- **Room at the ends:** no point sits closer to the axis line or the top gridline than a twentieth of the axis's height; where one would, that end gets another tick. The room is a share of the axis, not pixels, so the same data gets the same axis at any size.
+- **Equal values** (or a spread under a billionth of their size, too small to label) sit on the middle of five gridlines: the axis runs two ticks either side of the value, a tick being about a tenth of it (1, 2 or 5 × a power of ten). 5,000 gets an axis from 4,000 to 6,000; a value that isn't a multiple of the tick, like 7,342, sits within half a tick of the middle.
+- **Not finite:** `NaN` and `Infinity` are left out of the range, as they are on the default axis.
+
+## Line styles
+
+Colour alone can't tell series apart for everyone (WCAG 1.4.1, use of colour). Give a series `lineStyle: "dashed"` (8 px dashes) or `"dotted"` (2 px dots), and its line and legend swatch both carry the pattern. The legend's swatches widen to 32 px, the series' marker followed by a whole period of its pattern. These three series share one colour:
+
+<Example
+  code={`const color = 'var(--demo-accent)';\n\n<LineChart\n  series={[\n    { name: 'High', data: [14, 17, 16, 21, 19], color },\n    {\n      name: 'Mean',\n      data: [10, 12, 11, 15, 14],\n      color,\n      lineStyle: 'dashed',\n    },\n    {\n      name: 'Low',\n      data: [6, 8, 7, 10, 9],\n      color,\n      lineStyle: 'dotted',\n    },\n  ]}\n  categories={['Mon', 'Tue', 'Wed', 'Thu', 'Fri']}\n  title="Daily temperature (°C)"\n/>`}
+>
+  <LineChartLineStyleDemo client:load />
+</Example>
+
+- **Solid** is the default: `lineStyle: "solid"` is the same as leaving it out, in every mode.
+- **Animation:** dashed and dotted lines fade in instead of drawing in, as the draw-in is itself one long dash.
+- **Dense lines** keep the pattern at full width (2 px), but zig-zags in noisy data break it up. Dotted lines carry the least ink, so give them a strong colour.
+- **Forced colours:** solid series after the first get a pattern of their own there (see [Accessibility](#accessibility)). Dashed and dotted series keep theirs, so they look the same in every mode, and two series with the same `lineStyle` look alike there too: tell them apart by marker shape, or give them different styles.
 
 ## Selection
 
@@ -102,11 +141,11 @@ For large series, create the axis with `useMemo` so its formatting and gap check
 
 - **Vertical lines:** with a [date axis](#dates), `{ value: "2026-10-05", label: "Launch", axis: "x" }` draws a vertical line at that date. A date outside the data's range is left out. Categories have no in-between values, so they don't take x lines.
 - **Accessibility:** the line isn't focusable, and its SVG label is hidden from assistive technology. The same text is at the end of the summary ("… Target: 80.") and in the table caption ("Data for …, with a reference line (Target: 80)"). Reword both with `labels.referenceLine` and `labels.referenceNote`.
-- **Styling:** the colour is `--raster-reference`, falling back to `--raster-text-subtle`. The line keeps its dash in forced-colours mode, so it stays distinct from series lines.
+- **Styling:** the colour is `--raster-reference`, falling back to `--raster-text-subtle`. The line is 1.5 px wide with 6 px dashes and keeps them in forced-colours mode, so it stays distinct from series lines, including dashed ones (2 px wide, 8 px dashes).
 
 ## Large series
 
-Above 200 points in a series, LineChart switches to dense mode. Each series is drawn as one path, downsampled to the first, lowest, highest and last point in each pixel column (which looks the same), with no per-point marks. At 1,000 points that takes the server HTML from about 310 KB to about 62 KB, and the SVG from 261 KB to 13 KB.
+Above 200 points in a series, LineChart switches to dense mode. Each series is drawn as one path, downsampled to the first, lowest, highest and last point in each pixel column (which looks the same), with no per-point marks. With no markers on the lines, the legend's swatches are 32 px wide, so each line's whole pattern shows there (in forced-colours mode, the pattern is what ties a line to its name). At 1,000 points that takes the server HTML from about 310 KB to about 62 KB, and the SVG from 261 KB to 13 KB.
 
 <Example
   code={`<LineChart\n  series={[\n    { name: 'Views', data: views },       // 730 days\n    { name: 'Visitors', data: visitors },\n  ]}\n  xAxis={timeAxis(days, { interval: 'day' })}\n  title="Daily traffic, 2025–2026"\n  selectedIndex={selected}\n  onSelect={setSelected}\n/>`}
@@ -130,7 +169,7 @@ Above 200 points in a series, LineChart switches to dense mode. Each series is d
 - Points use a different marker shape per series (circle, square, triangle…) as well as colour.
 - A visible **Show data table** disclosure (a native `<details>`/`<summary>`, so it opens without JavaScript) reveals a real table captioned `Data for {title}`, with `th scope` headers and values run through `formatValue`.
 - Escape (inside the chart only) clears the selection and announces it in a polite live region; it doesn't close a surrounding dialog.
-- Animations stop under `prefers-reduced-motion`. In forced-colours mode marks use system colours, told apart by dash pattern and marker shape.
+- Animations stop under `prefers-reduced-motion`. In forced-colours mode marks use system colours, told apart by marker shape and dash pattern: each solid series (after the first) gets a rhythm of dashes and dots of its own (dash-dot, short dash-dot-dot and so on), so it never looks like a dashed or dotted `lineStyle`, which keeps its own pattern. Gridlines turn solid `GrayText` there, so they can't pass for a dotted series, and the gridline at 0 is `CanvasText`.
 
 | Key               | Action                               |
 | ----------------- | ------------------------------------ |
@@ -163,7 +202,9 @@ See the <a href="/guides/accessibility/">Accessibility guide</a> for the shared 
         <code>LineSeries[]</code>
       </td>
       <td>
-        Required. <code>&#123; name, data: number[], color? &#125;</code>.
+        Required. <code>&#123; name, data: number[], color?, lineStyle? &#125;</code>.{" "}
+        <code>lineStyle</code> is <code>"solid"</code> (default), <code>"dashed"</code> or{" "}
+        <code>"dotted"</code>. See <a href="#line-styles">Line styles</a>.
       </td>
     </tr>
     <tr>
@@ -231,7 +272,9 @@ See the <a href="/guides/accessibility/">Accessibility guide</a> for the shared 
           Default: <code>false</code>
         </div>
       </td>
-      <td>Fill below the line.</td>
+      <td>
+        Fill below the line. Always includes 0: <code>yRange</code> is ignored.
+      </td>
     </tr>
     <tr>
       <td>
@@ -243,7 +286,9 @@ See the <a href="/guides/accessibility/">Accessibility guide</a> for the shared 
           Default: <code>false</code>
         </div>
       </td>
-      <td>Stack series.</td>
+      <td>
+        Stack series. Always includes 0: <code>yRange</code> is ignored.
+      </td>
     </tr>
     <tr>
       <td>
@@ -277,6 +322,22 @@ See the <a href="/guides/accessibility/">Accessibility guide</a> for the shared 
     </tr>
     <tr>
       <td>
+        <code>yRange</code>
+      </td>
+      <td>
+        <code>"zero" | "data"</code>
+        <div class="props-table__default">
+          Default: <code>"zero"</code>
+        </div>
+      </td>
+      <td>
+        The value axis's range: <code>"zero"</code> always includes 0, <code>"data"</code> fits it
+        to the data. Ignored with <code>area</code> or <code>stacked</code>. See{" "}
+        <a href="#fitted-value-axis">Fitted value axis</a>.
+      </td>
+    </tr>
+    <tr>
+      <td>
         <code>grid</code>
       </td>
       <td>
@@ -285,7 +346,9 @@ See the <a href="/guides/accessibility/">Accessibility guide</a> for the shared 
           Default: <code>"horizontal"</code>
         </div>
       </td>
-      <td>Grid lines.</td>
+      <td>
+        Grid lines. Where the value axis crosses 0, its gridline is drawn solid, as a baseline.
+      </td>
     </tr>
     <tr>
       <td>

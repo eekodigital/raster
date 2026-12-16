@@ -42,6 +42,7 @@ export type {
   LineChartProps,
   LinePointIndex,
   LineSeries,
+  LineStyle,
   XAxis,
 } from "./components/LineChart/LineChart.js";
 export { RadarChart } from "./components/RadarChart/RadarChart.js";

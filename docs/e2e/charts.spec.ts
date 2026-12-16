@@ -1,5 +1,10 @@
 import AxeBuilder from "@axe-core/playwright";
+import { LineChart, RadarChart } from "@eekodigital/raster";
+import type { LineStyle } from "@eekodigital/raster";
 import { expect, test, type Page } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 
 /**
  * Chart behaviour in a real browser: keyboard, table disclosure, SSR sizing,
@@ -319,11 +324,19 @@ test.describe("forced colours", () => {
     expect(await style('[data-series="1"] > .raster-line__line', "stroke")).toBe(canvasText);
     expect(await style('[data-series="1"] > .raster-line__line', "stroke-dasharray")).toBe("none");
     expect(await style('[data-series="2"] > .raster-line__line', "stroke-dasharray")).toBe(
-      "6px, 3px",
+      "8px, 3px, 2px, 3px",
     );
     expect(await style('[data-series="3"] > .raster-line__line', "stroke-dasharray")).toBe(
-      "2px, 2px",
+      "4px, 3px, 2px, 3px",
     );
+    // A marker swatch takes its line's pattern, not its bar's.
+    expect(
+      await chart
+        .locator('.raster-legend__swatch[data-series="2"] line')
+        .evaluate((el) => getComputedStyle(el).strokeDasharray),
+    ).toBe("8px, 3px, 2px, 3px");
+    // Gridlines are solid, so they can't pass for a dotted series.
+    expect(await style(".raster-chart__grid", "stroke-dasharray")).toBe("none");
 
     const shape = (series: number) =>
       chart.locator(`[data-series="${series}"] > .raster-line__point`).first().getAttribute("d");
@@ -352,7 +365,7 @@ test.describe("forced colours: bars", () => {
         .evaluate((el, p) => getComputedStyle(el).getPropertyValue(p), prop);
     expect(await style('[data-series="1"] > .raster-bar__bar', "stroke-dasharray")).toBe("none");
     const bar2 = await style('[data-series="2"] > .raster-bar__bar', "stroke-dasharray");
-    expect(bar2).toBe("6px, 3px");
+    expect(bar2).toBe("4px, 2px");
     expect(await style('.raster-legend__swatch[data-series="2"] line', "stroke-dasharray")).toBe(
       bar2,
     );
@@ -396,4 +409,147 @@ test.describe("reduced motion", () => {
       .evaluate((el) => getComputedStyle(el).animationName);
     expect(animation).toBe("raster-donut-draw");
   });
+});
+
+test.describe("line styles", () => {
+  test.use({ colorScheme: "light" });
+
+  const css = readFileSync(new URL("../../dist/styles.css", import.meta.url), "utf8");
+  const STYLES: LineStyle[] = ["solid", "dashed", "dotted"];
+  const PATTERN = { solid: "none", dashed: "8px, 4px", dotted: "2px, 3px" };
+  // Forced colours: a solid series keeps its automatic pattern (series 1 is solid).
+  const AUTO = [
+    "none",
+    "8px, 3px, 2px, 3px",
+    "4px, 3px, 2px, 3px",
+    "8px, 3px, 2px, 3px, 2px, 3px",
+    "4px, 3px, 2px, 3px, 2px, 3px",
+    "8px, 3px, 4px, 3px",
+    "8px, 3px, 4px, 3px, 2px, 3px",
+    "4px, 3px, 4px, 3px, 2px, 3px",
+  ];
+
+  /** A chart of eight series whose styles cycle, starting at `shift`. */
+  const chart = (shift: number, dense = false) => {
+    const length = dense ? 300 : 5;
+    const series = Array.from({ length: 8 }, (_, i) => ({
+      name: `S${i + 1}`,
+      data: Array.from({ length }, (_, j) => i + (j % 3)),
+      lineStyle: STYLES[(i + shift) % 3],
+    }));
+    return renderToStaticMarkup(
+      createElement(LineChart, {
+        series,
+        categories: series[0].data.map((_, j) => String(j)),
+        title: "Styles",
+      }),
+    );
+  };
+
+  for (const forced of [false, true]) {
+    test(`every series keeps its lineStyle, on the line and the swatch${forced ? " (forced colours)" : ""}`, async ({
+      page,
+    }) => {
+      if (forced) await page.emulateMedia({ forcedColors: "active" });
+      for (const shift of [0, 1, 2]) {
+        await page.setContent(
+          `<style>${css}</style><div style="width:720px">${chart(shift)}</div>`,
+        );
+        const seen = await page.evaluate(() =>
+          [...document.querySelectorAll<SVGPathElement>(".raster-line__line")].map((line, i) => {
+            const dash = getComputedStyle(line).strokeDasharray;
+            return {
+              // A solid line draws in with one dash as long as itself: solid.
+              line: parseFloat(dash) >= line.getTotalLength() - 1 ? "none" : dash,
+              swatch: getComputedStyle(document.querySelectorAll(".raster-legend__line")[i])
+                .strokeDasharray,
+            };
+          }),
+        );
+        expect(seen).toEqual(
+          Array.from({ length: 8 }, (_, i) => {
+            const style = STYLES[(i + shift) % 3];
+            const dash = forced && style === "solid" ? AUTO[i] : PATTERN[style];
+            return { line: dash, swatch: dash };
+          }),
+        );
+      }
+    });
+  }
+
+  test("a radar outline keeps its lineStyle in forced colours", async ({ page }) => {
+    await page.emulateMedia({ forcedColors: "active" });
+    const html = renderToStaticMarkup(
+      createElement(RadarChart, {
+        axes: ["A", "B", "C"],
+        series: STYLES.map((lineStyle, i) => ({ name: lineStyle, data: [i + 1, 2, 3], lineStyle })),
+        size: 300,
+        title: "Radar",
+      }),
+    );
+    await page.setContent(`<style>${css}</style>${html}`);
+    const dashes = await page.evaluate(() =>
+      [...document.querySelectorAll(".raster-radar__line")].map(
+        (l) => getComputedStyle(l).strokeDasharray,
+      ),
+    );
+    // "solid" on series 1 is solid in every mode.
+    expect(dashes).toEqual(STYLES.map((s) => PATTERN[s]));
+  });
+
+  for (const [mode, dense] of [
+    ["normal", false],
+    ["dense", true],
+    ["forced colours", false],
+  ] as const) {
+    test(`a wide legend swatch shows a whole period after its marker (${mode})`, async ({
+      page,
+    }) => {
+      if (mode === "forced colours") await page.emulateMedia({ forcedColors: "active" });
+      await page.setContent(
+        `<style>${css}</style><div style="width:720px">${chart(0, dense)}</div>`,
+      );
+      // Each swatch as drawn: its line's span, width and pattern, and the
+      // span its marker covers.
+      const swatches = await page.evaluate(() =>
+        [...document.querySelectorAll(".raster-legend__swatch")].map((svg) => {
+          const line = svg.querySelector("line")!;
+          const cs = getComputedStyle(line);
+          const box = line.getBBox();
+          const marker = (
+            svg.querySelector(".raster-legend__marker") as SVGGraphicsElement
+          ).getBBox();
+          return {
+            width: svg.getBoundingClientRect().width,
+            start: line.x1.baseVal.value,
+            line: [box.x, box.x + box.width],
+            stroke: parseFloat(cs.strokeWidth),
+            period:
+              cs.strokeDasharray === "none"
+                ? 0
+                : cs.strokeDasharray
+                    .split(",")
+                    .map(parseFloat)
+                    .reduce((a, b) => a + b, 0),
+            offset: parseFloat(cs.strokeDashoffset),
+            marker: [marker.x, marker.x + marker.width],
+          };
+        }),
+      );
+      for (const [i, s] of swatches.entries()) {
+        const label = `S${i + 1}`;
+        expect(s.width, label).toBe(32);
+        expect(s.stroke, label).toBe(2);
+        // The pattern starts at the swatch's far edge, on a mark, so it ends
+        // flush there whatever the style, and the line ends clear of the marker.
+        expect(s.start, label).toBe(s.width);
+        expect(s.line[1], label).toBe(s.width);
+        expect(s.line[0], label).toBeGreaterThan(s.marker[1] + 1);
+        expect(s.offset, label).toBe(0);
+        // And is at least a whole period long.
+        expect(s.line[1] - s.line[0], label).toBeGreaterThanOrEqual(s.period);
+        if (mode !== "forced colours" && STYLES[i % 3] === "solid") expect(s.period).toBe(0);
+      }
+    });
+  }
 });

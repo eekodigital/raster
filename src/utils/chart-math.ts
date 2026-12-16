@@ -67,12 +67,35 @@ export function bandScale(
   };
 }
 
-/** A round step (1, 2 or 5 × a power of ten) for about `count` ticks across min–max. */
-function niceStep(min: number, max: number, count: number): number {
-  const rawStep = (max - min) / count;
-  const magnitude = Math.pow(10, Math.floor(Math.log10(rawStep)));
-  const residual = rawStep / magnitude;
+/** The round number (1, 2 or 5 × a power of ten) nearest `raw`. */
+function nice(raw: number): number {
+  const magnitude = Math.pow(10, Math.floor(Math.log10(raw)));
+  const residual = raw / magnitude;
   return (residual <= 1.5 ? 1 : residual <= 3.5 ? 2 : residual <= 7.5 ? 5 : 10) * magnitude;
+}
+
+/** A round step for about `count` ticks across min–max. */
+const niceStep = (min: number, max: number, count: number) => nice((max - min) / count);
+
+/**
+ * `v` rounded to a digit below `step`'s: clears floating-point drift (0.1 × 3
+ * = 0.30000000000000004) at any scale, where a fixed number of decimals would
+ * merge ticks on a narrow axis.
+ */
+function snap(v: number, step: number): number {
+  const scale = 10 ** Math.max(0, 1 - Math.floor(Math.log10(step)));
+  // + 0 turns -0 into 0.
+  return Math.round(v * scale) / scale + 0;
+}
+
+/**
+ * How many `step`s `v` is, rounded to a whole number when within a millionth
+ * of one: 0.3 / 0.1 is 2.9999999999999996, and a quotient in the millions
+ * drifts further.
+ */
+function steps(v: number, step: number): number {
+  const q = v / step;
+  return Math.abs(q - Math.round(q)) < 1e-6 ? Math.round(q) : q;
 }
 
 /**
@@ -83,10 +106,9 @@ export function ticks(min: number, max: number, count: number): number[] {
   if (min === max) return [min];
 
   const step = niceStep(min, max, count);
-  const start = Math.ceil(min / step) * step;
   const result: number[] = [];
-  for (let v = start; v <= max + step * 0.001; v += step) {
-    result.push(Math.round(v * 1e10) / 1e10); // avoid floating point drift
+  for (let k = Math.ceil(steps(min, step)); k <= Math.floor(steps(max, step)); k++) {
+    result.push(snap(k * step, step));
   }
   return result;
 }
@@ -97,19 +119,61 @@ export function ticks(min: number, max: number, count: number): number[] {
  */
 export function niceExtent(min: number, max: number, count: number): [number, number] {
   if (count <= 0 || !(max > min)) return [min, max];
-  const round = (v: number) => Math.round(v * 1e10) / 1e10;
   // Widening can change the step; repeat until the ends sit on its ticks.
   for (let i = 0; i < 4; i++) {
     const step = niceStep(min, max, count);
-    const next: [number, number] = [
-      round(Math.floor(min / step) * step),
-      round(Math.ceil(max / step) * step),
-    ];
-    // Too small to round (or settled): keep what we have.
-    if (!(next[1] > next[0]) || (next[0] === min && next[1] === max)) break;
-    [min, max] = next;
+    let lo = snap(Math.floor(steps(min, step)) * step, step);
+    let hi = snap(Math.ceil(steps(max, step)) * step, step);
+    // Rounding must never cut a value off.
+    if (lo > min) lo = snap(lo - step, step);
+    if (hi < max) hi = snap(hi + step, step);
+    if (lo === min && hi === max) break;
+    [min, max] = [lo, hi];
   }
   return [min, max];
+}
+
+// The least room between a fitted axis's ends and any value, as a fraction of
+// the axis: about 8 px at the default height. A fraction of the axis, not px,
+// so the same data gets the same axis at any size.
+const ROOM = 0.05;
+
+/**
+ * A value axis fitted to `values` rather than starting at 0, with about
+ * `count` ticks. Values that aren't finite are ignored; with none left the
+ * axis is 0–1.
+ *
+ * The range is rounded out to whole ticks. Where a value would sit on an end,
+ * or closer to it than `room` (a fraction of the axis), that end gets one more
+ * tick, so no point touches the axis line or the top gridline. An end at 0
+ * stays there, so the axis never crosses 0 unless the values do.
+ *
+ * Equal values, or a spread under a billionth of their size (too small to
+ * label), are flat: the axis runs two ticks either side of them, a tick being
+ * about a tenth of their size (1, 2 or 5 × a power of ten; 0.5 at 0). The line
+ * sits on the middle gridline, or within half a tick of it when the value
+ * isn't a multiple of the tick.
+ */
+export function fitExtent(values: number[], count: number, room = ROOM): [number, number] {
+  const [min, max] = extent(values.filter(Number.isFinite));
+  if (min > max) return [0, 1];
+  if (max - min <= Math.max(Math.abs(min), Math.abs(max)) * 1e-9) {
+    const mid = (min + max) / 2;
+    const step = mid ? nice(Math.abs(mid) / 10) : 0.5;
+    const centre = Math.round(mid / step) * step;
+    return [snap(centre - 2 * step, step), snap(centre + 2 * step, step)];
+  }
+  let [lo, hi] = niceExtent(min, max, count);
+  // Push an end out past a value that's too close, then round out again
+  // (which can take a larger step) until both ends are clear.
+  for (let i = 0; i < 4; i++) {
+    const gap = room * (hi - lo);
+    const a = lo && min - lo < gap ? min - gap : lo;
+    const b = hi && hi - max < gap ? max + gap : hi;
+    if (a === lo && b === hi) break;
+    [lo, hi] = niceExtent(min >= 0 ? Math.max(0, a) : a, max <= 0 ? Math.min(0, b) : b, count);
+  }
+  return [lo, hi];
 }
 
 /**

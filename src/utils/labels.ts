@@ -31,6 +31,8 @@ export type SummaryParts = (
   x?: [string, string];
   /** Smallest and largest value, formatted. */
   y?: [string, string];
+  /** The value axis's ends, formatted, when the axis doesn't include 0. */
+  yAxis?: [string, string];
   first?: string;
   last?: string;
   /** Reference lines, each already worded by `referenceLine` ("Target: 90"). */
@@ -139,13 +141,14 @@ export const DEFAULT_LABELS: ChartLabels = {
   mark: ({ series, x, y, index, count }, n) =>
     `${series ? `${series}, ` : ""}${x}${y === undefined ? "" : `: ${y}`}, ${n(index + 1)} of ${n(count)}`,
   chartNames: CHART_NAMES,
-  summary: ({ name, series, points: count, x, y, first, last, references = [] }, n) =>
+  summary: ({ name, series, points: count, x, y, yAxis, first, last, references = [] }, n) =>
     [
       `${[name, series > 1 && `${n(series)} series`, points(count, n)]
         .filter(Boolean)
         .join(", ")}.`,
       x && `${x[0]} to ${x[1]}.`,
       y && `Values from ${y[0]} to ${y[1]}.`,
+      yAxis && `Value axis from ${yAxis[0]} to ${yAxis[1]}.`,
       first !== undefined && `First ${first}, last ${last}.`,
       ...references.map((r) => `${r}.`),
     ]

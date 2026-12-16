@@ -145,6 +145,12 @@
   stroke-dasharray: 2 4;
 }
 
+/* Where the value axis crosses 0, that gridline is a solid baseline. */
+.raster-chart__grid--zero {
+  stroke: var(--raster-axis, currentColor);
+  stroke-dasharray: none;
+}
+
 /* Reference lines (targets, thresholds): dashed, and longer dashes than the
    grid. The pointer passes through to marks underneath. */
 .raster-chart__reference {
@@ -218,6 +224,13 @@
   stroke-linecap: round;
 }
 
+/* A wide swatch (some series has a lineStyle) draws its line like the
+   series' line, so it shows the same pattern. */
+.raster-legend__swatch--wide line {
+  stroke-width: 2;
+  stroke-linecap: butt;
+}
+
 /* ── Tooltip ────────────────────────────────────────────────────────────── */
 
 .raster-tooltip {
@@ -270,6 +283,34 @@
 /* Dense series: a thinner line keeps detail readable at a point per pixel. */
 .raster-line__line--dense {
   stroke-width: 1.5;
+}
+
+/*
+ * Line styles (a series' lineStyle): 8 px dashes, or 2 px square dots, with
+ * gaps. Butt caps keep each dash its written length, so the line and its
+ * legend swatch show the same pattern. Even dashes and dots are kept for
+ * lineStyle: gridlines are finer, reference lines thinner with shorter dashes,
+ * and the forced-colours patterns below are all mixed (dash-dot and the like).
+ */
+.raster-line__line--dashed,
+.raster-radar__line--dashed,
+.raster-legend__line--dashed {
+  stroke-dasharray: 8 4;
+}
+
+.raster-line__line--dotted,
+.raster-radar__line--dotted,
+.raster-legend__line--dotted {
+  stroke-dasharray: 2 3;
+}
+
+/* A pattern can't draw in (the draw-in is one long dash), so these lines fade
+   in over the same time. Dense ones stay 2 px wide, so the pattern shows. */
+.raster-line__line--dashed,
+.raster-line__line--dotted {
+  stroke-width: 2;
+  stroke-linecap: butt;
+  animation: raster-fade-in 0.8s ease backwards;
 }
 
 .raster-line__area {
@@ -682,9 +723,10 @@
  * ── Forced colours ────────────────────────────────────────────────────────
  * SVG keeps authored fill and stroke in forced-colours mode, so the palette
  * would survive into a high-contrast theme. Map everything to system colours
- * instead: text, axes and grid to CanvasText; focus and selection to
- * Highlight; series to CanvasText (fills alternate with GrayText), told apart
- * by per-series dash patterns.
+ * instead: text and axes to CanvasText, gridlines to solid GrayText (so they
+ * can't pass for a dotted series); focus and selection to Highlight; series
+ * to CanvasText (fills alternate with GrayText), told apart by per-series
+ * dash patterns, or by a dashed or dotted lineStyle.
  */
 @media (forced-colors: active) {
   .raster-chart__reference-line {
@@ -707,9 +749,14 @@
     color: CanvasText;
   }
 
-  .raster-chart__axis,
   .raster-chart__grid,
   .raster-radar__grid {
+    stroke: GrayText;
+    stroke-dasharray: none;
+  }
+
+  .raster-chart__axis,
+  .raster-chart__grid--zero {
     stroke: CanvasText;
   }
 
@@ -788,63 +835,119 @@
     stroke: CanvasText;
   }
 
-  /* Dash patterns per series (lines lose their draw-in animation here). */
+  /* Dash patterns per series (lines lose their draw-in animation here), with
+     butt caps so each dash is its written length. */
   .raster-line__line,
   .raster-radar__line {
     animation: none;
   }
 
-  [data-series="2"] > .raster-line__line,
-  [data-series="2"] > .raster-radar__line,
-  [data-series="2"] > .raster-bar__bar,
-  .raster-legend__swatch[data-series="2"] line {
-    stroke-dasharray: 6 3 !important;
+  .raster-line__line,
+  .raster-legend__swatch line {
+    stroke-linecap: butt;
   }
 
-  [data-series="3"] > .raster-line__line,
-  [data-series="3"] > .raster-radar__line,
+  /* Bar outlines and their 12 px legend swatches: each repeats within 12 px,
+     so the swatch shows at least two marks, in a rhythm of its own. */
+  [data-series="2"] > .raster-bar__bar,
+  .raster-legend__swatch[data-series="2"] line {
+    stroke-dasharray: 4 2 !important;
+  }
+
   [data-series="3"] > .raster-bar__bar,
   .raster-legend__swatch[data-series="3"] line {
     stroke-dasharray: 2 2 !important;
   }
 
-  [data-series="4"] > .raster-line__line,
-  [data-series="4"] > .raster-radar__line,
   [data-series="4"] > .raster-bar__bar,
   .raster-legend__swatch[data-series="4"] line {
+    stroke-dasharray: 6 2 2 2 !important;
+  }
+
+  [data-series="5"] > .raster-bar__bar,
+  .raster-legend__swatch[data-series="5"] line {
+    stroke-dasharray: 1 3 !important;
+  }
+
+  [data-series="6"] > .raster-bar__bar,
+  .raster-legend__swatch[data-series="6"] line {
+    stroke-dasharray: 4 2 1 2 1 2 !important;
+  }
+
+  [data-series="7"] > .raster-bar__bar,
+  .raster-legend__swatch[data-series="7"] line {
+    stroke-dasharray: 1 1 !important;
+  }
+
+  [data-series="8"] > .raster-bar__bar,
+  .raster-legend__swatch[data-series="8"] line {
+    stroke-dasharray: 2 4 !important;
+  }
+
+  /* Lines, radar outlines and their marker swatches: each mixes dashes of
+     8 px (long) or 4 px (short) with 2 px dots, in a rhythm of its own, so
+     none looks like a dashed lineStyle (8 px dashes only), a dotted one
+     (dots only) or a reference line. A wide swatch shows a whole period
+     after its marker. A marker swatch matches the bar rules too, as
+     specifically: these come later, so it takes its line's pattern. */
+  [data-series="2"] > .raster-line__line,
+  [data-series="2"] > .raster-radar__line,
+  .raster-legend__swatch--marker[data-series="2"] line {
     stroke-dasharray: 8 3 2 3 !important;
+  }
+
+  [data-series="3"] > .raster-line__line,
+  [data-series="3"] > .raster-radar__line,
+  .raster-legend__swatch--marker[data-series="3"] line {
+    stroke-dasharray: 4 3 2 3 !important;
+  }
+
+  [data-series="4"] > .raster-line__line,
+  [data-series="4"] > .raster-radar__line,
+  .raster-legend__swatch--marker[data-series="4"] line {
+    stroke-dasharray: 8 3 2 3 2 3 !important;
   }
 
   [data-series="5"] > .raster-line__line,
   [data-series="5"] > .raster-radar__line,
-  [data-series="5"] > .raster-bar__bar,
-  .raster-legend__swatch[data-series="5"] line {
-    stroke-dasharray: 4 4 !important;
+  .raster-legend__swatch--marker[data-series="5"] line {
+    stroke-dasharray: 4 3 2 3 2 3 !important;
   }
 
   [data-series="6"] > .raster-line__line,
   [data-series="6"] > .raster-radar__line,
-  [data-series="6"] > .raster-bar__bar,
-  .raster-legend__swatch[data-series="6"] line {
-    stroke-dasharray: 1 3 !important;
+  .raster-legend__swatch--marker[data-series="6"] line {
+    stroke-dasharray: 8 3 4 3 !important;
   }
 
   [data-series="7"] > .raster-line__line,
   [data-series="7"] > .raster-radar__line,
-  [data-series="7"] > .raster-bar__bar,
-  .raster-legend__swatch[data-series="7"] line {
-    stroke-dasharray: 10 4 !important;
+  .raster-legend__swatch--marker[data-series="7"] line {
+    stroke-dasharray: 8 3 4 3 2 3 !important;
   }
 
   [data-series="8"] > .raster-line__line,
   [data-series="8"] > .raster-radar__line,
-  [data-series="8"] > .raster-bar__bar,
-  .raster-legend__swatch[data-series="8"] line {
-    stroke-dasharray: 6 2 2 2 !important;
+  .raster-legend__swatch--marker[data-series="8"] line {
+    stroke-dasharray: 4 3 4 3 2 3 !important;
   }
 
   [data-series="1"] > .raster-line__line {
     stroke-dasharray: none !important;
+  }
+
+  /* A dashed or dotted lineStyle replaces the automatic pattern, on any
+     series: the same patterns as outside forced colours. */
+  [data-series] > .raster-line__line--dashed,
+  [data-series] > .raster-radar__line--dashed,
+  .raster-legend__swatch[data-series] .raster-legend__line--dashed {
+    stroke-dasharray: 8 4 !important;
+  }
+
+  [data-series] > .raster-line__line--dotted,
+  [data-series] > .raster-radar__line--dotted,
+  .raster-legend__swatch[data-series] .raster-legend__line--dotted {
+    stroke-dasharray: 2 3 !important;
   }
 
   /* Focus and selection */
