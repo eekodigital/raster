@@ -16,10 +16,10 @@ import { RadarChartBasicDemo, RadarChartMultiDemo } from "../../../components/Ra
 
 ## Multi-series comparison
 
-Compare current state against a target or another audit.
+Compare current state against a target or another audit. Give a series `lineStyle: "dashed"` or `"dotted"` to draw its outline in that pattern, repeated in the legend, so the target reads as a goal and series don't rely on colour alone.
 
 <Example
-  code={`<RadarChart\n  axes={['Perceivable', 'Operable', 'Understandable', 'Robust']}\n  series={[\n    { name: 'Current', data: [80, 65, 90, 70], color: 'var(--demo-accent)' },\n    { name: 'Target', data: [100, 100, 100, 100], color: 'var(--demo-good)' },\n  ]}\n  max={100}\n  title="Current vs target"\n/>`}
+  code={`<RadarChart\n  axes={['Perceivable', 'Operable', 'Understandable', 'Robust']}\n  series={[\n    {\n      name: 'Current',\n      data: [80, 65, 90, 70],\n      color: 'var(--demo-accent)',\n    },\n    {\n      name: 'Target',\n      data: [100, 100, 100, 100],\n      color: 'var(--demo-good)',\n      lineStyle: 'dashed',\n    },\n  ]}\n  max={100}\n  title="Current vs target POUR scores"\n/>`}
 >
   <RadarChartMultiDemo client:load />
 </Example>
@@ -29,7 +29,7 @@ Compare current state against a target or another audit.
 - A `role="figure"` named by the visible `title` and described by a generated summary (chart type, series and point counts, range).
 - The SVG is a `role="group"` with `aria-roledescription="chart"`; no `graphics-*` roles.
 - Each series is a `role="group"`; each point is labelled `{series}, {axis}: {value}, 2 of 5`. With `onSelect`, `selectedIndex` or a click handler, marks are `role="button"` with `aria-pressed`; otherwise they're static `role="img"`.
-- Points use a different marker shape per series, and lines a different dash pattern in forced-colours mode.
+- Points use a different marker shape per series, and outlines a different dash pattern in forced-colours mode (a dashed or dotted `lineStyle` keeps its own).
 - A visible **Show data table** disclosure (a native `<details>`/`<summary>`, so it opens without JavaScript) reveals a real table captioned `Data for {title}`, with `th scope` headers and values run through `formatValue`.
 - Escape (inside the chart only) clears the selection and announces it in a polite live region; it doesn't close a surrounding dialog.
 - Animations stop under `prefers-reduced-motion`. In forced-colours mode marks use system colours, told apart by dash pattern and marker shape.
@@ -73,7 +73,10 @@ See the <a href="/guides/accessibility/">Accessibility guide</a> for the shared 
         <code>RadarSeries[]</code>
       </td>
       <td>
-        Required. <code>&#123; name, data, color? &#125;</code>.
+        Required. <code>&#123; name, data, color?, lineStyle? &#125;</code>. <code>lineStyle</code>{" "}
+        is <code>"solid"</code> (default), <code>"dashed"</code> or <code>"dotted"</code>: the
+        outline's pattern, repeated in the legend, so series that differ only by colour can be told
+        apart.
       </td>
     </tr>
     <tr>

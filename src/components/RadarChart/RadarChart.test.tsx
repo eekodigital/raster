@@ -145,3 +145,55 @@ describe("RadarChart axe", () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 });
+
+describe("RadarChart lineStyle option", () => {
+  const styled = [
+    { name: "Alpha", data: [3, 4, 5], lineStyle: "dashed" as const },
+    { name: "Beta", data: [5, 2, 1], lineStyle: "dotted" as const },
+    { name: "Gamma", data: [2, 2, 2] },
+    { name: "Delta", data: [1, 3, 1], lineStyle: "solid" as const },
+  ];
+
+  it("marks each styled outline with a modifier and repeats it in the legend", () => {
+    const { container } = render(<RadarChart axes={AXES} series={styled} title="Specs" />);
+    expect(
+      [...container.querySelectorAll("polygon.raster-radar__line")].map((l) =>
+        l.getAttribute("class"),
+      ),
+    ).toEqual([
+      "raster-radar__line raster-radar__line--dashed",
+      "raster-radar__line raster-radar__line--dotted",
+      "raster-radar__line",
+      // "solid" is the same as unset.
+      "raster-radar__line",
+    ]);
+    expect(
+      [...container.querySelectorAll("svg.raster-legend__swatch line")].map((l) =>
+        l.getAttribute("class"),
+      ),
+    ).toEqual([
+      "raster-legend__line raster-legend__line--dashed",
+      "raster-legend__line raster-legend__line--dotted",
+      "raster-legend__line",
+      "raster-legend__line",
+    ]);
+  });
+
+  it("treats an unknown lineStyle (from plain JS) as unset", () => {
+    const { container } = render(
+      <RadarChart
+        axes={AXES}
+        series={[{ name: "A", data: [1, 2, 3], lineStyle: "wavy" as "dashed" }]}
+        title="S"
+      />,
+    );
+    expect(container.querySelector("polygon.raster-radar__line")?.getAttribute("class")).toBe(
+      "raster-radar__line",
+    );
+  });
+
+  it("has no axe violations", async () => {
+    const { container } = render(<RadarChart axes={AXES} series={styled} title="Specs" />);
+    expect(await axe(container)).toHaveNoViolations();
+  });
+});
