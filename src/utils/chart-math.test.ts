@@ -352,3 +352,50 @@ describe("niceExtent", () => {
     }
   });
 });
+
+/** A seeded random number generator (mulberry32), so property tests are repeatable. */
+function random(seed: number) {
+  return () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Random data: a magnitude from 1e-12 to 1e15, either sign, a relative span from 1e-9 to 10. */
+function randomRanges(count: number, seed: number): [number, number][] {
+  const r = random(seed);
+  return Array.from({ length: count }, () => {
+    const magnitude = 10 ** (r() * 27 - 12) * (r() < 0.3 ? -1 : 1);
+    const span = Math.abs(magnitude) * 10 ** (r() * 10 - 9);
+    const lo = magnitude + (r() < 0.1 ? -span / 2 : 0);
+    return [lo, lo + span];
+  });
+}
+
+describe("niceExtent and ticks at any scale", () => {
+  it("rounds to the step, not to a fixed number of decimals", () => {
+    // A fixed 10 decimals gave these ticks 0.018992545 three times, then 0.0189925451 three times.
+    expect(niceExtent(0.01899254498, 0.01899254512, 4)).toEqual([0.01899254498, 0.01899254512]);
+    expect(ticks(0.01899254498, 0.01899254512, 4)).toEqual([
+      0.01899254498, 0.018992545, 0.01899254502, 0.01899254504, 0.01899254506, 0.01899254508,
+      0.0189925451, 0.01899254512,
+    ]);
+    expect(ticks(0.00001, 0.000035, 4)[0]).toBe(0.00001);
+    expect(niceExtent(0.1 + 0.2, 0.7, 4)).toEqual([0.3, 0.7]);
+  });
+
+  it("always contains the range, ends on ticks and never repeats a tick", () => {
+    for (const [min, max] of randomRanges(20_000, 1)) {
+      const [lo, hi] = niceExtent(min, max, 4);
+      expect(lo, `${min}..${max}`).toBeLessThanOrEqual(min);
+      expect(hi, `${min}..${max}`).toBeGreaterThanOrEqual(max);
+      const t = ticks(lo, hi, 4);
+      expect(t[0], `${min}..${max}`).toBe(lo);
+      expect(t.at(-1), `${min}..${max}`).toBe(hi);
+      expect(new Set(t).size, `${min}..${max}`).toBe(t.length);
+      expect(t.length, `${min}..${max}`).toBeGreaterThanOrEqual(3);
+    }
+  });
+});
