@@ -9,6 +9,21 @@ allowBuilds:
   esbuild: true
   sharp: true
 
+# Don't install versions published less than 3 days ago (most malicious
+# releases are pulled within hours or days; matches the Dependabot cooldown).
+minimumReleaseAge: 4320
+# Exceptions to the quarantine. Our own packages are exempt: we publish them
+# ourselves, so a fresh release is not a supply-chain risk.
+#
+# Security fixes: pnpm has no automatic bypass for them. When an advisory's
+# patched version is younger than 3 days, add that exact version (e.g.
+# "pkg@1.2.3") below with a comment naming the advisory, and remove it once it
+# is past the window. An entry covers only that version, not new releases of
+# its own dependencies, which need entries of their own. Everything else
+# stays gated.
+minimumReleaseAgeExclude:
+  - "@eekodigital/*"
+
 # Security floor for dev-only transitive deps of the docs toolchain
 # (esbuild GHSA-g7r4-m6w7-qqqr; yaml <2.8.3). Carried over from #68.
 overrides:
@@ -33,10 +48,15 @@ overrides:
   "undici@8": "8.14.1"
   "fast-uri@3": "3.1.9"
   "zod@4": "4.6.7"
+  # css-what GHSA-4x64-245j-54h4, GHSA-2xp8-p559-r942 and GHSA-9j36-46c5-8qff
+  # (moderate), via the docs-only chain astro > svgo > css-select 6, which asks
+  # for ^7.0.0. 8.x is ESM-only, as are its consumers. Drop once svgo/css-select
+  # resolve 8.1.0+ on their own.
+  "css-what@7": "8.1.0"
 catalog:
   # The root package's vite is vite-plus's core, so vitest has one instance
   # (vite-plus/test re-exports it). Docs keep Astro's own vite.
-  vite: npm:@voidzero-dev/vite-plus-core@8.4.0
-  vite-plus: 1.9.0
+  vite: npm:@voidzero-dev/vite-plus-core@8.4.4001
+  vite-plus: 1.11.1
   vitest: 5.1.2
   "@vitest/coverage-v8": 5.1.2
