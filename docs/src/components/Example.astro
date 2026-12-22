@@ -2,7 +2,7 @@
 // Starlight's Code (Expressive Code) follows the site's theme (light, dark or
 // high contrast, via [data-theme]), wraps long lines and brings its own copy
 // button, like every other code block on the site.
-import { Code } from '@astrojs/starlight/components';
+import { Code } from "@astrojs/starlight/components";
 
 interface Props {
   code: string;
@@ -10,11 +10,13 @@ interface Props {
   center?: boolean;
 }
 
-const { code, lang = 'tsx', center = false } = Astro.props;
+const { code, lang = "tsx", center = false } = Astro.props;
 ---
 
 <div class="example not-content">
-  <div class={['example-preview', center ? 'example-preview--center' : ''].filter(Boolean).join(' ')}>
+  <div
+    class={["example-preview", center ? "example-preview--center" : ""].filter(Boolean).join(" ")}
+  >
     <slot />
   </div>
   <div class="example-code">

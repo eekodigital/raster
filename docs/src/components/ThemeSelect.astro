@@ -7,39 +7,96 @@
 <starlight-theme-select>
   <details>
     <summary aria-label="Select theme">
-      <svg class="icon icon-system" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+      <svg
+        class="icon icon-system"
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        aria-hidden="true"
+      >
         <rect x="2" y="3" width="20" height="14" rx="2" />
         <path d="M8 21h8M12 17v4" />
       </svg>
-      <svg class="icon icon-light" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+      <svg
+        class="icon icon-light"
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        aria-hidden="true"
+      >
         <circle cx="12" cy="12" r="4" />
         <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
       </svg>
-      <svg class="icon icon-dark" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+      <svg
+        class="icon icon-dark"
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        aria-hidden="true"
+      >
         <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
       </svg>
-      <svg class="icon icon-highcontrast" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+      <svg
+        class="icon icon-highcontrast"
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        aria-hidden="true"
+      >
         <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2" />
         <path d="M12 2a10 10 0 0 1 0 20V2z" fill="currentColor" />
       </svg>
     </summary>
     <ul role="listbox">
       <li role="option" data-value="system">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          aria-hidden="true"
+        >
           <rect x="2" y="3" width="20" height="14" rx="2" />
           <path d="M8 21h8M12 17v4" />
         </svg>
         System
       </li>
       <li role="option" data-value="light">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          aria-hidden="true"
+        >
           <circle cx="12" cy="12" r="4" />
           <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
         </svg>
         Light
       </li>
       <li role="option" data-value="dark">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          aria-hidden="true"
+        >
           <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
         </svg>
         Dark
@@ -63,26 +120,26 @@
 <script>
   declare const StarlightThemeProvider: { updatePickers(pref?: string): void };
 
-  const storageKey = 'starlight-theme';
+  const storageKey = "starlight-theme";
 
-  type Theme = 'system' | 'light' | 'dark' | 'high-contrast';
+  type Theme = "system" | "light" | "dark" | "high-contrast";
 
   function parseTheme(value: unknown): Theme {
-    if (value === 'light' || value === 'dark' || value === 'high-contrast') return value;
-    return 'system';
+    if (value === "light" || value === "dark" || value === "high-contrast") return value;
+    return "system";
   }
 
   function resolveTheme(pref: Theme): string {
-    if (pref === 'light' || pref === 'dark' || pref === 'high-contrast') return pref;
-    return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    if (pref === "light" || pref === "dark" || pref === "high-contrast") return pref;
+    return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
   }
 
   function loadTheme(): Theme {
-    return parseTheme(typeof localStorage !== 'undefined' && localStorage.getItem(storageKey));
+    return parseTheme(typeof localStorage !== "undefined" && localStorage.getItem(storageKey));
   }
 
   function storeTheme(theme: Theme): void {
-    if (typeof localStorage !== 'undefined') {
+    if (typeof localStorage !== "undefined") {
       localStorage.setItem(storageKey, theme);
     }
   }
@@ -94,8 +151,8 @@
   }
 
   // Listen for system preference changes when set to "system"
-  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
-    if (loadTheme() === 'system') applyTheme('system');
+  window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
+    if (loadTheme() === "system") applyTheme("system");
   });
 
   class StarlightThemeSelect extends HTMLElement {
@@ -105,23 +162,23 @@
       applyTheme(current);
 
       this.querySelectorAll<HTMLLIElement>('[role="option"]').forEach((li) => {
-        li.addEventListener('click', () => {
+        li.addEventListener("click", () => {
           const value = parseTheme(li.dataset.value);
           applyTheme(value);
-          this.querySelector('details')!.open = false;
+          this.querySelector("details")!.open = false;
         });
       });
 
-      document.addEventListener('click', (e) => {
+      document.addEventListener("click", (e) => {
         if (!this.contains(e.target as Node)) {
-          const d = this.querySelector('details');
+          const d = this.querySelector("details");
           if (d) d.open = false;
         }
       });
     }
   }
 
-  customElements.define('starlight-theme-select', StarlightThemeSelect);
+  customElements.define("starlight-theme-select", StarlightThemeSelect);
 </script>
 
 <style>
@@ -143,7 +200,9 @@
     list-style: none;
   }
 
-  summary::-webkit-details-marker { display: none; }
+  summary::-webkit-details-marker {
+    display: none;
+  }
 
   summary:hover {
     background: var(--sl-color-gray-6);
@@ -154,8 +213,12 @@
     outline-offset: 2px;
   }
 
-  .icon { display: none; }
-  .icon.active { display: block; }
+  .icon {
+    display: none;
+  }
+  .icon.active {
+    display: block;
+  }
 
   ul {
     position: absolute;
