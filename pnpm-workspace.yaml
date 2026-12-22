@@ -9,6 +9,21 @@ allowBuilds:
   esbuild: true
   sharp: true
 
+# Don't install versions published less than 3 days ago (most malicious
+# releases are pulled within hours or days; matches the Dependabot cooldown).
+minimumReleaseAge: 4320
+# Exceptions to the quarantine. Our own packages are exempt: we publish them
+# ourselves, so a fresh release is not a supply-chain risk.
+#
+# Security fixes: pnpm has no automatic bypass for them. When an advisory's
+# patched version is younger than 3 days, add that exact version (e.g.
+# "pkg@1.2.3") below with a comment naming the advisory, and remove it once it
+# is past the window. An entry covers only that version, not new releases of
+# its own dependencies, which need entries of their own. Everything else
+# stays gated.
+minimumReleaseAgeExclude:
+  - "@eekodigital/*"
+
 # Security floor for dev-only transitive deps of the docs toolchain
 # (esbuild GHSA-g7r4-m6w7-qqqr; yaml <2.8.3). Carried over from #68.
 overrides:
