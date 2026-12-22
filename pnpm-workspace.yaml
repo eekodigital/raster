@@ -48,6 +48,11 @@ overrides:
   "undici@8": "8.14.1"
   "fast-uri@3": "3.1.9"
   "zod@4": "4.6.7"
+  # css-what GHSA-4x64-245j-54h4, GHSA-2xp8-p559-r942 and GHSA-9j36-46c5-8qff
+  # (moderate), via the docs-only chain astro > svgo > css-select 6, which asks
+  # for ^7.0.0. 8.x is ESM-only, as are its consumers. Drop once svgo/css-select
+  # resolve 8.1.0+ on their own.
+  "css-what@7": "8.1.0"
 catalog:
   # The root package's vite is vite-plus's core, so vitest has one instance
   # (vite-plus/test re-exports it). Docs keep Astro's own vite.
