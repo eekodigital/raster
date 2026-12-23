@@ -4,8 +4,24 @@ import { axe } from "../../test-utils/axe.js";
 import { focusedName, openTable, press, tableText, tabStops } from "../../test-utils/chart.js";
 import { renderToString } from "react-dom/server";
 import { timeAxis } from "../../utils/time.js";
+import { SERIES as FIXTURE_SERIES, VALUES } from "../../test-utils/fixtures.js";
+import {
+  at,
+  insidePlot,
+  markNames,
+  markerCentre,
+  pathPoints,
+  serverRender,
+  sound,
+  summaryText,
+  tableRows,
+  valueAxis,
+} from "../../test-utils/invariants.js";
+import { ALL_KINDS, eachMissing } from "../../test-utils/known.js";
 import { LineChart } from "./LineChart.js";
 import type { LineSeries, ReferenceLine } from "./LineChart.js";
+
+const SAME = FIXTURE_SERIES.sameName;
 
 const SERIES = [{ name: "Assessed", data: [10, 25, 40, 60, 86] }];
 const CATEGORIES = ["Week 1", "Week 2", "Week 3", "Week 4", "Week 5"];
@@ -1450,5 +1466,292 @@ describe("LineChart value axis", () => {
         ).container,
       ),
     ).toHaveLength(0);
+  });
+});
+
+// Known bugs, written red first (#219). Each `it.fails` names its issue and
+// flips when the fix lands: then make it a plain `it`.
+describe("LineChart missing values (#186)", () => {
+  const MISSING = "#186 (missing values are shown as zero or break the chart)";
+  const FIVE = ["a", "b", "c", "d", "e"];
+  const abc = (missing: number) =>
+    serverRender(
+      <LineChart
+        title="T"
+        categories={["a", "b", "c"]}
+        series={[{ name: "s", data: [1, missing, 3] }]}
+      />,
+    );
+  const gap = (missing: number, props: Partial<React.ComponentProps<typeof LineChart>> = {}) =>
+    serverRender(
+      <LineChart
+        title="T"
+        categories={FIVE}
+        series={[{ name: "s", data: [1, 2, missing, 4, 5] }]}
+        {...(props as object)}
+      />,
+    );
+  const d = (root: Element, selector = ".raster-line__line") =>
+    root.querySelector(selector)!.getAttribute("d")!;
+  /** Markers with a shape drawn. */
+  const drawnMarkers = (root: Element) =>
+    [...root.querySelectorAll(".raster-line__point")].filter((m) => m.getAttribute("d"));
+
+  // null is drawn at 0, which is sound; the rest write NaN into the line.
+  eachMissing(
+    "is sound",
+    { issue: MISSING, failing: ["undefined", "NaN", "Infinity", "-Infinity"] },
+    (m) => {
+      expect(sound(abc(m))).toEqual([]);
+    },
+  );
+
+  // The cell reads "0", "", "NaN" or "∞".
+  eachMissing("says No data in the table", { issue: MISSING, failing: ALL_KINDS }, (m) => {
+    expect(tableRows(abc(m))[1]).toEqual(["b", "No data"]);
+  });
+
+  eachMissing("never names it as 0, NaN or ∞", { issue: MISSING, failing: ALL_KINDS }, (m) => {
+    for (const name of markNames(abc(m))) expect(name).not.toMatch(/: 0,|NaN|∞/);
+  });
+
+  // The summary counts 3 points and starts its range at 0.
+  eachMissing("leaves it out of the summary", { issue: MISSING, failing: ALL_KINDS }, (m) => {
+    expect(summaryText(abc(m))).toBe("Line chart, 2 points. a to c. Values from 1 to 3.");
+  });
+
+  eachMissing("breaks the line at it", { issue: MISSING, failing: ALL_KINDS }, (m) => {
+    const runs = d(gap(m)).split("M").filter(Boolean);
+    expect(runs).toHaveLength(2);
+    for (const run of runs) expect(pathPoints(`M${run}`)).toHaveLength(2);
+  });
+
+  eachMissing("draws no marker for it", { issue: MISSING, failing: ALL_KINDS }, (m) => {
+    const markers = drawnMarkers(gap(m)).map((el) => el.getAttribute("aria-label"));
+    expect(markers).toEqual([
+      "s, a: 1, 1 of 5",
+      "s, b: 2, 2 of 5",
+      "s, d: 4, 4 of 5",
+      "s, e: 5, 5 of 5",
+    ]);
+  });
+
+  // Decision D1: the keyboard stops on it and says "No data".
+  eachMissing("stops on it and says No data", { issue: MISSING, failing: ALL_KINDS }, (m) => {
+    render(
+      <LineChart title="T" categories={FIVE} series={[{ name: "s", data: [1, 2, m, 4, 5] }]} />,
+    );
+    press(screen.getByRole("img", { name: /a: 1, 1 of 5$/ }), "ArrowRight");
+    press(document.activeElement!, "ArrowRight");
+    expect(focusedName()).toMatch(/c: No data, 3 of 5$/);
+  });
+
+  eachMissing("closes one area per run", { issue: MISSING, failing: ALL_KINDS }, (m) => {
+    const area = d(gap(m, { area: true }), ".raster-line__area");
+    expect(area.match(/Z/g)).toHaveLength(2);
+  });
+
+  eachMissing(
+    "breaks a smooth curve, with nothing drawn across the gap",
+    { issue: MISSING, failing: ALL_KINDS },
+    (m) => {
+      const root = gap(m, { curve: "smooth" });
+      expect(sound(root)).toEqual([]);
+      const line = d(root);
+      expect(line.match(/M/g)).toHaveLength(2);
+      const xs = drawnMarkers(root).map((el) => markerCentre(el.getAttribute("d")!).x);
+      const [bx, dx] = [xs[1], xs[2]];
+      // Markers and the line share a group, so their x values compare directly.
+      for (const { x } of pathPoints(line))
+        expect(x > bx + 0.5 && x < dx - 0.5, `${x} is in the gap`).toBe(false);
+    },
+  );
+
+  // Decision D2: a missing value counts as nothing; the series above rest on what's present.
+  eachMissing(
+    "stacks the next series on what is present",
+    // null is drawn at 0, which adds nothing to the stack.
+    { issue: MISSING, failing: ["undefined", "NaN", "Infinity", "-Infinity"] },
+    (m) => {
+      const root = serverRender(
+        <LineChart
+          title="T"
+          stacked
+          categories={["a", "b", "c"]}
+          series={[
+            { name: "s", data: [1, m, 3] },
+            { name: "t", data: [4, 5, 6] },
+          ]}
+        />,
+      );
+      expect(sound(root)).toEqual([]);
+      const tb = drawnMarkers(root).find((el) =>
+        el.getAttribute("aria-label")!.startsWith("t, b:"),
+      )!;
+      expect(markerCentre(tb.getAttribute("d")!).y + at(tb, "y", "y")).toBeCloseTo(
+        valueAxis(root)!.posOf(5),
+        0,
+      );
+    },
+  );
+
+  eachMissing(
+    "dense: is sound, and dots a point the gap leaves alone",
+    { issue: MISSING, failing: ALL_KINDS },
+    (m) => {
+      const root = serverRender(
+        <LineChart
+          title="T"
+          dense
+          categories={["a", "b", "c", "d"]}
+          series={[{ name: "s", data: [1, m, 3, 4] }]}
+        />,
+      );
+      expect(sound(root)).toEqual([]);
+      expect(root.querySelector(".raster-line__dots")).not.toBeNull();
+    },
+  );
+
+  // #186: t's cells at b and c are empty.
+  it.fails("reads No data for the values a short series lacks", () => {
+    const root = serverRender(
+      <LineChart
+        title="T"
+        categories={["a", "b", "c"]}
+        series={[
+          { name: "s", data: [1, 2, 3] },
+          { name: "t", data: [4] },
+        ]}
+      />,
+    );
+    expect(sound(root)).toEqual([]);
+    expect(tableRows(root)).toEqual([
+      ["a", "1", "4"],
+      ["b", "2", "No data"],
+      ["c", "3", "No data"],
+    ]);
+  });
+
+  // #186: stacking on a short series writes NaN into the paths.
+  it.fails("stacks on a short series soundly", () => {
+    const root = serverRender(
+      <LineChart
+        title="T"
+        stacked
+        area
+        categories={["a", "b", "c"]}
+        series={[
+          { name: "s", data: [1] },
+          { name: "t", data: [4, 5, 6] },
+        ]}
+      />,
+    );
+    expect(sound(root)).toEqual([]);
+  });
+
+  // #186: NaN reaches the line.
+  it.fails("draws nothing, soundly, when every value is missing", () => {
+    const root = serverRender(
+      <LineChart
+        title="T"
+        categories={["a", "b", "c"]}
+        series={[{ name: "s", data: [null, NaN, undefined] as unknown as number[] }]}
+      />,
+    );
+    expect(sound(root)).toEqual([]);
+    expect(drawnMarkers(root)).toHaveLength(0);
+  });
+
+  // #186, decision D3: values beyond the categories are ignored. Today the
+  // extras are drawn outside the plot and named with an empty x.
+  it.fails("ignores values beyond the categories", () => {
+    const root = serverRender(
+      <LineChart
+        title="T"
+        categories={["a", "b", "c"]}
+        series={[{ name: "s", data: [1, 2, 3, 4, 5] }]}
+      />,
+    );
+    expect(insidePlot(root)).toEqual([]);
+    expect(markNames(root)).toEqual(["s, a: 1, 1 of 3", "s, b: 2, 2 of 3", "s, c: 3, 3 of 3"]);
+    expect(summaryText(root)).toBe("Line chart, 3 points. a to c. Values from 1 to 3.");
+  });
+
+  // Paths are strings, so React doesn't warn of NaN in them (BarChart's numbers it does).
+  it("renders NaN in the browser with no React warning", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      render(
+        <LineChart
+          title="T"
+          categories={["a", "b", "c"]}
+          series={[{ name: "s", data: [1, NaN, 3] }]}
+        />,
+      );
+      expect(error).not.toHaveBeenCalled();
+    } finally {
+      error.mockRestore();
+    }
+  });
+
+  // #186: the types ask for a cast. Remove the directive when `(number | null)[]` is accepted.
+  it("accepts null in series data in the types", () => {
+    // @ts-expect-error #186: LineSeries.data is `number[]`, so null needs a cast today.
+    const s: LineSeries = { name: "s", data: [1, null, 3] };
+    expect(s.data).toHaveLength(3);
+  });
+});
+
+describe("LineChart smooth curves (not filed)", () => {
+  // Not filed: `drawn.map(path)` passes each run's index to `catmullRomPath`
+  // as its tension, so the first run's line is drawn with tension 0 (straight
+  // segments written as curves) while its area uses 0.5, and a time axis's
+  // later runs get tension 1, 2… The line and its area disagree.
+  it.fails("draws a smooth line curved, along the top edge of its area", () => {
+    const root = serverRender(
+      <LineChart title="S" categories={CATEGORIES} series={SERIES} curve="smooth" area />,
+    );
+    const line = root.querySelector(".raster-line__line")!.getAttribute("d")!;
+    const area = root.querySelector(".raster-line__area")!.getAttribute("d")!;
+    expect(area.startsWith(line)).toBe(true);
+    // A control point off the straight line between its segment's ends.
+    const [, c1y, , , , y1] = line
+      .split(/C/)[2]
+      .match(/-?[\d.]+/g)!
+      .map(Number);
+    const y0 = pathPoints(line.split(/C/).slice(0, 2).join("C")).at(-1)!.y;
+    expect(Math.abs(c1y - (y0 + (y1 - y0) / 3))).toBeGreaterThan(0.5);
+  });
+
+  // Not filed: the curve bulges past a value it rises to and holds (12% of the
+  // span with tension 0.5): above the top gridline, out of the plot.
+  it.fails("keeps a smooth curve inside the plot", () => {
+    const root = serverRender(
+      <LineChart
+        title="S"
+        categories={["a", "b", "c", "d"]}
+        series={[{ name: "s", data: VALUES.plateau.values }]}
+        curve="smooth"
+        area
+      />,
+    );
+    expect(insidePlot(root)).toEqual([]);
+  });
+});
+
+describe("LineChart duplicate series names (#227)", () => {
+  // #227: the series name is the React key.
+  it.fails("draws both series, with no duplicate-key warning", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const { container } = render(
+        <LineChart title="D" categories={SAME.categories} series={SAME.series as LineSeries[]} />,
+      );
+      expect(container.querySelectorAll("g[role=group]")).toHaveLength(2);
+      expect(tableText(openTable())[0]).toEqual(["Period", "Sales", "Sales"]);
+      expect(error).not.toHaveBeenCalled();
+    } finally {
+      error.mockRestore();
+    }
   });
 });

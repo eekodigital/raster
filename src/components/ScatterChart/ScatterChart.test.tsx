@@ -4,6 +4,15 @@ import { axe } from "../../test-utils/axe.js";
 import { focusedName, openTable, press, tableText, tabStops } from "../../test-utils/chart.js";
 import { timeAxis } from "../../utils/time.js";
 import { ScatterChart } from "./ScatterChart.js";
+import {
+  markNames,
+  serverRender,
+  sound,
+  summaryText,
+  tableRows,
+  valueAxis,
+} from "../../test-utils/invariants.js";
+import { ALL_KINDS, eachMissing } from "../../test-utils/known.js";
 
 const POINTS = [
   { x: 30, y: 5 },
@@ -229,5 +238,81 @@ describe("ScatterChart with a date axis", () => {
       /^Scatter chart, 3 points\. 1 October 2026 to 4 October 2026\./,
     );
     expect(tableText(openTable())[1]).toEqual(["1 October 2026", "3"]);
+  });
+});
+
+// Known bugs, written red first (#219). Each `it.fails` names its issue and
+// flips when the fix lands: then make it a plain `it`.
+describe("ScatterChart missing values (#186)", () => {
+  const MISSING = "#186 (missing values are shown as zero or break the chart)";
+  const draw = (missing: number) =>
+    serverRender(
+      <ScatterChart
+        title="T"
+        data={[
+          { x: 0, y: 12 },
+          { x: 1, y: missing },
+          { x: 2, y: 7 },
+        ]}
+      />,
+    );
+  const drawn = (root: Element) =>
+    [...root.querySelectorAll(".raster-scatter__point")].filter((m) => m.getAttribute("d"));
+
+  // null is plotted at 0, which is sound; the rest write NaN into the marker.
+  eachMissing(
+    "is sound",
+    { issue: MISSING, failing: ["undefined", "NaN", "Infinity", "-Infinity"] },
+    (m) => {
+      expect(sound(draw(m))).toEqual([]);
+    },
+  );
+
+  eachMissing("says No data in the table", { issue: MISSING, failing: ALL_KINDS }, (m) => {
+    expect(tableRows(draw(m))[1]).toEqual(["1", "No data"]);
+  });
+
+  eachMissing(
+    "draws no point for it, and never names it as a number",
+    { issue: MISSING, failing: ALL_KINDS },
+    (m) => {
+      const root = draw(m);
+      expect(drawn(root)).toHaveLength(2);
+      for (const name of markNames(root)) expect(name).not.toMatch(/: (0|NaN|-?∞),/);
+    },
+  );
+
+  // extent() passes over NaN and undefined; null counts as 0 and ±Infinity as itself.
+  eachMissing(
+    "leaves it out of the summary's range",
+    { issue: MISSING, failing: ["null", "Infinity", "-Infinity"] },
+    (m) => {
+      expect(summaryText(draw(m))).toContain("Values from 7 to 12.");
+    },
+  );
+});
+
+describe("ScatterChart degenerate extents (#227)", () => {
+  /** Distinct tick labels on each axis. */
+  const ticks = (root: Element) => ({
+    y: new Set(valueAxis(root)?.ticks.map((t) => t.text) ?? []).size,
+    x: new Set(
+      [...root.querySelectorAll("svg > g > text.raster-chart__tick")].map((t) => t.textContent),
+    ).size,
+  });
+
+  // #227: one point, or identical points, give each axis one tick.
+  it.fails("gives each axis at least two ticks for one point, and for identical points", () => {
+    for (const data of [
+      [{ x: 3, y: 5 }],
+      [
+        { x: 3, y: 5 },
+        { x: 3, y: 5 },
+      ],
+    ]) {
+      const t = ticks(serverRender(<ScatterChart title="T" data={data} />));
+      expect(t.x).toBeGreaterThanOrEqual(2);
+      expect(t.y).toBeGreaterThanOrEqual(2);
+    }
   });
 });

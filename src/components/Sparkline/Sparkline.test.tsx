@@ -2,6 +2,8 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vite-plus/test";
 import { axe } from "../../test-utils/axe.js";
 import { Sparkline } from "./Sparkline.js";
+import { serverRender, sound, summaryText } from "../../test-utils/invariants.js";
+import { ALL_KINDS, eachMissing } from "../../test-utils/known.js";
 
 const DATA = [5, 3, 1200, 9, 7];
 
@@ -53,4 +55,31 @@ describe("Sparkline", () => {
     const { container } = render(<Sparkline data={DATA} title="V" className="x" />);
     expect(await axe(container)).toHaveNoViolations();
   });
+});
+
+// Known bugs, written red first (#219). Each `it.fails` names its issue and
+// flips when the fix lands: then make it a plain `it`.
+describe("Sparkline missing values (#186)", () => {
+  const MISSING = "#186 (missing values are shown as zero or break the chart)";
+  const draw = (m: number) => serverRender(<Sparkline title="T" data={[1, m, 3, 4]} fill />);
+
+  // null is drawn at 0, which is sound; the rest write NaN into the line.
+  eachMissing(
+    "is sound",
+    { issue: MISSING, failing: ["undefined", "NaN", "Infinity", "-Infinity"] },
+    (m) => {
+      expect(sound(draw(m))).toEqual([]);
+    },
+  );
+
+  eachMissing(
+    "counts and ranges only the present values",
+    { issue: MISSING, failing: ALL_KINDS },
+    (m) => {
+      const summary = summaryText(draw(m));
+      expect(summary).toContain("3 points");
+      expect(summary).toContain("Values from 1 to 4.");
+      expect(summary).toContain("First 1, last 4.");
+    },
+  );
 });

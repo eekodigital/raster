@@ -3,6 +3,15 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { axe } from "../../test-utils/axe.js";
 import { focusedName, openTable, press, tableText, tabStops } from "../../test-utils/chart.js";
 import { RadarChart } from "./RadarChart.js";
+import {
+  drawnAsNamed,
+  markNames,
+  markerCentre,
+  serverRender,
+  sound,
+  tableRows,
+} from "../../test-utils/invariants.js";
+import { ALL_KINDS, eachMissing } from "../../test-utils/known.js";
 
 const AXES = ["Speed", "Power", "Range"];
 const SERIES = [
@@ -195,5 +204,106 @@ describe("RadarChart lineStyle option", () => {
   it("has no axe violations", async () => {
     const { container } = render(<RadarChart axes={AXES} series={styled} title="Specs" />);
     expect(await axe(container)).toHaveNoViolations();
+  });
+});
+
+// Known bugs, written red first (#219). Each `it.fails` names its issue and
+// flips when the fix lands: then make it a plain `it`.
+describe("RadarChart missing values (#186)", () => {
+  const MISSING = "#186 (missing values are shown as zero or break the chart)";
+  const draw = (missing: number) =>
+    serverRender(
+      <RadarChart
+        title="T"
+        axes={["a", "b", "c"]}
+        series={[{ name: "s", data: [5, missing, 8] }]}
+      />,
+    );
+  const drawn = (root: Element) =>
+    [...root.querySelectorAll(".raster-radar__point")].filter((m) => m.getAttribute("d"));
+
+  // null is drawn at the centre, which is sound; the rest turn the polygon to NaN.
+  eachMissing(
+    "is sound",
+    { issue: MISSING, failing: ["undefined", "NaN", "Infinity", "-Infinity"] },
+    (m) => {
+      expect(sound(draw(m))).toEqual([]);
+    },
+  );
+
+  // The cell reads "0", "" or "NaN".
+  eachMissing("says No data in the table", { issue: MISSING, failing: ALL_KINDS }, (m) => {
+    expect(tableRows(draw(m))[1]).toEqual(["b", "No data"]);
+  });
+
+  // Decision D5: a missing value breaks the outline at its axis, so it has no point.
+  eachMissing(
+    "draws no point for it, and never names it as a number",
+    { issue: MISSING, failing: ALL_KINDS },
+    (m) => {
+      const root = draw(m);
+      expect(drawn(root)).toHaveLength(2);
+      for (const name of markNames(root)) expect(name).not.toMatch(/: (0|NaN|-?∞),/);
+    },
+  );
+
+  // #186: max={0} divides by zero and the polygon is NaN.
+  it.fails("is sound with max={0}", () => {
+    expect(
+      sound(
+        serverRender(
+          <RadarChart
+            title="T"
+            axes={["a", "b", "c"]}
+            series={[{ name: "s", data: [0, 0, 0] }]}
+            max={0}
+          />,
+        ),
+      ),
+    ).toEqual([]);
+  });
+});
+
+describe("RadarChart negative values (#226)", () => {
+  const root = () =>
+    serverRender(
+      <RadarChart title="T" axes={["a", "b", "c"]} series={[{ name: "s", data: [50, -40, 30] }]} />,
+    );
+
+  // #226, decision D5: drawn at the centre. Today it is mirrored through the centre.
+  it.fails("draws a negative value at the centre, not on the far side", () => {
+    const r = root();
+    const spoke = r.querySelector("line.raster-chart__axis")!;
+    const c = { x: Number(spoke.getAttribute("x1")), y: Number(spoke.getAttribute("y1")) };
+    const b = markerCentre(r.querySelectorAll(".raster-radar__point")[1].getAttribute("d")!);
+    expect(Math.hypot(b.x - c.x, b.y - c.y)).toBeLessThan(1);
+    expect(drawnAsNamed(r)).toEqual([]);
+  });
+
+  it("names a negative value with its real value", () => {
+    expect(markNames(root())[1]).toBe("s, b: -40, 2 of 3");
+  });
+});
+
+describe("RadarChart duplicate series names (#227)", () => {
+  // #227: the series name is the React key.
+  it.fails("draws both series, with no duplicate-key warning", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const { container } = render(
+        <RadarChart
+          title="D"
+          axes={["a", "b", "c"]}
+          series={[
+            { name: "Sales", data: [1, 2, 3] },
+            { name: "Sales", data: [4, 5, 6] },
+          ]}
+        />,
+      );
+      expect(container.querySelectorAll("g[role=group]")).toHaveLength(2);
+      expect(error).not.toHaveBeenCalled();
+    } finally {
+      error.mockRestore();
+    }
   });
 });

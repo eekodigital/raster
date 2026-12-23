@@ -3,6 +3,14 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { axe } from "../../test-utils/axe.js";
 import { focusedName, openTable, press, tableText, tabStops } from "../../test-utils/chart.js";
 import { DonutChart } from "./DonutChart.js";
+import {
+  markNames,
+  nameParts,
+  serverRender,
+  summaryText,
+  tableRows,
+} from "../../test-utils/invariants.js";
+import { ALL_KINDS, eachMissing } from "../../test-utils/known.js";
 
 const DATA = [
   { label: "Pass", value: 60, color: "green" },
@@ -131,5 +139,57 @@ describe("DonutChart axe", () => {
     unmount();
     const { container: c2 } = render(<DonutChart data={DATA} title="R" onSelect={() => {}} />);
     expect(await axe(c2)).toHaveNoViolations();
+  });
+});
+
+// Known bugs, written red first (#219). Each `it.fails` names its issue and
+// flips when the fix lands: then make it a plain `it`.
+/** Each drawn segment's share, in percent, from its name: "a: 10 (40%), 1 of 2". */
+const shares = (root: Element) =>
+  markNames(root).map((n) => Number(/\((-?[\d.]+)%\)$/.exec(nameParts(n)!.value)![1]));
+const segments = (values: number[]) =>
+  serverRender(
+    <DonutChart
+      title="T"
+      data={values.map((value, i) => ({ label: `d${i}`, value, color: "red" }))}
+    />,
+  );
+
+describe("DonutChart missing values (#186)", () => {
+  const MISSING = "#186 (missing values are shown as zero or break the chart)";
+
+  // null counts as 0, which is drawn correctly; NaN, undefined and ±Infinity
+  // draw nothing at all.
+  eachMissing(
+    "draws the other segments, their shares summing to 100%",
+    { issue: MISSING, failing: ["undefined", "NaN", "Infinity", "-Infinity"] },
+    (m) => {
+      const s = shares(segments([30, m, 10]));
+      expect(s).toEqual([75, 25]);
+    },
+  );
+
+  eachMissing("says No data for it in the table", { issue: MISSING, failing: ALL_KINDS }, (m) => {
+    expect(tableRows(segments([30, m, 10]))[1][1]).toBe("No data");
+  });
+});
+
+describe("DonutChart negative values (#226)", () => {
+  // #226, decision D4: a negative value can't be a share; it's treated as
+  // missing. Today the shares are 67%, -33% and 133%... of the net total.
+  it.fails("never gives a share below 0% or above 100%, and the drawn ones sum to 100%", () => {
+    const s = shares(segments([10, -5, 20]));
+    for (const p of s) {
+      expect(p).toBeGreaterThanOrEqual(0);
+      expect(p).toBeLessThanOrEqual(100);
+    }
+    expect(s.reduce((a, b) => a + b, 0)).toBeCloseTo(100, 0);
+  });
+
+  // #226: a zero segment isn't drawn, so names say "1 of 2" where the summary says 3 points.
+  it.fails("counts the same set of segments in the names and the summary", () => {
+    const root = segments([3, 0, 2]);
+    const count = nameParts(markNames(root)[0])!.count;
+    expect(summaryText(root)).toContain(`${count} points`);
   });
 });

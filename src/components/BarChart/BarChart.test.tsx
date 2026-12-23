@@ -2,7 +2,24 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { axe } from "../../test-utils/axe.js";
 import { focusedName, openTable, press, tableText, tabStops } from "../../test-utils/chart.js";
+import { LABELS, SERIES as FIXTURE_SERIES } from "../../test-utils/fixtures.js";
+import {
+  at,
+  bars,
+  insidePlot,
+  markNames,
+  serverRender,
+  sound,
+  summaryText,
+  tableRows,
+  valueAxis,
+} from "../../test-utils/invariants.js";
+import { ALL_KINDS, eachMissing } from "../../test-utils/known.js";
 import { BarChart } from "./BarChart.js";
+import type { BarDatum, BarSeries } from "./BarChart.js";
+
+const SERIES_MIXED = FIXTURE_SERIES.stackedMixedSign;
+const SERIES_SAME = FIXTURE_SERIES.sameName;
 
 const DATA = [
   { label: "Pass", value: 42 },
@@ -356,5 +373,343 @@ describe("BarChart data you pass", () => {
     type Props = React.ComponentProps<typeof BarChart>;
     expect(() => render(<BarChart {...(v3 as unknown as Props)} title="Old" />)).not.toThrow();
     expect(() => render(<BarChart {...({} as Props)} title="Nothing" />)).not.toThrow();
+  });
+});
+
+// Known bugs, written red first (#219). Each `it.fails` names its issue and
+// flips when the fix lands: then make it a plain `it`.
+describe("BarChart negative values (#185)", () => {
+  const PROFIT = [
+    { label: "Q1", value: 50 },
+    { label: "Q2", value: -40 },
+    { label: "Q3", value: 30 },
+  ];
+  const draw = (props: Partial<React.ComponentProps<typeof BarChart>> = {}) =>
+    serverRender(<BarChart data={PROFIT} title="Profit" {...(props as object)} />);
+  /** The plot's bottom edge and width, from the value axis line. */
+  const plot = (root: Element) => {
+    const axis = root.querySelector("line.raster-chart__axis")!;
+    return { bottom: at(axis, "y1", "y"), left: at(axis, "x1", "x"), right: at(axis, "x2", "x") };
+  };
+
+  // #185: Q2 is drawn with height -131.2.
+  it.fails("draws every bar with a positive width and height", () => {
+    for (const dir of ["vertical", "horizontal"] as const)
+      for (const b of bars(draw({ direction: dir }))) {
+        expect(b.width, b.name).toBeGreaterThan(0);
+        expect(b.height, b.name).toBeGreaterThan(0);
+      }
+  });
+
+  // #185: the ticks run from 0 to 50.
+  it.fails("extends the value axis below zero, with ticks at 0, -40 or below, and 50 or above", () => {
+    const values = valueAxis(draw())!.ticks.map((t) => t.value);
+    expect(values).toContain(0);
+    expect(Math.min(...values)).toBeLessThanOrEqual(-40);
+    expect(Math.max(...values)).toBeGreaterThanOrEqual(50);
+  });
+
+  // #185
+  it.fails("runs bars from the zero line: up for positive values, down for negative", () => {
+    const root = draw();
+    const y0 = valueAxis(root)!.posOf(0);
+    const [q1, q2, q3] = bars(root);
+    expect(q1.y + q1.height).toBeCloseTo(y0, 0);
+    expect(q1.y).toBeLessThan(y0);
+    expect(q2.y).toBeCloseTo(y0, 0);
+    expect(q2.y + q2.height).toBeGreaterThan(y0);
+    // Length is proportional to value.
+    expect(q2.height / q1.height).toBeCloseTo(40 / 50, 2);
+    expect(q3.height / q1.height).toBeCloseTo(30 / 50, 2);
+  });
+
+  // #185
+  it.fails("runs horizontal bars right for positive values and left for negative", () => {
+    const root = draw({ direction: "horizontal" });
+    const x0 = valueAxis(root)!.posOf(0);
+    const [q1, q2] = bars(root);
+    expect(q1.x).toBeCloseTo(x0, 0);
+    expect(q2.x + q2.width).toBeCloseTo(x0, 0);
+    expect(q2.x).toBeLessThan(x0);
+    expect(q2.width / q1.width).toBeCloseTo(40 / 50, 2);
+  });
+
+  // #185, decision D8: a solid zero line, the value axis left at the bottom edge.
+  it.fails("draws a solid zero line across the plot, even with no grid", () => {
+    for (const grid of ["horizontal", "none"] as const) {
+      const root = draw({ grid });
+      const zero = root.querySelector("line.raster-chart__grid--zero");
+      expect(zero, grid).not.toBeNull();
+      const { left, right, bottom } = plot(root);
+      expect(at(zero!, "y1", "y")).toBeCloseTo(valueAxis(root)!.posOf(0), 0);
+      expect(at(zero!, "x1", "x")).toBeCloseTo(left, 0);
+      expect(at(zero!, "x2", "x")).toBeCloseTo(right, 0);
+      // The axis line stays at the bottom, below every bar.
+      for (const b of bars(root))
+        expect(Math.max(b.y, b.y + b.height)).toBeLessThanOrEqual(bottom + 0.5);
+    }
+  });
+
+  // #185: [-5, -40] gives ticks 0 to 1 and bars at y=984 and y=6724.
+  it.fails("draws all-negative data down from zero at the top, inside the plot", () => {
+    const root = serverRender(
+      <BarChart
+        data={[
+          { label: "a", value: -5 },
+          { label: "b", value: -40 },
+        ]}
+        title="Loss"
+      />,
+    );
+    const axis = valueAxis(root)!;
+    const values = axis.ticks.map((t) => t.value);
+    expect(Math.max(...values)).toBe(0);
+    expect(Math.min(...values)).toBeLessThanOrEqual(-40);
+    expect(insidePlot(root)).toEqual([]);
+    const [a, b] = bars(root);
+    expect(b.height / a.height).toBeCloseTo(8, 2);
+  });
+
+  // #185
+  it.fails("groups mixed signs from the zero line without overlap", () => {
+    const root = serverRender(
+      <BarChart
+        title="G"
+        categories={["a", "b"]}
+        series={[
+          { name: "N", data: [10, -20] },
+          { name: "S", data: [-5, 15] },
+        ]}
+      />,
+    );
+    const y0 = valueAxis(root)!.posOf(0);
+    const all = bars(root);
+    expect(sound(root)).toEqual([]);
+    for (const b of all) {
+      const ends = [b.y, b.y + b.height];
+      expect(Math.min(...ends.map((e) => Math.abs(e - y0))), b.name).toBeLessThan(0.5);
+    }
+    // N and S at a, then N and S at b: side by side.
+    const [na, nb, sa, sb] = all;
+    expect(na.x + na.width).toBeLessThanOrEqual(sa.x);
+    expect(nb.x + nb.width).toBeLessThanOrEqual(sb.x);
+  });
+
+  // #185: the axis runs 0 to 5, with bars far outside the drawing.
+  it.fails("stacks positive and negative values apart, each from zero", () => {
+    const root = serverRender(
+      <BarChart
+        title="S"
+        stacked
+        categories={SERIES_MIXED.categories}
+        series={SERIES_MIXED.series}
+      />,
+    );
+    const axis = valueAxis(root)!;
+    const values = axis.ticks.map((t) => t.value);
+    expect(Math.min(...values)).toBeLessThanOrEqual(-30);
+    expect(Math.max(...values)).toBeGreaterThanOrEqual(15);
+    const ends = (name: string) => {
+      const b = bars(root).find((r) => r.name.startsWith(name))!;
+      return [axis.valueAt(b.y + b.height), axis.valueAt(b.y)].map((v) => Math.round(v));
+    };
+    expect(ends("N, a:")).toEqual([0, 10]);
+    expect(ends("S, a:")).toEqual([10, 15]);
+    expect(ends("T, a:")).toEqual([-5, 0]);
+    expect(ends("N, b:")).toEqual([-20, 0]);
+    expect(ends("S, b:")).toEqual([-30, -20]);
+    expect(ends("T, b:")).toEqual([0, 15]);
+  });
+
+  // #185: a line at -5 is left out, and isn't named.
+  it.fails("draws and names a reference line below zero", () => {
+    const root = serverRender(
+      <BarChart
+        title="R"
+        data={[
+          { label: "a", value: 10 },
+          { label: "b", value: -10 },
+        ]}
+        referenceLines={[{ value: -5, label: "Floor" }]}
+      />,
+    );
+    const lines = root.querySelectorAll(".raster-chart__reference-line");
+    expect(lines).toHaveLength(1);
+    expect(at(lines[0], "y1", "y")).toBeCloseTo(valueAxis(root)!.posOf(-5), 0);
+    expect(summaryText(root)).toContain("Floor: -5");
+    expect(root.querySelector("caption")?.textContent).toContain("Floor: -5");
+  });
+
+  // #185: Q2 runs down past the category labels.
+  it.fails("keeps category labels clear of negative bars", () => {
+    const vertical = draw();
+    const labels = [...vertical.querySelectorAll("svg > g > text.raster-chart__tick")];
+    const lowest = Math.max(...bars(vertical).map((b) => Math.max(b.y, b.y + b.height)));
+    for (const l of labels) expect(at(l, "y", "y"), l.textContent!).toBeGreaterThan(lowest);
+    const horizontal = draw({ direction: "horizontal" });
+    const leftmost = Math.min(...bars(horizontal).map((b) => Math.min(b.x, b.x + b.width)));
+    for (const l of horizontal.querySelectorAll(
+      "svg > g > text.raster-chart__tick[text-anchor=end]",
+    ))
+      expect(at(l, "x", "x"), l.textContent!).toBeLessThanOrEqual(leftmost);
+  });
+
+  it("names, tabulates and summarises negative values as they are", () => {
+    const root = draw();
+    expect(markNames(root)[1]).toBe("Q2: -40, 2 of 3");
+    expect(tableRows(root)[1]).toEqual(["Q2", "-40"]);
+    expect(summaryText(root)).toBe("Bar chart, 3 points. Q1 to Q3. Values from -40 to 50.");
+  });
+});
+
+describe("BarChart missing values (#186)", () => {
+  const MISSING = "#186 (missing values are shown as zero or break the chart)";
+  const two = (missing: number) =>
+    serverRender(
+      <BarChart
+        title="T"
+        data={[
+          { label: "a", value: 5 },
+          { label: "b", value: missing },
+        ]}
+      />,
+    );
+
+  // null and undefined are drawn as 0; NaN and ±Infinity remove every bar and tick.
+  eachMissing(
+    "keeps the other bars and the value axis",
+    { issue: MISSING, failing: ["NaN", "Infinity", "-Infinity"] },
+    (missing) => {
+      const root = two(missing);
+      expect(sound(root)).toEqual([]);
+      expect(bars(root)[0].height).toBeGreaterThan(0);
+      expect(valueAxis(root)?.ticks.length).toBeGreaterThan(1);
+    },
+  );
+
+  eachMissing(
+    "draws no bar for it",
+    { issue: MISSING, failing: ["NaN", "Infinity"] },
+    (missing) => {
+      const drawn = bars(two(missing)).filter((b) => b.width > 0 && b.height > 0);
+      expect(drawn.map((b) => b.name)).toEqual(["a: 5, 1 of 2"]);
+    },
+  );
+
+  eachMissing(
+    "says No data in the table, its name and the summary",
+    { issue: MISSING, failing: ALL_KINDS },
+    (missing) => {
+      const root = two(missing);
+      expect(tableRows(root)[1]).toEqual(["b", "No data"]);
+      // Decision D1: the keyboard stops on it, and its name says "No data".
+      expect(markNames(root)).toEqual(["a: 5, 1 of 2", "b: No data, 2 of 2"]);
+      expect(summaryText(root)).toBe("Bar chart, 1 point. a to b. Values from 5 to 5.");
+    },
+  );
+
+  eachMissing(
+    "leaves a missing value out of grouped bars",
+    { issue: MISSING, failing: ALL_KINDS },
+    (missing) => {
+      const root = serverRender(
+        <BarChart
+          title="G"
+          categories={["a", "b", "c"]}
+          series={[
+            { name: "N", data: [1, missing, 3] },
+            { name: "S", data: [2] },
+          ]}
+        />,
+      );
+      expect(sound(root)).toEqual([]);
+      expect(bars(root).filter((b) => b.width > 0 && b.height > 0)).toHaveLength(3);
+      expect(tableRows(root)).toEqual([
+        ["a", "1", "2"],
+        ["b", "No data", "No data"],
+        ["c", "3", "No data"],
+      ]);
+    },
+  );
+
+  // Decision D2: a missing value counts as nothing; the series above rest on what's present.
+  eachMissing(
+    "stacks the next series on what is present",
+    { issue: MISSING, failing: ["NaN", "Infinity", "-Infinity"] },
+    (missing) => {
+      const root = serverRender(
+        <BarChart
+          title="S"
+          stacked
+          categories={["a", "b"]}
+          series={[
+            { name: "N", data: [1, missing] },
+            { name: "S", data: [2, 3] },
+          ]}
+        />,
+      );
+      const axis = valueAxis(root)!;
+      const s = bars(root).find((b) => b.name.startsWith("S, b:"))!;
+      expect(axis.valueAt(s.y + s.height)).toBeCloseTo(0, 1);
+      expect(axis.valueAt(s.y)).toBeCloseTo(3, 1);
+    },
+  );
+
+  // #186: one NaN makes React warn "Received NaN for the `y` attribute".
+  it.fails("renders NaN in the browser with no React warning", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      render(
+        <BarChart
+          title="T"
+          data={[
+            { label: "a", value: 5 },
+            { label: "b", value: NaN },
+          ]}
+        />,
+      );
+      expect(error).not.toHaveBeenCalled();
+    } finally {
+      error.mockRestore();
+    }
+  });
+
+  // #186: the types ask for a cast. Remove the directive when `number | null` is accepted.
+  it("accepts null for a value in the types", () => {
+    // @ts-expect-error #186: BarDatum.value is `number`, so null needs a cast today.
+    const datum: BarDatum = { label: "a", value: null };
+    // @ts-expect-error #186: BarSeries.data is `number[]`.
+    const series: BarSeries = { name: "s", data: [1, null] };
+    expect([datum, series]).toHaveLength(2);
+  });
+});
+
+describe("BarChart duplicate names (#227)", () => {
+  // #227: the series name is the React key, so React warns of a duplicate key.
+  it.fails("draws two series with the same name, with no duplicate-key warning", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const { container } = render(
+        <BarChart
+          title="D"
+          categories={SERIES_SAME.categories}
+          series={SERIES_SAME.series as BarSeries[]}
+        />,
+      );
+      expect(container.querySelectorAll("g[role=group]")).toHaveLength(2);
+      expect(container.querySelectorAll("rect.raster-bar__bar")).toHaveLength(6);
+      expect(error).not.toHaveBeenCalled();
+    } finally {
+      error.mockRestore();
+    }
+  });
+
+  it("draws and names every bar when category labels repeat", () => {
+    const root = serverRender(
+      <BarChart title="D" data={LABELS.duplicate.map((label, i) => ({ label, value: i + 1 }))} />,
+    );
+    const names = markNames(root);
+    expect(names).toHaveLength(3);
+    expect(new Set(names).size).toBe(3);
   });
 });
