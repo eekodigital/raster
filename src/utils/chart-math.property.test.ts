@@ -1,0 +1,291 @@
+/**
+ * Properties of the chart maths, checked with fast-check on generated inputs
+ * (#219). Examples a reader needs to see stay in chart-math.test.ts.
+ */
+import * as fc from "fast-check";
+import { describe, expect, it } from "vite-plus/test";
+import { RUNS } from "../test-utils/property.js";
+import {
+  bandScale,
+  catmullRomPath,
+  decimate,
+  fitExtent,
+  linearScale,
+  markerPath,
+  nearestIndex,
+  niceExtent,
+  pieAngles,
+  polylinePath,
+  ticks,
+  truncateLabel,
+  TICK_CHAR,
+} from "./chart-math.js";
+import { markerCentre, pathPoints } from "../test-utils/invariants.js";
+
+/** The extent properties are cheap and guard a lot of arithmetic: twenty times the runs. */
+const MANY: typeof RUNS = { ...RUNS, numRuns: RUNS.numRuns! * 20 };
+
+/**
+ * A data range at any scale: a magnitude from 1e-12 to 1e15, either sign, and
+ * a span from a billionth of it to ten times it, sometimes straddling it.
+ */
+const range = fc
+  .record({
+    exponent: fc.double({ min: -12, max: 15, noNaN: true }),
+    negative: fc.boolean(),
+    spanExponent: fc.double({ min: -9, max: 1, noNaN: true }),
+    straddle: fc.boolean(),
+  })
+  .map(({ exponent, negative, spanExponent, straddle }): [number, number] => {
+    const magnitude = 10 ** exponent * (negative ? -1 : 1);
+    const span = Math.abs(magnitude) * 10 ** spanExponent;
+    const lo = magnitude - (straddle ? span / 2 : 0);
+    return [lo, lo + span];
+  });
+
+const finite = (min = -1e6, max = 1e6) => fc.double({ min, max, noNaN: true });
+
+describe("niceExtent and ticks", () => {
+  it("contain the range, end on ticks and never repeat a tick", () => {
+    fc.assert(
+      fc.property(range, ([min, max]) => {
+        const [lo, hi] = niceExtent(min, max, 4);
+        const t = ticks(lo, hi, 4);
+        return (
+          lo <= min &&
+          hi >= max &&
+          t[0] === lo &&
+          t.at(-1) === hi &&
+          new Set(t).size === t.length &&
+          t.length >= 3
+        );
+      }),
+      MANY,
+    );
+  });
+
+  it("ticks are increasing and inside min–max", () => {
+    fc.assert(
+      fc.property(range, fc.integer({ min: 1, max: 10 }), ([min, max], count) => {
+        const t = ticks(min, max, count);
+        // Within a millionth of a step counts as on it (floating-point drift).
+        const slack = (max - min) * 1e-6;
+        return (
+          t.every((v, i) => !i || v > t[i - 1]) &&
+          t.every((v) => v >= min - slack && v <= max + slack)
+        );
+      }),
+      RUNS,
+    );
+  });
+});
+
+describe("fitExtent", () => {
+  it("keeps every value inside and off the ends, with unique ticks ending on the axis ends", () => {
+    fc.assert(
+      fc.property(
+        range,
+        fc.double({ min: 0, max: 1, noNaN: true }),
+        fc.integer({ min: 0, max: 1000 }).map((n) => n / 10_000),
+        ([min, max], at, room) => {
+          const values = [min, max, min + (max - min) * at];
+          const [lo, hi] = fitExtent(values, 4, room);
+          expect(Number.isFinite(lo) && Number.isFinite(hi) && hi > lo).toBe(true);
+          for (const v of values) {
+            expect(v).toBeGreaterThanOrEqual(lo);
+            expect(v).toBeLessThanOrEqual(hi);
+          }
+          // Off both ends by `room` of the axis, except where the axis stops at 0.
+          if (lo !== 0) expect(min - lo).toBeGreaterThanOrEqual(room * (hi - lo) * (1 - 1e-9));
+          if (hi !== 0) expect(hi - max).toBeGreaterThanOrEqual(room * (hi - lo) * (1 - 1e-9));
+          // Never crosses 0 unless the values do.
+          if (min >= 0) expect(lo).toBeGreaterThanOrEqual(0);
+          if (max <= 0) expect(hi).toBeLessThanOrEqual(0);
+          const t = ticks(lo, hi, 4);
+          expect(t[0]).toBe(lo);
+          expect(t.at(-1)).toBe(hi);
+          expect(new Set(t).size).toBe(t.length);
+        },
+      ),
+      MANY,
+    );
+  });
+});
+
+describe("linearScale", () => {
+  it("maps the domain's ends to the range's ends, and keeps order", () => {
+    fc.assert(
+      fc.property(
+        range,
+        finite(),
+        finite(),
+        fc.double({ min: 0, max: 1, noNaN: true }),
+        fc.double({ min: 0, max: 1, noNaN: true }),
+        ([d0, d1], r0, r1, a, b) => {
+          const scale = linearScale([d0, d1], [r0, r1]);
+          const tol = Math.abs(r1 - r0) * 1e-9 + 1e-9;
+          expect(Math.abs(scale(d0) - r0)).toBeLessThanOrEqual(tol);
+          expect(Math.abs(scale(d1) - r1)).toBeLessThanOrEqual(tol);
+          // A larger value is never placed on the other side of a smaller one.
+          const [x, y] = [d0 + (d1 - d0) * Math.min(a, b), d0 + (d1 - d0) * Math.max(a, b)];
+          expect((scale(y) - scale(x)) * Math.sign(r1 - r0)).toBeGreaterThanOrEqual(-tol);
+        },
+      ),
+      RUNS,
+    );
+  });
+});
+
+describe("bandScale", () => {
+  it("gives bands of positive width, in order, inside the range and not overlapping", () => {
+    fc.assert(
+      fc.property(
+        fc.integer({ min: 1, max: 500 }),
+        fc.double({ min: 1, max: 10_000, noNaN: true }),
+        fc.double({ min: 0, max: 0.5, noNaN: true }),
+        (count, width, padding) => {
+          const { offset, bandwidth } = bandScale(count, [0, width], padding);
+          const tol = width * 1e-9;
+          expect(bandwidth).toBeGreaterThan(0);
+          for (let i = 0; i < count; i++) {
+            expect(offset(i)).toBeGreaterThanOrEqual(-tol);
+            expect(offset(i) + bandwidth).toBeLessThanOrEqual(width + tol);
+            if (i) expect(offset(i)).toBeGreaterThanOrEqual(offset(i - 1) + bandwidth - tol);
+          }
+        },
+      ),
+      RUNS,
+    );
+  });
+});
+
+describe("pieAngles", () => {
+  it("gives each value a sweep in proportion, in order, summing to a full turn", () => {
+    fc.assert(
+      fc.property(
+        fc.array(fc.double({ min: 0, max: 1e6, noNaN: true }), { minLength: 1, maxLength: 30 }),
+        (values) => {
+          const angles = pieAngles(values);
+          const total = values.reduce((a, b) => a + b, 0);
+          if (total === 0) return angles.every((a) => a.start === 0 && a.end === 0);
+          expect(angles[0].start).toBe(0);
+          for (const [i, a] of angles.entries()) {
+            expect(a.end - a.start).toBeGreaterThanOrEqual(0);
+            expect(a.end - a.start).toBeCloseTo((values[i] / total) * 2 * Math.PI, 9);
+            if (i) expect(a.start).toBe(angles[i - 1].end);
+          }
+          expect(angles.at(-1)!.end).toBeCloseTo(2 * Math.PI, 9);
+        },
+      ),
+      RUNS,
+    );
+  });
+});
+
+describe("paths", () => {
+  const points = fc.array(fc.record({ x: finite(0, 1000), y: finite(0, 1000) }), {
+    minLength: 1,
+    maxLength: 30,
+  });
+
+  it("straight and smooth paths pass through every point, in order", () => {
+    fc.assert(
+      fc.property(points, (pts) => {
+        for (const d of [polylinePath(pts), catmullRomPath(pts)]) {
+          const drawn = pathPoints(d);
+          let from = 0;
+          for (const p of pts) {
+            const at = drawn.findIndex(
+              (q, i) => i >= from && Math.abs(q.x - p.x) < 1e-6 && Math.abs(q.y - p.y) < 1e-6,
+            );
+            expect(at, `${p.x},${p.y} in ${d}`).toBeGreaterThanOrEqual(0);
+            from = at;
+          }
+        }
+      }),
+      RUNS,
+    );
+  });
+
+  it("markers are centred on their point, for every shape", () => {
+    fc.assert(
+      fc.property(
+        fc.integer({ min: 0, max: 20 }),
+        finite(0, 1000),
+        finite(0, 1000),
+        fc.double({ min: 1, max: 10, noNaN: true }),
+        (index, x, y, r) => {
+          const c = markerCentre(markerPath(index, x, y, r));
+          // Coordinates are written to 0.01 px.
+          expect(Math.abs(c.x - x)).toBeLessThanOrEqual(0.02);
+          expect(Math.abs(c.y - y)).toBeLessThanOrEqual(0.02);
+        },
+      ),
+      RUNS,
+    );
+  });
+});
+
+describe("dense series helpers", () => {
+  const series = fc
+    .array(fc.record({ dx: finite(0, 3), y: finite(-100, 100) }), { minLength: 1, maxLength: 200 })
+    .map((steps) => {
+      let x = 0;
+      return steps.map(({ dx, y }) => ({ x: (x += dx), y }));
+    });
+
+  it("decimate keeps the first and last point and each column's lowest and highest, in order", () => {
+    fc.assert(
+      fc.property(series, (pts) => {
+        const out = decimate(pts);
+        expect(out[0]).toBe(pts[0]);
+        expect(out.at(-1)).toBe(pts.at(-1));
+        // In the original order: a subsequence.
+        const indexes = out.map((p) => pts.indexOf(p));
+        expect(indexes.every((v, i) => !i || v > indexes[i - 1])).toBe(true);
+        const columns = new Map<number, number[]>();
+        for (const p of pts) {
+          const col = Math.floor(p.x);
+          columns.set(col, [...(columns.get(col) ?? []), p.y]);
+        }
+        for (const [col, ys] of columns) {
+          const kept = out.filter((p) => Math.floor(p.x) === col).map((p) => p.y);
+          expect(kept).toContain(Math.min(...ys));
+          expect(kept).toContain(Math.max(...ys));
+          expect(kept.length).toBeLessThanOrEqual(4);
+        }
+      }),
+      RUNS,
+    );
+  });
+
+  it("nearestIndex agrees with a linear search", () => {
+    fc.assert(
+      fc.property(
+        fc.array(finite(-1000, 1000), { minLength: 1, maxLength: 100 }),
+        finite(-1200, 1200),
+        (raw, x) => {
+          const xs = [...raw].sort((a, b) => a - b);
+          const best = Math.min(...xs.map((v) => Math.abs(v - x)));
+          expect(Math.abs(xs[nearestIndex(xs, x)] - x)).toBe(best);
+        },
+      ),
+      RUNS,
+    );
+  });
+});
+
+describe("truncateLabel", () => {
+  it("never returns more characters than fit, and leaves a label that fits alone", () => {
+    fc.assert(
+      fc.property(fc.string({ maxLength: 60 }), fc.integer({ min: 0, max: 400 }), (text, px) => {
+        const room = Math.max(1, Math.floor(px / TICK_CHAR));
+        const out = truncateLabel(text, px);
+        expect(out.length).toBeLessThanOrEqual(room);
+        if (text.length <= room) expect(out).toBe(text);
+        else expect(out.endsWith("…")).toBe(true);
+      }),
+      RUNS,
+    );
+  });
+});

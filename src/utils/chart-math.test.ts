@@ -354,27 +354,6 @@ describe("niceExtent", () => {
   });
 });
 
-/** A seeded random number generator (mulberry32), so property tests are repeatable. */
-function random(seed: number) {
-  return () => {
-    seed = (seed + 0x6d2b79f5) | 0;
-    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-/** Random data: a magnitude from 1e-12 to 1e15, either sign, a relative span from 1e-9 to 10. */
-function randomRanges(count: number, seed: number): [number, number][] {
-  const r = random(seed);
-  return Array.from({ length: count }, () => {
-    const magnitude = 10 ** (r() * 27 - 12) * (r() < 0.3 ? -1 : 1);
-    const span = Math.abs(magnitude) * 10 ** (r() * 10 - 9);
-    const lo = magnitude + (r() < 0.1 ? -span / 2 : 0);
-    return [lo, lo + span];
-  });
-}
-
 describe("niceExtent and ticks at any scale", () => {
   it("rounds to the step, not to a fixed number of decimals", () => {
     // A fixed 10 decimals gave these ticks 0.018992545 three times, then 0.0189925451 three times.
@@ -386,19 +365,7 @@ describe("niceExtent and ticks at any scale", () => {
     expect(ticks(0.00001, 0.000035, 4)[0]).toBe(0.00001);
     expect(niceExtent(0.1 + 0.2, 0.7, 4)).toEqual([0.3, 0.7]);
   });
-
-  it("always contains the range, ends on ticks and never repeats a tick", () => {
-    for (const [min, max] of randomRanges(20_000, 1)) {
-      const [lo, hi] = niceExtent(min, max, 4);
-      expect(lo, `${min}..${max}`).toBeLessThanOrEqual(min);
-      expect(hi, `${min}..${max}`).toBeGreaterThanOrEqual(max);
-      const t = ticks(lo, hi, 4);
-      expect(t[0], `${min}..${max}`).toBe(lo);
-      expect(t.at(-1), `${min}..${max}`).toBe(hi);
-      expect(new Set(t).size, `${min}..${max}`).toBe(t.length);
-      expect(t.length, `${min}..${max}`).toBeGreaterThanOrEqual(3);
-    }
-  });
+  // Containment, ends and unique ticks at any scale: chart-math.property.test.ts.
 });
 
 describe("fitExtent", () => {
@@ -440,28 +407,5 @@ describe("fitExtent", () => {
     expect(fitExtent([100, 104, NaN, 115], 4, 0.04)).toEqual(fitExtent([100, 104, 115], 4, 0.04));
   });
 
-  it("keeps every value inside and off the ends, with unique ticks ending on the axis ends", () => {
-    const r = random(2);
-    for (const [min, max] of randomRanges(20_000, 3)) {
-      const room = r() * 0.1;
-      const values = [min, max, min + (max - min) * r()];
-      const [lo, hi] = fitExtent(values, 4, room);
-      const label = `${values.join(", ")} (room ${room})`;
-      expect(Number.isFinite(lo) && Number.isFinite(hi) && hi > lo, label).toBe(true);
-      for (const v of values) {
-        expect(v, label).toBeGreaterThanOrEqual(lo);
-        expect(v, label).toBeLessThanOrEqual(hi);
-      }
-      // Off both ends by `room` of the axis, except where the axis stops at 0.
-      if (lo !== 0) expect(min - lo, label).toBeGreaterThanOrEqual(room * (hi - lo) * (1 - 1e-9));
-      if (hi !== 0) expect(hi - max, label).toBeGreaterThanOrEqual(room * (hi - lo) * (1 - 1e-9));
-      // Never crosses 0 unless the values do.
-      if (min >= 0) expect(lo, label).toBeGreaterThanOrEqual(0);
-      if (max <= 0) expect(hi, label).toBeLessThanOrEqual(0);
-      const t = ticks(lo, hi, 4);
-      expect(t[0], label).toBe(lo);
-      expect(t.at(-1), label).toBe(hi);
-      expect(new Set(t).size, label).toBe(t.length);
-    }
-  });
+  // Every value inside and off the ends, at any scale: chart-math.property.test.ts.
 });
