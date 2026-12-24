@@ -361,7 +361,7 @@ export function BarChart({
             const x = valueScale(tick);
             return (
               <g key={tick}>
-                {showVGrid && !(crosses && tick === 0) && (
+                {showVGrid && !(crosses && (tick === 0 || tick === valueMin)) && (
                   <line x1={x} x2={x} y1={0} y2={plotHeight} className="raster-chart__grid" />
                 )}
                 <text x={x} y={plotHeight + 16} textAnchor="middle" className="raster-chart__tick">
@@ -372,7 +372,7 @@ export function BarChart({
           }
           return (
             <g key={tick} transform={`translate(0, ${valueScale(tick)})`}>
-              {showHGrid && !(crosses && tick === 0) && (
+              {showHGrid && !(crosses && (tick === 0 || tick === valueMin)) && (
                 <line x1={0} x2={plotWidth} className="raster-chart__grid" />
               )}
               <text x={-8} dy="0.35em" textAnchor="end" className="raster-chart__tick">
@@ -401,15 +401,22 @@ export function BarChart({
             />
           ))}
 
+        {/* Below zero the zero line is the only solid one; the plot edge is an ordinary gridline. */}
         {isHorizontal ? (
-          <line x1={0} x2={0} y1={0} y2={plotHeight} className="raster-chart__axis" />
+          <line
+            x1={0}
+            x2={0}
+            y1={0}
+            y2={plotHeight}
+            className={crosses ? "raster-chart__grid raster-chart__edge" : "raster-chart__axis"}
+          />
         ) : (
           <line
             x1={0}
             x2={plotWidth}
             y1={plotHeight}
             y2={plotHeight}
-            className="raster-chart__axis"
+            className={crosses ? "raster-chart__grid raster-chart__edge" : "raster-chart__axis"}
           />
         )}
 

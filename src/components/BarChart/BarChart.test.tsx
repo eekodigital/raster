@@ -386,7 +386,7 @@ describe("BarChart negative values (#185)", () => {
     serverRender(<BarChart data={PROFIT} title="Profit" {...(props as object)} />);
   /** The plot's bottom edge and width, from the value axis line. */
   const plot = (root: Element) => {
-    const axis = root.querySelector("line.raster-chart__axis")!;
+    const axis = root.querySelector("line.raster-chart__axis, line.raster-chart__edge")!;
     return { bottom: at(axis, "y1", "y"), left: at(axis, "x1", "x"), right: at(axis, "x2", "x") };
   };
 
@@ -552,6 +552,32 @@ describe("BarChart negative values (#185)", () => {
     const zero = root.querySelector("line.raster-chart__grid--zero")!;
     expect(at(zero, "x1", "x")).toBeCloseTo(valueAxis(root)!.posOf(0), 0);
     expect(root.querySelectorAll(".raster-bar__bar--negative")).toHaveLength(1);
+  });
+
+  it("draws the plot edge as a gridline, so the zero line is the only solid one", () => {
+    for (const dir of ["vertical", "horizontal"] as const) {
+      const root = draw({ direction: dir });
+      expect(root.querySelector("line.raster-chart__axis"), dir).toBeNull();
+      const edge = root.querySelector("line.raster-chart__edge")!;
+      expect(edge.getAttribute("class"), dir).toContain("raster-chart__grid");
+      expect(edge.getAttribute("class"), dir).not.toContain("raster-chart__grid--zero");
+      const solid = [...root.querySelectorAll("line")].filter((l) => {
+        const c = l.getAttribute("class") ?? "";
+        return c.includes("raster-chart__axis") || c.includes("raster-chart__grid--zero");
+      });
+      expect(solid, dir).toHaveLength(1);
+      expect(solid[0].getAttribute("class"), dir).toContain("raster-chart__grid--zero");
+    }
+  });
+
+  it("keeps the solid axis line when no value is negative", () => {
+    for (const dir of ["vertical", "horizontal"] as const) {
+      const root = serverRender(
+        <BarChart data={[{ label: "a", value: 5 }]} title="P" direction={dir} />,
+      );
+      expect(root.querySelectorAll("line.raster-chart__axis"), dir).toHaveLength(1);
+      expect(root.querySelector("line.raster-chart__edge"), dir).toBeNull();
+    }
   });
 
   it("names, tabulates and summarises negative values as they are", () => {
