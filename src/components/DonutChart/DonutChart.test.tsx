@@ -3,14 +3,16 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { axe } from "../../test-utils/axe.js";
 import { focusedName, openTable, press, tableText, tabStops } from "../../test-utils/chart.js";
 import { DonutChart } from "./DonutChart.js";
+import type { DonutDatum } from "./DonutChart.js";
 import {
   markNames,
   nameParts,
   serverRender,
+  sound,
   summaryText,
   tableRows,
 } from "../../test-utils/invariants.js";
-import { ALL_KINDS, eachMissing } from "../../test-utils/known.js";
+import { eachMissing } from "../../test-utils/known.js";
 
 const DATA = [
   { label: "Pass", value: 60, color: "green" },
@@ -156,21 +158,33 @@ const segments = (values: number[]) =>
   );
 
 describe("DonutChart missing values (#186)", () => {
-  const MISSING = "#186 (missing values are shown as zero or break the chart)";
+  eachMissing("draws the other segments, their shares summing to 100%", undefined, (m) => {
+    const s = shares(segments([30, m, 10]));
+    expect(s).toEqual([75, 25]);
+  });
 
-  // null counts as 0, which is drawn correctly; NaN, undefined and ±Infinity
-  // draw nothing at all.
-  eachMissing(
-    "draws the other segments, their shares summing to 100%",
-    { issue: MISSING, failing: ["undefined", "NaN", "Infinity", "-Infinity"] },
-    (m) => {
-      const s = shares(segments([30, m, 10]));
-      expect(s).toEqual([75, 25]);
-    },
-  );
+  eachMissing("says No data for it in the table", undefined, (m) => {
+    expect(tableRows(segments([30, m, 10]))[1]).toEqual(["d1", "No data", "No data"]);
+  });
 
-  eachMissing("says No data for it in the table", { issue: MISSING, failing: ALL_KINDS }, (m) => {
-    expect(tableRows(segments([30, m, 10]))[1][1]).toBe("No data");
+  eachMissing("leaves it out of the names and the summary", undefined, (m) => {
+    const root = segments([30, m, 10]);
+    expect(markNames(root)).toEqual(["d0: 30 (75%), 1 of 2", "d2: 10 (25%), 2 of 2"]);
+    expect(summaryText(root)).toBe("Donut chart, 2 points. Values from 10 to 30. 1 value missing.");
+    expect(sound(root)).toEqual([]);
+  });
+
+  it("says No data in the plot and the summary when every value is missing", () => {
+    const root = segments([NaN, null as unknown as number]);
+    expect(root.querySelector(".raster-chart__no-data")?.textContent).toBe("No data");
+    expect(summaryText(root)).toBe("Donut chart. No data.");
+    expect(markNames(root)).toEqual([]);
+    expect(sound(root)).toEqual([]);
+  });
+
+  it("accepts null for a value in the types", () => {
+    const d: DonutDatum = { label: "a", value: null, color: "red" };
+    expect(d.value).toBeNull();
   });
 });
 

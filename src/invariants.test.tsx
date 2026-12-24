@@ -370,7 +370,7 @@ const except = (list: string[], ...out: string[]) => list.filter((x) => !out.inc
  * (short and long series on single-series charts) is skipped.
  */
 const KNOWN: [string, string[], string[]][] = [
-  [MISSING_VALUES, [...SCATTER, "DonutChart"], ALL_MISSING],
+  [MISSING_VALUES, [...SCATTER], ALL_MISSING],
   // Values beyond the categories are already ignored here (decision D3).
   [MISSING_VALUES, ["RadarChart"], except(ALL_MISSING, "longSeries")],
   // With no values a sparkline renders nothing; what it should show isn't decided.

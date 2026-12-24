@@ -1,5 +1,6 @@
-import { extent, pieAngles, strokeArcPath, sum } from "../../utils/chart-math.js";
+import { pieAngles, strokeArcPath, sum } from "../../utils/chart-math.js";
 import { cn } from "../../utils/cn.js";
+import { domain, isPresent, presentOf } from "../../utils/data.js";
 import type { NumberFormat } from "../../utils/labels.js";
 
 import { useContainerWidth } from "../../utils/use-container-width.js";
@@ -13,7 +14,8 @@ import type { MarkClick } from "../shared/use-chart.js";
 
 export type DonutDatum = {
   label: string;
-  value: number;
+  /** A missing value (`null`, `undefined`, `NaN` or `±Infinity`) draws no segment and reads "No data". */
+  value: number | null;
   color: string;
 };
 
@@ -61,18 +63,24 @@ export function DonutChart({
   const outerRadius = size / 2 - 2; // room for the focus ring
   const midRadius = outerRadius - thickness / 2;
 
-  const total = sum(data.map((d) => d.value));
-  const angles = pieAngles(data.map((d) => d.value));
+  // A missing value takes no share: shares are of the present total.
+  const values = data.map((d) => (isPresent(d.value) ? d.value : null));
+  const present = presentOf(values);
+  const total = sum(present);
+  const angles = pieAngles(values.map((v) => v ?? 0));
   const percent = new Intl.NumberFormat(labels.locale, { style: "percent" }).format;
   const pct = (v: number) => percent(total > 0 ? v / total : 0);
+  const cellOf = (v: number | null) => (v === null ? labels.noData : format(v));
   // Zero-width segments aren't drawn or focusable.
-  const visible = data.map((_, i) => i).filter((i) => angles[i].end - angles[i].start >= 0.001);
+  const visible = data
+    .map((_, i) => i)
+    .filter((i) => values[i] !== null && angles[i].end - angles[i].start >= 0.001);
 
   const activate = interactive
     ? (_: number, item: number) => {
         const i = visible[item];
         selection.toggle(i);
-        onMarkClick?.({ index: i, value: data[i].value, datum: data[i] });
+        onMarkClick?.({ index: i, value: data[i].value as number, datum: data[i] });
       }
     : undefined;
 
@@ -83,12 +91,13 @@ export function DonutChart({
     onActivate: activate,
   });
 
-  const [minVal, maxVal] = data.length ? extent(data.map((d) => d.value)) : [0, 0];
+  const range = domain(present);
   const summary = describe({
     type: "donut",
     series: 1,
-    points: data.length,
-    y: data.length ? [format(minVal), format(maxVal)] : undefined,
+    points: present.length,
+    missing: data.length - present.length,
+    y: range ? [format(range[0]), format(range[1])] : undefined,
   });
 
   let sweepBefore = 0;
@@ -113,11 +122,15 @@ export function DonutChart({
       table={{
         caption: labels.tableCaption(frame.title),
         headers: [labels.categoryColumn, labels.valueColumn, labels.percentageColumn],
-        rows: data.map((d, i) => ({ key: i, cells: [d.label, format(d.value), pct(d.value)] })),
+        rows: data.map((d, i) => ({
+          key: i,
+          cells: [d.label, cellOf(values[i]), values[i] === null ? labels.noData : pct(values[i]!)],
+        })),
       }}
     >
       {visible.map((i, item) => {
         const d = data[i];
+        const v = values[i]!;
         const { start, end } = angles[i];
         const sweep = end - start;
         const delay = sweepBefore * 200;
@@ -144,7 +157,7 @@ export function DonutChart({
               label: labels.mark(
                 {
                   x: d.label,
-                  y: `${format(d.value)} (${pct(d.value)})`,
+                  y: `${format(v)} (${pct(v)})`,
                   index: item,
                   count: visible.length,
                 },
@@ -161,6 +174,18 @@ export function DonutChart({
           />
         );
       })}
+
+      {present.length === 0 && (
+        <text
+          x={cx}
+          y={cx}
+          dy="0.35em"
+          textAnchor="middle"
+          className="raster-chart__tick raster-chart__no-data"
+        >
+          {labels.noData}
+        </text>
+      )}
 
       {children && (
         <foreignObject x={0} y={0} width={size} height={size}>
