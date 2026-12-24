@@ -347,7 +347,6 @@ const TINY_TICKS =
   "not filed: the default format writes values under 0.0005 as 0, so a fitted axis on tiny values labels every tick 0";
 const SMOOTH_BULGE = "not filed: a smooth area bulges past the plot's edge";
 
-const LINE = Object.keys(MODES).filter((m) => m.startsWith("LineChart"));
 const SCATTER = ["ScatterChart missing y", "ScatterChart missing x"];
 const ALL_MISSING = [
   "withNull",
@@ -371,11 +370,7 @@ const except = (list: string[], ...out: string[]) => list.filter((x) => !out.inc
  * (short and long series on single-series charts) is skipped.
  */
 const KNOWN: [string, string[], string[]][] = [
-  [
-    MISSING_VALUES,
-    [...LINE, ...SCATTER, "DonutChart"],
-    ALL_MISSING,
-  ],
+  [MISSING_VALUES, [...SCATTER, "DonutChart"], ALL_MISSING],
   // Values beyond the categories are already ignored here (decision D3).
   [MISSING_VALUES, ["RadarChart"], except(ALL_MISSING, "longSeries")],
   // With no values a sparkline renders nothing; what it should show isn't decided.

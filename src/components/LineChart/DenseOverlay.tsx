@@ -21,8 +21,8 @@ export type DenseOverlayProps = {
   top: number;
   plotWidth: number;
   plotHeight: number;
-  /** Each series' point positions, in plot coordinates. */
-  pos: { x: number; y: number }[][];
+  /** Each series' point positions, in plot coordinates; null for a missing value. */
+  pos: ({ x: number; y: number } | null)[][];
   /** x of each point index, ascending. */
   xs: number[];
   series: { name: string; color: string }[];
@@ -107,7 +107,7 @@ export function DenseOverlay({
       const at = s[point];
       if (
         at &&
-        (!best || Math.abs(at.y - (p.y - top)) < Math.abs(pos[best.series][point].y - (p.y - top)))
+        (!best || Math.abs(at.y - (p.y - top)) < Math.abs(pos[best.series][point]!.y - (p.y - top)))
       )
         best = { series: si, point };
     });
@@ -179,7 +179,7 @@ export function DenseOverlay({
             }}
           />
           {shownMarkers.map((m) => {
-            const { x, y } = pos[m.series][m.point];
+            const { x, y } = pos[m.series][m.point]!;
             const key = `${m.series}-${m.point}`;
             const ring = focused && same(m, current);
             return (

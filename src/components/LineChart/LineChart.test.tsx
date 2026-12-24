@@ -17,7 +17,7 @@ import {
   tableRows,
   valueAxis,
 } from "../../test-utils/invariants.js";
-import { ALL_KINDS, eachMissing } from "../../test-utils/known.js";
+import { eachMissing } from "../../test-utils/known.js";
 import { LineChart } from "./LineChart.js";
 import type { LineSeries, ReferenceLine } from "./LineChart.js";
 
@@ -739,7 +739,8 @@ describe("LineChart dense mode", () => {
     expect(valueText()).toBe("Views, Day 300: 109, 300 of 300");
     key("ArrowDown");
     expect(slider().getAttribute("aria-label")).toBe("Visits");
-    expect(valueText()).toBe("Visits, Day 250: 109, 250 of 250");
+    // A short series has a stop, saying No data, for each category it lacks: positions match the table.
+    expect(valueText()).toBe("Visits, Day 300: No data, 300 of 300");
     key("ArrowUp");
     key("Home");
     expect(valueText()).toBe("Views, Day 1: 100, 1 of 300");
@@ -843,7 +844,7 @@ describe("LineChart dense mode", () => {
     expect(container.querySelectorAll(".raster-line__marker")).toHaveLength(1);
   });
 
-  it("skips an empty first series, so there's always a slider", () => {
+  it("gives an empty series a stop for each category, saying No data", () => {
     render(
       <LineChart
         series={[{ name: "Empty", data: [] }, big(300, "Visits")]}
@@ -851,7 +852,8 @@ describe("LineChart dense mode", () => {
         title="V"
       />,
     );
-    expect(slider().getAttribute("aria-label")).toBe("Visits");
+    expect(slider().getAttribute("aria-label")).toBe("Empty");
+    expect(valueText()).toBe("Empty, Day 1: No data, 1 of 300");
   });
 
   it("announces selection changes in the live region", () => {
@@ -1472,7 +1474,6 @@ describe("LineChart value axis", () => {
 // Known bugs, written red first (#219). Each `it.fails` names its issue and
 // flips when the fix lands: then make it a plain `it`.
 describe("LineChart missing values (#186)", () => {
-  const MISSING = "#186 (missing values are shown as zero or break the chart)";
   const FIVE = ["a", "b", "c", "d", "e"];
   const abc = (missing: number) =>
     serverRender(
@@ -1497,36 +1498,31 @@ describe("LineChart missing values (#186)", () => {
   const drawnMarkers = (root: Element) =>
     [...root.querySelectorAll(".raster-line__point")].filter((m) => m.getAttribute("d"));
 
-  // null is drawn at 0, which is sound; the rest write NaN into the line.
-  eachMissing(
-    "is sound",
-    { issue: MISSING, failing: ["undefined", "NaN", "Infinity", "-Infinity"] },
-    (m) => {
-      expect(sound(abc(m))).toEqual([]);
-    },
-  );
+  eachMissing("is sound", undefined, (m) => {
+    expect(sound(abc(m))).toEqual([]);
+  });
 
-  // The cell reads "0", "", "NaN" or "∞".
-  eachMissing("says No data in the table", { issue: MISSING, failing: ALL_KINDS }, (m) => {
+  eachMissing("says No data in the table", undefined, (m) => {
     expect(tableRows(abc(m))[1]).toEqual(["b", "No data"]);
   });
 
-  eachMissing("never names it as 0, NaN or ∞", { issue: MISSING, failing: ALL_KINDS }, (m) => {
+  eachMissing("never names it as 0, NaN or ∞", undefined, (m) => {
     for (const name of markNames(abc(m))) expect(name).not.toMatch(/: 0,|NaN|∞/);
   });
 
-  // The summary counts 3 points and starts its range at 0.
-  eachMissing("leaves it out of the summary", { issue: MISSING, failing: ALL_KINDS }, (m) => {
-    expect(summaryText(abc(m))).toBe("Line chart, 2 points. a to c. Values from 1 to 3.");
+  eachMissing("leaves it out of the summary", undefined, (m) => {
+    expect(summaryText(abc(m))).toBe(
+      "Line chart, 2 points. a to c. Values from 1 to 3. 1 value missing.",
+    );
   });
 
-  eachMissing("breaks the line at it", { issue: MISSING, failing: ALL_KINDS }, (m) => {
+  eachMissing("breaks the line at it", undefined, (m) => {
     const runs = d(gap(m)).split("M").filter(Boolean);
     expect(runs).toHaveLength(2);
     for (const run of runs) expect(pathPoints(`M${run}`)).toHaveLength(2);
   });
 
-  eachMissing("draws no marker for it", { issue: MISSING, failing: ALL_KINDS }, (m) => {
+  eachMissing("draws no marker for it", undefined, (m) => {
     const markers = drawnMarkers(gap(m)).map((el) => el.getAttribute("aria-label"));
     expect(markers).toEqual([
       "s, a: 1, 1 of 5",
@@ -1537,7 +1533,7 @@ describe("LineChart missing values (#186)", () => {
   });
 
   // Decision D1: the keyboard stops on it and says "No data".
-  eachMissing("stops on it and says No data", { issue: MISSING, failing: ALL_KINDS }, (m) => {
+  eachMissing("stops on it and says No data", undefined, (m) => {
     render(
       <LineChart title="T" categories={FIVE} series={[{ name: "s", data: [1, 2, m, 4, 5] }]} />,
     );
@@ -1546,74 +1542,58 @@ describe("LineChart missing values (#186)", () => {
     expect(focusedName()).toMatch(/c: No data, 3 of 5$/);
   });
 
-  eachMissing("closes one area per run", { issue: MISSING, failing: ALL_KINDS }, (m) => {
+  eachMissing("closes one area per run", undefined, (m) => {
     const area = d(gap(m, { area: true }), ".raster-line__area");
     expect(area.match(/Z/g)).toHaveLength(2);
   });
 
-  eachMissing(
-    "breaks a smooth curve, with nothing drawn across the gap",
-    { issue: MISSING, failing: ALL_KINDS },
-    (m) => {
-      const root = gap(m, { curve: "smooth" });
-      expect(sound(root)).toEqual([]);
-      const line = d(root);
-      expect(line.match(/M/g)).toHaveLength(2);
-      const xs = drawnMarkers(root).map((el) => markerCentre(el.getAttribute("d")!).x);
-      const [bx, dx] = [xs[1], xs[2]];
-      // Markers and the line share a group, so their x values compare directly.
-      for (const { x } of pathPoints(line))
-        expect(x > bx + 0.5 && x < dx - 0.5, `${x} is in the gap`).toBe(false);
-    },
-  );
+  eachMissing("breaks a smooth curve, with nothing drawn across the gap", undefined, (m) => {
+    const root = gap(m, { curve: "smooth" });
+    expect(sound(root)).toEqual([]);
+    const line = d(root);
+    expect(line.match(/M/g)).toHaveLength(2);
+    const xs = drawnMarkers(root).map((el) => markerCentre(el.getAttribute("d")!).x);
+    const [bx, dx] = [xs[1], xs[2]];
+    // Markers and the line share a group, so their x values compare directly.
+    for (const { x } of pathPoints(line))
+      expect(x > bx + 0.5 && x < dx - 0.5, `${x} is in the gap`).toBe(false);
+  });
 
   // Decision D2: a missing value counts as nothing; the series above rest on what's present.
-  eachMissing(
-    "stacks the next series on what is present",
-    // null is drawn at 0, which adds nothing to the stack.
-    { issue: MISSING, failing: ["undefined", "NaN", "Infinity", "-Infinity"] },
-    (m) => {
-      const root = serverRender(
-        <LineChart
-          title="T"
-          stacked
-          categories={["a", "b", "c"]}
-          series={[
-            { name: "s", data: [1, m, 3] },
-            { name: "t", data: [4, 5, 6] },
-          ]}
-        />,
-      );
-      expect(sound(root)).toEqual([]);
-      const tb = drawnMarkers(root).find((el) =>
-        el.getAttribute("aria-label")!.startsWith("t, b:"),
-      )!;
-      expect(markerCentre(tb.getAttribute("d")!).y + at(tb, "y", "y")).toBeCloseTo(
-        valueAxis(root)!.posOf(5),
-        0,
-      );
-    },
-  );
+  eachMissing("stacks the next series on what is present", undefined, (m) => {
+    const root = serverRender(
+      <LineChart
+        title="T"
+        stacked
+        categories={["a", "b", "c"]}
+        series={[
+          { name: "s", data: [1, m, 3] },
+          { name: "t", data: [4, 5, 6] },
+        ]}
+      />,
+    );
+    expect(sound(root)).toEqual([]);
+    const tb = drawnMarkers(root).find((el) => el.getAttribute("aria-label")!.startsWith("t, b:"))!;
+    expect(markerCentre(tb.getAttribute("d")!).y + at(tb, "y", "y")).toBeCloseTo(
+      valueAxis(root)!.posOf(5),
+      0,
+    );
+  });
 
-  eachMissing(
-    "dense: is sound, and dots a point the gap leaves alone",
-    { issue: MISSING, failing: ALL_KINDS },
-    (m) => {
-      const root = serverRender(
-        <LineChart
-          title="T"
-          dense
-          categories={["a", "b", "c", "d"]}
-          series={[{ name: "s", data: [1, m, 3, 4] }]}
-        />,
-      );
-      expect(sound(root)).toEqual([]);
-      expect(root.querySelector(".raster-line__dots")).not.toBeNull();
-    },
-  );
+  eachMissing("dense: is sound, and dots a point the gap leaves alone", undefined, (m) => {
+    const root = serverRender(
+      <LineChart
+        title="T"
+        dense
+        categories={["a", "b", "c", "d"]}
+        series={[{ name: "s", data: [1, m, 3, 4] }]}
+      />,
+    );
+    expect(sound(root)).toEqual([]);
+    expect(root.querySelector(".raster-line__dots")).not.toBeNull();
+  });
 
-  // #186: t's cells at b and c are empty.
-  it.fails("reads No data for the values a short series lacks", () => {
+  it("reads No data for the values a short series lacks", () => {
     const root = serverRender(
       <LineChart
         title="T"
@@ -1632,8 +1612,7 @@ describe("LineChart missing values (#186)", () => {
     ]);
   });
 
-  // #186: stacking on a short series writes NaN into the paths.
-  it.fails("stacks on a short series soundly", () => {
+  it("stacks on a short series soundly", () => {
     const root = serverRender(
       <LineChart
         title="T"
@@ -1649,22 +1628,21 @@ describe("LineChart missing values (#186)", () => {
     expect(sound(root)).toEqual([]);
   });
 
-  // #186: NaN reaches the line.
-  it.fails("draws nothing, soundly, when every value is missing", () => {
+  it("draws nothing, soundly, when every value is missing", () => {
     const root = serverRender(
       <LineChart
         title="T"
         categories={["a", "b", "c"]}
-        series={[{ name: "s", data: [null, NaN, undefined] as unknown as number[] }]}
+        series={[{ name: "s", data: [null, NaN, undefined] as (number | null)[] }]}
       />,
     );
     expect(sound(root)).toEqual([]);
     expect(drawnMarkers(root)).toHaveLength(0);
   });
 
-  // #186, decision D3: values beyond the categories are ignored. Today the
-  // extras are drawn outside the plot and named with an empty x.
-  it.fails("ignores values beyond the categories", () => {
+  // Decision D3: values beyond the categories are ignored, with a development warning.
+  it("ignores values beyond the categories, and warns in development", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const root = serverRender(
       <LineChart
         title="T"
@@ -1675,6 +1653,70 @@ describe("LineChart missing values (#186)", () => {
     expect(insidePlot(root)).toEqual([]);
     expect(markNames(root)).toEqual(["s, a: 1, 1 of 3", "s, b: 2, 2 of 3", "s, c: 3, 3 of 3"]);
     expect(summaryText(root)).toBe("Line chart, 3 points. a to c. Values from 1 to 3.");
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("the extra 2 are ignored"));
+    warn.mockRestore();
+  });
+
+  it("says No data in the plot and the summary when every value is missing, or there are none", () => {
+    const all = serverRender(
+      <LineChart title="T" categories={["a", "b"]} series={[{ name: "s", data: [null, NaN] }]} />,
+    );
+    expect(all.querySelector(".raster-chart__no-data")?.textContent).toBe("No data");
+    expect(summaryText(all)).toBe("Line chart. No data.");
+    expect(tableRows(all)).toEqual([
+      ["a", "No data"],
+      ["b", "No data"],
+    ]);
+    const none = serverRender(<LineChart title="T" categories={[]} series={[]} />);
+    expect(none.querySelector(".raster-chart__no-data")?.textContent).toBe("No data");
+    expect(summaryText(none)).toBe("Line chart. No data.");
+  });
+
+  it("reports a missing stop as null to onSelect and onMarkClick (decision D1)", () => {
+    const onSelect = vi.fn();
+    const onMarkClick = vi.fn();
+    render(
+      <LineChart
+        title="T"
+        categories={["a", "b"]}
+        series={[{ name: "s", data: [1, null] }]}
+        onSelect={onSelect}
+        onMarkClick={onMarkClick}
+      />,
+    );
+    press(screen.getByRole("button", { name: /a: 1, 1 of 2$/ }), "ArrowRight");
+    press(document.activeElement!, "Enter");
+    expect(onSelect).toHaveBeenCalledWith({ series: 0, point: 1 });
+    expect(onMarkClick).toHaveBeenCalledWith({
+      index: { series: 0, point: 1 },
+      value: null,
+      datum: undefined,
+    });
+  });
+
+  it("draws a missing first or last value as a line that starts late or ends early", () => {
+    const root = serverRender(
+      <LineChart
+        title="T"
+        categories={FIVE}
+        series={[{ name: "s", data: [null, 2, 3, 4, NaN] }]}
+      />,
+    );
+    expect(d(root).match(/M/g)).toHaveLength(1);
+    expect(pathPoints(d(root))).toHaveLength(3);
+    expect(sound(root)).toEqual([]);
+  });
+
+  it("keeps the dense slider's stop on a missing value, named No data", () => {
+    const root = serverRender(
+      <LineChart
+        title="T"
+        dense
+        categories={["a", "b", "c"]}
+        series={[{ name: "s", data: [1, null, 3] }]}
+      />,
+    );
+    expect(root.querySelector("input[type=range]")?.getAttribute("max")).toBe("2");
   });
 
   // Paths are strings, so React doesn't warn of NaN in them (BarChart's numbers it does).
@@ -1694,9 +1736,7 @@ describe("LineChart missing values (#186)", () => {
     }
   });
 
-  // #186: the types ask for a cast. Remove the directive when `(number | null)[]` is accepted.
   it("accepts null in series data in the types", () => {
-    // @ts-expect-error #186: LineSeries.data is `number[]`, so null needs a cast today.
     const s: LineSeries = { name: "s", data: [1, null, 3] };
     expect(s.data).toHaveLength(3);
   });

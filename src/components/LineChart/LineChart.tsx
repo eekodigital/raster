@@ -12,6 +12,8 @@ import {
   valueAxisMargin,
   niceExtent,
 } from "../../utils/chart-math.js";
+import { domain, isPresent, normalise, presentOf } from "../../utils/data.js";
+import type { Maybe } from "../../utils/data.js";
 import type { NumberFormat } from "../../utils/labels.js";
 import type { XAxis, XTick } from "../../utils/time.js";
 import { seriesColor } from "../../utils/palette.js";
@@ -39,7 +41,12 @@ import { DenseOverlay } from "./DenseOverlay.js";
 
 export type LineSeries = {
   name: string;
-  data: number[];
+  /**
+   * One value per category. A missing value (`null`, `undefined`, `NaN` or
+   * `±Infinity`) breaks the line, draws no point and reads "No data"; values
+   * beyond the categories are ignored.
+   */
+  data: (number | null)[];
   color?: string;
   /**
    * How the line is drawn. The legend swatch repeats it, so series that differ
@@ -165,26 +172,33 @@ export function LineChart({
   const longest = Math.max(0, ...series.map((s) => s.data.length));
   const isDense = typeof dense === "boolean" ? dense : longest > (dense ?? 200);
 
-  const stackedData: number[][] = stacked
-    ? series.reduce<number[][]>((acc, s, si) => {
-        const prev = si > 0 ? acc[si - 1] : s.data.map(() => 0);
-        acc.push(s.data.map((v, i) => v + prev[i]));
+  // The point's x as text: its category, or its formatted date.
+  const names = x ? x.names(labels.locale) : categories!;
+  const count = names.length;
+  // Each series over exactly the categories: a missing value is null.
+  const values = series.map((s) =>
+    normalise(s.data as Maybe[], count, `LineChart series "${s.name}"`),
+  );
+
+  // Stacked, a missing value counts as nothing: the series above rest on what is present.
+  const stackedData: (number | null)[][] = stacked
+    ? values.reduce<number[][]>((acc, row, si) => {
+        const prev = si > 0 ? acc[si - 1] : row.map(() => 0);
+        acc.push(row.map((v, i) => (v ?? 0) + prev[i]));
         return acc;
       }, [])
-    : series.map((s) => s.data);
+    : values;
 
   // The value scale reaches every horizontal reference line, and ignores
   // values that aren't finite. A loop, not Math.min(...values): spreading a
   // long series overflows the call stack.
-  const values = [...stackedData.flat(), ...referenceValues(referenceLines, "y")].filter(
-    Number.isFinite,
-  );
+  const reach = [...stackedData.flat(), ...referenceValues(referenceLines, "y")].filter(isPresent);
   // Areas need 0 for their size to mean anything.
   const fitted = yRange === "data" && !area && !stacked;
-  const [lo, hi] = extent(values);
+  const [lo, hi] = extent(reach);
   // Rounded out to whole ticks, so no point is above the top gridline.
   const [yMin, yMax] = fitted
-    ? fitExtent(values, 4)
+    ? fitExtent(reach, 4)
     : niceExtent(Math.min(0, lo), Math.max(1, hi), 4);
   const yTicks = ticks(yMin, yMax, 4);
   const left = valueAxisMargin(yTicks.map(format), yLabel);
@@ -196,9 +210,6 @@ export function LineChart({
   const showHGrid = grid === "horizontal" || grid === "both";
   const showVGrid = grid === "vertical" || grid === "both";
 
-  // Each point's x as text: its category, or its formatted date.
-  const names = x ? x.names(labels.locale) : categories!;
-  const count = names.length;
   const xScale = (i: number) =>
     x ? x.position(i, plotWidth) : count <= 1 ? plotWidth / 2 : (i / (count - 1)) * plotWidth;
   const yScale = linearScale([yMin, yMax], [plotHeight, 0]);
@@ -255,39 +266,44 @@ export function LineChart({
               : `${pointLabel(si, pi)}, ${labels.selected}`
             : undefined,
         );
-        onMarkClick?.({ index: point, value: series[si].data[pi], datum: undefined });
+        // A missing value reports null, though `MarkClick.value` is typed `number`.
+        onMarkClick?.({ index: point, value: values[si][pi] as number, datum: undefined });
       }
     : undefined;
 
   const roving = useRovingFocus({
-    counts: series.map((s) => s.data.length),
+    counts: series.map(() => count),
     itemKeys: HORIZONTAL_KEYS,
     rowKeys: VERTICAL_KEYS,
     onActivate: activate,
   });
 
-  const pos = stackedData.map((d) => d.map((v, i) => ({ x: xScale(i), y: yScale(v) })));
+  // Where each point is drawn; a missing value has no position.
+  const pos = stackedData.map((d, si) =>
+    d.map((v, i) => (values[si][i] === null ? null : { x: xScale(i), y: yScale(v!) })),
+  );
   const pointLabel = (si: number, pi: number) =>
     labels.mark(
       {
         series: series[si].name,
         x: names[pi] ?? "",
-        y: format(series[si].data[pi]),
+        y: values[si][pi] === null ? labels.noData : format(values[si][pi]!),
         index: pi,
-        count: series[si].data.length,
+        count,
       },
       n,
     );
 
-  const rawValues = series.flatMap((s) => s.data);
-  const [rawMin, rawMax] = rawValues.length ? extent(rawValues) : [0, 0];
+  const present = presentOf(values.flat());
+  const range = domain(present);
   const named = names.filter(Boolean);
   const summary = describe({
     type: "line",
     series: series.length,
-    points: rawValues.length,
+    points: present.length,
+    missing: values.flat().length - present.length,
     x: named.length ? [named[0], named[named.length - 1]] : undefined,
-    y: rawValues.length ? [format(rawMin), format(rawMax)] : undefined,
+    y: range ? [format(range[0]), format(range[1])] : undefined,
     // A fitted axis that leaves out 0 exaggerates change, so say where it runs.
     yAxis: yMin > 0 || yMax < 0 ? [format(yMin), format(yMax)] : undefined,
     references: referenceTexts,
@@ -343,7 +359,10 @@ export function LineChart({
         headers: [x ? labels.dateColumn : labels.periodColumn, ...series.map((s) => s.name)],
         rows: names.map((label, i) => ({
           key: i,
-          cells: [label, ...series.map((s) => (s.data[i] === undefined ? "" : format(s.data[i])))],
+          cells: [
+            label,
+            ...values.map((row) => (row[i] === null ? labels.noData : format(row[i]!))),
+          ],
         })),
       }}
     >
@@ -423,16 +442,21 @@ export function LineChart({
           const style = lineStyleModifier("raster-line__line", s.lineStyle);
           // Each point carries its area baseline: the series below, or the x axis.
           const below = stacked && si > 0 && stackedData[si - 1];
-          const points = pos[si].map((p, i) => ({
-            ...p,
-            b: below ? yScale(below[i]) : plotHeight,
-          }));
+          const points = pos[si].map((p, i) =>
+            p ? { ...p, b: below ? yScale(below[i] ?? 0) : plotHeight } : null,
+          );
           if (!points.length) return null;
 
-          // Runs of points the line joins: a time axis breaks it at gaps.
-          const runs: (typeof points)[] = [];
+          // Runs of points the line joins: a missing value, or a time axis's gap, breaks it.
+          const runs: NonNullable<(typeof points)[number]>[][] = [];
+          let joined = false;
           points.forEach((p, i) => {
-            if (!i || x?.gap(i)) runs.push([]);
+            if (!p) {
+              joined = false;
+              return;
+            }
+            if (!joined || x?.gap(i)) runs.push([]);
+            joined = true;
             runs[runs.length - 1].push(p);
           });
           // Dense lines are straight (curves can't be seen at that density),
@@ -468,7 +492,7 @@ export function LineChart({
             <g
               key={s.name}
               role={isDense ? undefined : "group"}
-              aria-label={isDense ? undefined : labels.series(s.name, s.data.length, n)}
+              aria-label={isDense ? undefined : labels.series(s.name, count, n)}
               data-series={(si % 8) + 1}
             >
               {areaPath && <path d={areaPath} fill={color} className="raster-line__area" />}
@@ -500,22 +524,32 @@ export function LineChart({
               {!isDense &&
                 points.map((p, pi) => {
                   const selected = selection.isSelected({ series: si, point: pi });
-                  return (
+                  const mark = markProps({
+                    label: pointLabel(si, pi),
+                    row: si,
+                    item: pi,
+                    roving,
+                    tooltip,
+                    onActivate: activate,
+                    selected,
+                    dimmed: selection.selected !== null && !selected,
+                  });
+                  // A missing value draws no point, but the keyboard stops on it:
+                  // a guide down its category, shown only on focus and hover.
+                  return p ? (
                     <path
                       key={pi}
                       d={markerPath(si, p.x, p.y, 3.5)}
                       fill={color}
                       className="raster-line__point"
-                      {...markProps({
-                        label: pointLabel(si, pi),
-                        row: si,
-                        item: pi,
-                        roving,
-                        tooltip,
-                        onActivate: activate,
-                        selected,
-                        dimmed: selection.selected !== null && !selected,
-                      })}
+                      {...mark}
+                    />
+                  ) : (
+                    <path
+                      key={pi}
+                      d={`M${xScale(pi)} 0V${plotHeight}`}
+                      className="raster-missing"
+                      {...mark}
                     />
                   );
                 })}
@@ -523,11 +557,22 @@ export function LineChart({
           );
         })}
 
+        {present.length === 0 && (
+          <text
+            x={plotWidth / 2}
+            y={plotHeight / 2}
+            textAnchor="middle"
+            className="raster-chart__tick raster-chart__no-data"
+          >
+            {labels.noData}
+          </text>
+        )}
+
         <ReferenceLines
           lines={references}
           plotWidth={plotWidth}
           plotHeight={plotHeight}
-          avoid={{ runs: pos }}
+          avoid={{ runs: pos.map((row) => row.filter((p) => p !== null)) }}
         />
       </g>
     </SvgChartFrame>
