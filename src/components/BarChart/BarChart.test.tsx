@@ -376,8 +376,6 @@ describe("BarChart data you pass", () => {
   });
 });
 
-// Known bugs, written red first (#219). Each `it.fails` names its issue and
-// flips when the fix lands: then make it a plain `it`.
 describe("BarChart negative values (#185)", () => {
   const PROFIT = [
     { label: "Q1", value: 50 },
@@ -392,8 +390,7 @@ describe("BarChart negative values (#185)", () => {
     return { bottom: at(axis, "y1", "y"), left: at(axis, "x1", "x"), right: at(axis, "x2", "x") };
   };
 
-  // #185: Q2 is drawn with height -131.2.
-  it.fails("draws every bar with a positive width and height", () => {
+  it("draws every bar with a positive width and height", () => {
     for (const dir of ["vertical", "horizontal"] as const)
       for (const b of bars(draw({ direction: dir }))) {
         expect(b.width, b.name).toBeGreaterThan(0);
@@ -401,16 +398,14 @@ describe("BarChart negative values (#185)", () => {
       }
   });
 
-  // #185: the ticks run from 0 to 50.
-  it.fails("extends the value axis below zero, with ticks at 0, -40 or below, and 50 or above", () => {
+  it("extends the value axis below zero, with ticks at 0, -40 or below, and 50 or above", () => {
     const values = valueAxis(draw())!.ticks.map((t) => t.value);
     expect(values).toContain(0);
     expect(Math.min(...values)).toBeLessThanOrEqual(-40);
     expect(Math.max(...values)).toBeGreaterThanOrEqual(50);
   });
 
-  // #185
-  it.fails("runs bars from the zero line: up for positive values, down for negative", () => {
+  it("runs bars from the zero line: up for positive values, down for negative", () => {
     const root = draw();
     const y0 = valueAxis(root)!.posOf(0);
     const [q1, q2, q3] = bars(root);
@@ -423,8 +418,7 @@ describe("BarChart negative values (#185)", () => {
     expect(q3.height / q1.height).toBeCloseTo(30 / 50, 2);
   });
 
-  // #185
-  it.fails("runs horizontal bars right for positive values and left for negative", () => {
+  it("runs horizontal bars right for positive values and left for negative", () => {
     const root = draw({ direction: "horizontal" });
     const x0 = valueAxis(root)!.posOf(0);
     const [q1, q2] = bars(root);
@@ -434,8 +428,7 @@ describe("BarChart negative values (#185)", () => {
     expect(q2.width / q1.width).toBeCloseTo(40 / 50, 2);
   });
 
-  // #185, decision D8: a solid zero line, the value axis left at the bottom edge.
-  it.fails("draws a solid zero line across the plot, even with no grid", () => {
+  it("draws a solid zero line across the plot, even with no grid", () => {
     for (const grid of ["horizontal", "none"] as const) {
       const root = draw({ grid });
       const zero = root.querySelector("line.raster-chart__grid--zero");
@@ -450,8 +443,7 @@ describe("BarChart negative values (#185)", () => {
     }
   });
 
-  // #185: [-5, -40] gives ticks 0 to 1 and bars at y=984 and y=6724.
-  it.fails("draws all-negative data down from zero at the top, inside the plot", () => {
+  it("draws all-negative data down from zero at the top, inside the plot", () => {
     const root = serverRender(
       <BarChart
         data={[
@@ -470,8 +462,7 @@ describe("BarChart negative values (#185)", () => {
     expect(b.height / a.height).toBeCloseTo(8, 2);
   });
 
-  // #185
-  it.fails("groups mixed signs from the zero line without overlap", () => {
+  it("groups mixed signs from the zero line without overlap", () => {
     const root = serverRender(
       <BarChart
         title="G"
@@ -495,8 +486,7 @@ describe("BarChart negative values (#185)", () => {
     expect(nb.x + nb.width).toBeLessThanOrEqual(sb.x);
   });
 
-  // #185: the axis runs 0 to 5, with bars far outside the drawing.
-  it.fails("stacks positive and negative values apart, each from zero", () => {
+  it("stacks positive and negative values apart, each from zero", () => {
     const root = serverRender(
       <BarChart
         title="S"
@@ -521,8 +511,7 @@ describe("BarChart negative values (#185)", () => {
     expect(ends("T, b:")).toEqual([0, 15]);
   });
 
-  // #185: a line at -5 is left out, and isn't named.
-  it.fails("draws and names a reference line below zero", () => {
+  it("draws and names a reference line below zero", () => {
     const root = serverRender(
       <BarChart
         title="R"
@@ -540,8 +529,7 @@ describe("BarChart negative values (#185)", () => {
     expect(root.querySelector("caption")?.textContent).toContain("Floor: -5");
   });
 
-  // #185: Q2 runs down past the category labels.
-  it.fails("keeps category labels clear of negative bars", () => {
+  it("keeps category labels clear of negative bars", () => {
     const vertical = draw();
     const labels = [...vertical.querySelectorAll("svg > g > text.raster-chart__tick")];
     const lowest = Math.max(...bars(vertical).map((b) => Math.max(b.y, b.y + b.height)));
@@ -552,6 +540,18 @@ describe("BarChart negative values (#185)", () => {
       "svg > g > text.raster-chart__tick[text-anchor=end]",
     ))
       expect(at(l, "x", "x"), l.textContent!).toBeLessThanOrEqual(leftmost);
+  });
+
+  it("draws no zero line when every value is above zero", () => {
+    const root = serverRender(<BarChart data={[{ label: "a", value: 5 }]} title="P" />);
+    expect(root.querySelector(".raster-chart__grid--zero")).toBeNull();
+  });
+
+  it("draws a vertical zero line across horizontal bars, and grows negative bars from it", () => {
+    const root = draw({ direction: "horizontal" });
+    const zero = root.querySelector("line.raster-chart__grid--zero")!;
+    expect(at(zero, "x1", "x")).toBeCloseTo(valueAxis(root)!.posOf(0), 0);
+    expect(root.querySelectorAll(".raster-bar__bar--negative")).toHaveLength(1);
   });
 
   it("names, tabulates and summarises negative values as they are", () => {
@@ -635,7 +635,7 @@ describe("BarChart missing values (#186)", () => {
   // Decision D2: a missing value counts as nothing; the series above rest on what's present.
   eachMissing(
     "stacks the next series on what is present",
-    { issue: MISSING, failing: ["NaN", "Infinity", "-Infinity"] },
+    { issue: MISSING, failing: ["NaN", "Infinity"] },
     (missing) => {
       const root = serverRender(
         <BarChart

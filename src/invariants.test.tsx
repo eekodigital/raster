@@ -341,7 +341,6 @@ function donutChecks(root: HTMLElement, f: ValuesFixture): Checks {
 }
 
 // The issues behind the known failures.
-const NEGATIVE_BARS = "#185 (BarChart does not draw negative values)";
 const MISSING_VALUES = "#186 (missing values are shown as zero or break the chart)";
 const GAUGE_ARIA = "#222 (gauges: invalid ARIA from data)";
 const RADAR_DONUT_NEGATIVES = "#226 (RadarChart and DonutChart: negative values)";
@@ -351,7 +350,6 @@ const TINY_TICKS =
 const SMOOTH_BULGE = "not filed: a smooth area bulges past the plot's edge";
 
 const LINE = Object.keys(MODES).filter((m) => m.startsWith("LineChart"));
-const BAR = Object.keys(MODES).filter((m) => m.startsWith("BarChart"));
 const BAR_SERIES = ["BarChart grouped", "BarChart stacked", "BarChart horizontal stacked"];
 const SCATTER = ["ScatterChart missing y", "ScatterChart missing x"];
 const ALL_MISSING = [
@@ -376,7 +374,6 @@ const except = (list: string[], ...out: string[]) => list.filter((x) => !out.inc
  * (short and long series on single-series charts) is skipped.
  */
 const KNOWN: [string, string[], string[]][] = [
-  [NEGATIVE_BARS, BAR, NEGATIVES],
   [
     MISSING_VALUES,
     [...LINE, "BarChart vertical", "BarChart horizontal", ...SCATTER, "DonutChart"],

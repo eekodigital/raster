@@ -429,6 +429,15 @@
   animation-name: raster-bar-grow-right;
 }
 
+/* Negative bars grow from the zero line: their top (or right) edge. */
+.raster-bar__bar--negative {
+  transform-origin: top;
+}
+
+.raster-bar__bar--horizontal.raster-bar__bar--negative {
+  transform-origin: right;
+}
+
 .raster-bar__bar:hover {
   opacity: 0.8;
 }

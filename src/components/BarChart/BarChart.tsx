@@ -132,15 +132,23 @@ export function BarChart({
     multi ? (rows[si].color ?? seriesColor(si)) : (data?.[i]?.color ?? seriesColor(i));
 
   const barValues = rows.flatMap((r) => categories.map((_, i) => r.data[i] ?? 0));
-  // The value scale reaches every reference line.
-  const maxVal = Math.max(
-    ...(stacked ? categories.map((_, i) => sum(rows.map((_, si) => cell(si, i)))) : barValues),
+  // Stacks grow from zero both ways: positives up, negatives down.
+  const stackEnds = (i: number) => {
+    const column = rows.map((_, si) => cell(si, i));
+    return [sum(column.filter((v) => !(v < 0))), sum(column.filter((v) => v < 0))];
+  };
+  // The value scale holds zero, every bar and every reference line.
+  const reach = [
+    ...(stacked ? categories.flatMap((_, i) => stackEnds(i)) : barValues),
     ...referenceValues(referenceLines, "y"),
-    1,
-  );
+  ];
+  // (-Infinity is left out of the low end: how missing values read is #186's to settle.)
+  const valueMin0 = Math.min(0, ...reach.filter((v) => v !== -Infinity));
+  // With nothing above zero and something below it, the axis ends at zero.
+  const valueMax0 = Math.max(valueMin0 < 0 ? 0 : 1, ...reach);
   // Rounded out to whole ticks, so no bar is beyond the last gridline.
-  const valueMax = niceExtent(0, maxVal, 4)[1];
-  const valueTicks = ticks(0, valueMax, 4);
+  const [valueMin, valueMax] = niceExtent(valueMin0, valueMax0, 4);
+  const valueTicks = ticks(valueMin, valueMax, 4);
 
   const isHorizontal = direction === "horizontal";
   const width = useContainerWidth(plotRef, 720);
@@ -174,8 +182,10 @@ export function BarChart({
   const plotHeight = size.height - MARGIN.top - MARGIN.bottom;
 
   const categoryScale = bandScale(count, [0, isHorizontal ? plotHeight : plotWidth], 0.2);
-  const valueScale = linearScale([0, valueMax], isHorizontal ? [0, plotWidth] : [plotHeight, 0]);
-  // Lines below zero fall off the plot (bars start at 0) and are left out.
+  const valueScale = linearScale(
+    [valueMin, valueMax],
+    isHorizontal ? [0, plotWidth] : [plotHeight, 0],
+  );
   const references = placeReferences(
     referenceLines.map((r) => ({ ...r, axis: isHorizontal ? ("x" as const) : undefined })),
     (r) => (Number.isFinite(r.value) ? [valueScale(r.value), format(r.value)] : null),
@@ -232,23 +242,31 @@ export function BarChart({
   /** A bar's rectangle in plot px. */
   const barRect = (si: number, i: number) => {
     const v = cell(si, i);
-    let below = 0;
-    if (stacked) for (let s = 0; s < si; s++) below += cell(s, i);
+    // Stacks: positives and negatives each pile up from zero, apart.
+    let from = 0;
+    if (stacked)
+      for (let s = 0; s < si; s++) {
+        const u = cell(s, i);
+        if (v < 0 ? u < 0 : !(u < 0)) from += u;
+      }
     const band = multi && !stacked ? Math.max(subBarWidth - 1, 0) : categoryScale.bandwidth;
     const bandStart = categoryScale.offset(i) + (stacked ? 0 : si * subBarWidth);
-    const from = stacked ? below : 0;
+    const [p, q] = [valueScale(from), valueScale(from + v)];
+    // A bar runs from `p` (the zero line, or the stack so far) to `q`, whichever way that points.
+    // A value that isn't finite keeps its signed size, as it did before (#186 settles it).
+    const ok = Number.isFinite(v);
     return isHorizontal
       ? {
-          x: valueScale(from),
+          x: ok ? Math.min(p, q) : p,
           y: bandStart,
-          width: valueScale(from + v) - valueScale(from),
+          width: ok ? Math.abs(q - p) : q - p,
           height: band,
         }
       : {
           x: bandStart,
-          y: valueScale(from + v),
+          y: ok ? Math.min(p, q) : q,
           width: band,
-          height: valueScale(from) - valueScale(from + v),
+          height: ok ? Math.abs(q - p) : p - q,
         };
   };
   const bars = rows.map((row, si) => {
@@ -258,9 +276,13 @@ export function BarChart({
         <rect
           key={i}
           {...barRect(si, i)}
-          className={
-            isHorizontal ? "raster-bar__bar raster-bar__bar--horizontal" : "raster-bar__bar"
-          }
+          className={[
+            "raster-bar__bar",
+            isHorizontal && "raster-bar__bar--horizontal",
+            cell(si, i) < 0 && "raster-bar__bar--negative",
+          ]
+            .filter(Boolean)
+            .join(" ")}
           style={{ animationDelay: `${(i * rows.length + si) * 40}ms` }}
           fill={color(si, i)}
           rx={stacked && si < rows.length - 1 ? 0 : 2}
@@ -300,6 +322,8 @@ export function BarChart({
     );
   });
 
+  // A solid zero line wherever the axis reaches below zero; the axis stays at the edge.
+  const crosses = valueMin < 0;
   const showHGrid = grid === "horizontal" || grid === "both";
   const showVGrid = grid === "vertical" || grid === "both";
 
@@ -337,7 +361,7 @@ export function BarChart({
             const x = valueScale(tick);
             return (
               <g key={tick}>
-                {showVGrid && (
+                {showVGrid && !(crosses && tick === 0) && (
                   <line x1={x} x2={x} y1={0} y2={plotHeight} className="raster-chart__grid" />
                 )}
                 <text x={x} y={plotHeight + 16} textAnchor="middle" className="raster-chart__tick">
@@ -348,13 +372,34 @@ export function BarChart({
           }
           return (
             <g key={tick} transform={`translate(0, ${valueScale(tick)})`}>
-              {showHGrid && <line x1={0} x2={plotWidth} className="raster-chart__grid" />}
+              {showHGrid && !(crosses && tick === 0) && (
+                <line x1={0} x2={plotWidth} className="raster-chart__grid" />
+              )}
               <text x={-8} dy="0.35em" textAnchor="end" className="raster-chart__tick">
                 {format(tick)}
               </text>
             </g>
           );
         })}
+
+        {crosses &&
+          (isHorizontal ? (
+            <line
+              x1={valueScale(0)}
+              x2={valueScale(0)}
+              y1={0}
+              y2={plotHeight}
+              className="raster-chart__grid raster-chart__grid--zero"
+            />
+          ) : (
+            <line
+              x1={0}
+              x2={plotWidth}
+              y1={valueScale(0)}
+              y2={valueScale(0)}
+              className="raster-chart__grid raster-chart__grid--zero"
+            />
+          ))}
 
         {isHorizontal ? (
           <line x1={0} x2={0} y1={0} y2={plotHeight} className="raster-chart__axis" />

@@ -183,17 +183,6 @@ describe("reference lines", () => {
     );
     expect(refs(one.container)).toHaveLength(0);
     one.unmount();
-
-    // Bars start at zero: a negative line would sit below the axis.
-    const bars = render(
-      <BarChart
-        data={[{ label: "A", value: 4 }]}
-        title="Bars"
-        referenceLines={[{ value: -5, label: "Floor" }]}
-      />,
-    );
-    expect(refs(bars.container)).toHaveLength(0);
-    expect(summaryOf("Bars")).not.toMatch(/Floor/);
   });
 
   it("skips x lines on a hand-built axis without `at`, instead of crashing", () => {
