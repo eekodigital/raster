@@ -786,6 +786,53 @@ describe("BarChart missing values (#186)", () => {
     expect(sound(root)).toEqual([]);
   });
 
+  const tickTexts = (root: Element) =>
+    [...root.querySelectorAll("text.raster-chart__tick")].map((t) => t.textContent);
+
+  it.each(["vertical", "horizontal"] as const)(
+    "draws no value axis, gridlines or per-slot labels when every value is missing (%s)",
+    (direction) => {
+      const root = serverRender(
+        <BarChart
+          title="T"
+          direction={direction}
+          grid="both"
+          // The value axis's title goes with it; the category axis's stays.
+          {...(direction === "vertical"
+            ? { xLabel: "Group", yLabel: "Count" }
+            : { xLabel: "Count", yLabel: "Group" })}
+          data={[
+            { label: "a", value: null },
+            { label: "b", value: NaN },
+          ]}
+        />,
+      );
+      expect(root.querySelectorAll(".raster-chart__grid")).toHaveLength(0);
+      expect(root.querySelector("text.raster-bar__missing")).toBeNull();
+      // Only the category labels and the one centred No data.
+      expect(tickTexts(root).sort()).toEqual(["Group", "No data", "a", "b"]);
+      expect(root.querySelectorAll(".raster-chart__no-data")).toHaveLength(1);
+      // The keyboard still stops on each missing value.
+      expect(markNames(root)).toEqual(["a: No data, 1 of 2", "b: No data, 2 of 2"]);
+      expect(sound(root)).toEqual([]);
+    },
+  );
+
+  it("keeps the category labels, and drops the grouped series' per-slot labels, when all are missing", () => {
+    const root = serverRender(
+      <BarChart
+        title="T"
+        categories={["Q1", "Q2"]}
+        series={[
+          { name: "N", data: [null, null] },
+          { name: "S", data: [null, NaN] },
+        ]}
+      />,
+    );
+    expect(tickTexts(root).sort()).toEqual(["No data", "Q1", "Q2"]);
+    expect(markNames(root)).toHaveLength(4);
+  });
+
   it("draws an empty chart with no values as No data", () => {
     const root = serverRender(<BarChart title="T" data={[]} />);
     expect(root.querySelector(".raster-chart__no-data")?.textContent).toBe("No data");

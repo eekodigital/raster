@@ -139,6 +139,8 @@ export function BarChart({
 
   const barValues = presentOf(values.flat());
   const missing = values.flat().length - barValues.length;
+  // With no value at all there is nothing to scale: no value axis, ticks or gridlines, only categories.
+  const noValues = barValues.length === 0;
   // Stacks grow from zero both ways: positives up, negatives down; a missing value counts as nothing.
   const stackEnds = (i: number) => {
     const column = presentOf(rows.map((_, si) => cell(si, i)));
@@ -322,6 +324,14 @@ export function BarChart({
         selected,
         dimmed: selection.selected !== null && !selected,
       });
+      if (v === null && noValues) {
+        // One centred No data says it all; the stop stays, as a guide along its category.
+        const r = barRect(si, i);
+        const d = isHorizontal
+          ? `M0 ${r.y + r.height / 2}H${plotWidth}`
+          : `M${r.x + r.width / 2} 0V${plotHeight}`;
+        return <path key={i} d={d} className="raster-missing" {...shared} />;
+      }
       if (v === null) {
         const { text, ...at } = missingLabel(si, i);
         return (
@@ -404,7 +414,7 @@ export function BarChart({
       }}
     >
       <g transform={`translate(${MARGIN.left}, ${MARGIN.top})`}>
-        {valueTicks.map((tick) => {
+        {(noValues ? [] : valueTicks).map((tick) => {
           if (isHorizontal) {
             const x = valueScale(tick);
             return (
@@ -469,7 +479,7 @@ export function BarChart({
           />
         )}
 
-        {xLabel && (
+        {xLabel && !(noValues && isHorizontal) && (
           <text
             x={plotWidth / 2}
             y={plotHeight + 28}
@@ -479,7 +489,7 @@ export function BarChart({
             {xLabel}
           </text>
         )}
-        {yLabel && (
+        {yLabel && !(noValues && !isHorizontal) && (
           <text
             x={-plotHeight / 2}
             y={12 - MARGIN.left}
@@ -521,7 +531,7 @@ export function BarChart({
         })}
 
         {bars}
-        {barValues.length === 0 && (
+        {noValues && (
           <text
             x={plotWidth / 2}
             y={plotHeight / 2}

@@ -295,6 +295,8 @@ export function LineChart({
     );
 
   const present = presentOf(values.flat());
+  // With no value at all there is nothing to scale: no value axis, ticks or gridlines, only categories.
+  const noValues = present.length === 0;
   const range = domain(present);
   const named = names.filter(Boolean);
   const summary = describe({
@@ -367,7 +369,7 @@ export function LineChart({
       }}
     >
       <g transform={`translate(${left}, ${MARGIN.top})`}>
-        {yTicks.map((tick, i) => (
+        {(noValues ? [] : yTicks).map((tick, i) => (
           <g key={i} transform={`translate(0, ${yScale(tick)})`}>
             {showHGrid && (
               <line
@@ -388,6 +390,7 @@ export function LineChart({
         ))}
 
         {showVGrid &&
+          !noValues &&
           (x ? xTicks.map((t) => t.x) : names.map((_, i) => xScale(i))).map((gx, i) => (
             <line key={i} x1={gx} x2={gx} y1={0} y2={plotHeight} className="raster-chart__grid" />
           ))}
@@ -421,7 +424,7 @@ export function LineChart({
             {xLabel}
           </text>
         )}
-        {yLabel && (
+        {yLabel && !noValues && (
           <text
             x={-plotHeight / 2}
             y={12 - left}
@@ -557,7 +560,7 @@ export function LineChart({
           );
         })}
 
-        {present.length === 0 && (
+        {noValues && (
           <text
             x={plotWidth / 2}
             y={plotHeight / 2}

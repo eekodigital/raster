@@ -160,7 +160,7 @@ export function RadarChart({
         })),
       }}
     >
-      {gridLevels.map((r) => (
+      {(present.length === 0 ? [] : gridLevels).map((r) => (
         <polygon
           key={r}
           points={Array.from({ length: count }, (_, i) => polarToCartesian(c, c, r, i, count))

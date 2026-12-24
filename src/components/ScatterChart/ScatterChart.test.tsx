@@ -319,6 +319,11 @@ describe("ScatterChart missing values (#186)", () => {
     expect(root.querySelector(".raster-chart__no-data")?.textContent).toBe("No data");
     expect(summaryText(root)).toBe("Scatter chart. No data.");
     expect(sound(root)).toEqual([]);
+    // No axes, ticks or gridlines to read: only the one No data.
+    expect(root.querySelectorAll(".raster-chart__grid, .raster-chart__axis")).toHaveLength(0);
+    expect(
+      [...root.querySelectorAll("text.raster-chart__tick")].map((t) => t.textContent),
+    ).toEqual(["No data"]);
     const none = serverRender(<ScatterChart title="T" data={[]} />);
     expect(summaryText(none)).toBe("Scatter chart. No data.");
   });

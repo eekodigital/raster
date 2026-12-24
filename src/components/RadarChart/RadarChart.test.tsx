@@ -318,6 +318,12 @@ describe("RadarChart missing values (#186)", () => {
     expect(root.querySelector(".raster-chart__no-data")?.textContent).toBe("No data");
     expect(summaryText(root)).toBe("Radar chart. No data.");
     expect(sound(root)).toEqual([]);
+    // No value rings; the axes and their names stay, and the stops are still there.
+    expect(root.querySelectorAll(".raster-radar__grid")).toHaveLength(0);
+    expect(
+      [...root.querySelectorAll("text.raster-chart__tick")].map((t) => t.textContent).sort(),
+    ).toEqual(["No data", "a", "b"]);
+    expect(markNames(root)).toEqual(["s, a: No data, 1 of 2", "s, b: No data, 2 of 2"]);
   });
 
   it("ignores values beyond the axes and warns in development (decision D3)", () => {

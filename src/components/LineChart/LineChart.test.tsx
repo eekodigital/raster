@@ -1082,16 +1082,14 @@ describe("LineChart yRange option", () => {
     clear(one);
   });
 
-  it("draws a 0–1 axis for no data, and for data with no finite values", () => {
-    expect(axis(draw({ yRange: "data", series: [], categories: [] })).values).toEqual([
-      0, 0.2, 0.4, 0.6, 0.8, 1,
-    ]);
+  it("draws no value axis for no data, and for data with no finite values", () => {
+    expect(axis(draw({ yRange: "data", series: [], categories: [] })).values).toEqual([]);
     const container = draw({
       yRange: "data",
       series: [{ name: "Gaps", data: [NaN, NaN] }],
       categories: ["a", "b"],
     });
-    expect(axis(container).values).toEqual([0, 0.2, 0.4, 0.6, 0.8, 1]);
+    expect(axis(container).values).toEqual([]);
     expect(container.querySelector("[transform*='NaN']")).toBeNull();
   });
 
@@ -1670,6 +1668,24 @@ describe("LineChart missing values (#186)", () => {
     const none = serverRender(<LineChart title="T" categories={[]} series={[]} />);
     expect(none.querySelector(".raster-chart__no-data")?.textContent).toBe("No data");
     expect(summaryText(none)).toBe("Line chart. No data.");
+  });
+
+  it("draws no value axis, gridlines or ticks when every value is missing, keeping the category labels", () => {
+    const root = serverRender(
+      <LineChart
+        title="T"
+        grid="both"
+        yLabel="Visits"
+        categories={["a", "b"]}
+        series={[{ name: "s", data: [null, NaN] }]}
+      />,
+    );
+    expect(root.querySelectorAll(".raster-chart__grid")).toHaveLength(0);
+    const texts = [...root.querySelectorAll("text.raster-chart__tick")].map((t) => t.textContent);
+    expect(texts.sort()).toEqual(["No data", "a", "b"]);
+    expect(root.querySelectorAll(".raster-chart__no-data")).toHaveLength(1);
+    expect(markNames(root)).toEqual(["s, a: No data, 1 of 2", "s, b: No data, 2 of 2"]);
+    expect(sound(root)).toEqual([]);
   });
 
   it("reports a missing stop as null to onSelect and onMarkClick (decision D1)", () => {

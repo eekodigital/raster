@@ -264,7 +264,7 @@ export function ScatterChart({
       }}
     >
       <g transform={`translate(${left}, ${MARGIN.top})`}>
-        {yTicks.map((tick) => (
+        {(allPoints.length === 0 ? [] : yTicks).map((tick) => (
           <g key={`y-${tick}`} transform={`translate(0, ${yScale(tick)})`}>
             {showHGrid && <line x1={0} x2={plotWidth} className="raster-chart__grid" />}
             <text x={-8} dy="0.35em" textAnchor="end" className="raster-chart__tick">
@@ -274,6 +274,7 @@ export function ScatterChart({
         ))}
 
         {showVGrid &&
+          allPoints.length > 0 &&
           xGrid.map((gx, i) => (
             <line
               key={`xg-${i}`}
@@ -284,7 +285,7 @@ export function ScatterChart({
               className="raster-chart__grid"
             />
           ))}
-        {xLabels.map((t, i) => (
+        {(allPoints.length === 0 ? [] : xLabels).map((t, i) => (
           <text
             key={`x-${i}`}
             x={t.x}
@@ -296,16 +297,21 @@ export function ScatterChart({
           </text>
         ))}
 
-        <line
-          x1={0}
-          x2={plotWidth}
-          y1={plotHeight}
-          y2={plotHeight}
-          className="raster-chart__axis"
-        />
-        <line x1={0} x2={0} y1={0} y2={plotHeight} className="raster-chart__axis" />
+        {/* With no point there is nothing to scale: no axes, ticks, gridlines or titles. */}
+        {allPoints.length > 0 && (
+          <>
+            <line
+              x1={0}
+              x2={plotWidth}
+              y1={plotHeight}
+              y2={plotHeight}
+              className="raster-chart__axis"
+            />
+            <line x1={0} x2={0} y1={0} y2={plotHeight} className="raster-chart__axis" />
+          </>
+        )}
 
-        {xLabel && (
+        {xLabel && allPoints.length > 0 && (
           <text
             x={plotWidth / 2}
             y={plotHeight + 32}
@@ -315,7 +321,7 @@ export function ScatterChart({
             {xLabel}
           </text>
         )}
-        {yLabel && (
+        {yLabel && allPoints.length > 0 && (
           <text
             x={-plotHeight / 2}
             y={12 - left}
