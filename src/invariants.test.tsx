@@ -371,8 +371,7 @@ const except = (list: string[], ...out: string[]) => list.filter((x) => !out.inc
  */
 const KNOWN: [string, string[], string[]][] = [
   [MISSING_VALUES, [...SCATTER], ALL_MISSING],
-  // Values beyond the categories are already ignored here (decision D3).
-  [MISSING_VALUES, ["RadarChart"], except(ALL_MISSING, "longSeries")],
+
   // With no values a sparkline renders nothing; what it should show isn't decided.
   [MISSING_VALUES, ["Sparkline"], except(ALL_MISSING, "empty")],
   [RADAR_DONUT_NEGATIVES, ["RadarChart", "DonutChart"], NEGATIVES],

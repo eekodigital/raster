@@ -1,4 +1,6 @@
-import { clamp, extent, markerPath, TICK_CHAR, truncateLabel } from "../../utils/chart-math.js";
+import { clamp, markerPath, TICK_CHAR, truncateLabel } from "../../utils/chart-math.js";
+import { domain, normalise, presentOf } from "../../utils/data.js";
+import type { Maybe } from "../../utils/data.js";
 import type { NumberFormat } from "../../utils/labels.js";
 import { seriesColor } from "../../utils/palette.js";
 
@@ -16,7 +18,12 @@ import type { MarkClick } from "../shared/use-chart.js";
 
 export type RadarSeries = {
   name: string;
-  data: number[];
+  /**
+   * One value per axis. A missing value (`null`, `undefined`, `NaN` or
+   * `±Infinity`) breaks the outline at its axis, draws no point and reads
+   * "No data"; values beyond the axes are ignored.
+   */
+  data: (number | null)[];
   color?: string;
   /**
    * How the outline is drawn. The legend swatch repeats it, so series that
@@ -82,15 +89,22 @@ export function RadarChart({
   );
   const margin = clamp(sideRoom + 14, 40, size * 0.3);
   const radius = Math.max(size / 2 - margin, 0);
-  // One value per axis: extra values have no axis to sit on; missing ones aren't drawn.
-  const data = series.map((s) => s.data.slice(0, count));
-  const values = data.flat();
-  const maxVal = maxProp ?? Math.max(...values, 1);
+  // One value per axis: extra values have no axis to sit on; a missing one is null and isn't drawn.
+  const data = series.map((s) =>
+    normalise(s.data as Maybe[], count, `RadarChart series "${s.name}"`),
+  );
+  const present = presentOf(data.flat());
+  const maxVal = maxProp ?? Math.max(...present, 1);
 
   const activate = interactive
     ? (si: number, pi: number) => {
         selection.toggle({ series: si, point: pi });
-        onMarkClick?.({ index: { series: si, point: pi }, value: data[si][pi], datum: undefined });
+        // A missing value reports null, though `MarkClick.value` is typed `number`.
+        onMarkClick?.({
+          index: { series: si, point: pi },
+          value: data[si][pi] as number,
+          datum: undefined,
+        });
       }
     : undefined;
 
@@ -102,13 +116,14 @@ export function RadarChart({
     onActivate: activate,
   });
 
-  const [minVal, maxData] = values.length ? extent(values) : [0, 0];
+  const range = domain(present);
   const summary = describe({
     type: "radar",
     series: series.length,
-    points: values.length,
+    points: present.length,
+    missing: data.flat().length - present.length,
     x: count ? [axes[0], axes[count - 1]] : undefined,
-    y: values.length ? [format(minVal), format(maxData)] : undefined,
+    y: range ? [format(range[0]), format(range[1])] : undefined,
   });
 
   const gridLevels = Array.from({ length: levels }, (_, i) => ((i + 1) / levels) * radius);
@@ -141,7 +156,7 @@ export function RadarChart({
         headers: [labels.axisColumn, ...series.map((s) => s.name)],
         rows: axes.map((axis, i) => ({
           key: i,
-          cells: [axis, ...data.map((d) => (d[i] === undefined ? "" : format(d[i])))],
+          cells: [axis, ...data.map((d) => (d[i] === null ? labels.noData : format(d[i]!)))],
         })),
       }}
     >
@@ -178,57 +193,125 @@ export function RadarChart({
 
       {series.map((s, si) => {
         const color = s.color ?? seriesColor(si);
-        const points = data[si].map((v, i) =>
-          polarToCartesian(c, c, (v / maxVal) * radius, i, count),
+        const row = data[si];
+        const points = row.map((v, i) =>
+          v === null ? null : polarToCartesian(c, c, (v / maxVal) * radius, i, count),
         );
-        const polygon = points.map((p) => `${p.x},${p.y}`).join(" ");
+        const text = (ps: { x: number; y: number }[]) => ps.map((p) => `${p.x},${p.y}`).join(" ");
+        // The outline is one ring; a missing value breaks it at its axis. Each
+        // run of present points, read round the ring, is an open outline,
+        // filled as a sector back to the centre.
+        const start = row.findIndex((v) => v === null);
+        const outline: { x: number; y: number }[][] = [];
+        if (start >= 0) {
+          // Start just after a missing value, so no run is split by the ring's seam.
+          let joined = false;
+          for (let k = 1; k <= count; k++) {
+            const p = points[(start + k) % count];
+            if (!p) joined = false;
+            else {
+              if (!joined) outline.push([]);
+              outline[outline.length - 1].push(p);
+              joined = true;
+            }
+          }
+        }
+        const lineClass = `raster-radar__line${lineStyleModifier("raster-radar__line", s.lineStyle)}`;
 
         return (
           <g
             key={s.name}
             role="group"
-            aria-label={labels.series(s.name, data[si].length, n)}
+            aria-label={labels.series(s.name, count, n)}
             data-series={(si % 8) + 1}
           >
-            <polygon points={polygon} fill={color} className="raster-radar__area" />
-            <polygon
-              points={polygon}
-              stroke={color}
-              className={`raster-radar__line${lineStyleModifier("raster-radar__line", s.lineStyle)}`}
-            />
+            {start < 0 ? (
+              <>
+                <polygon
+                  points={text(points as { x: number; y: number }[])}
+                  fill={color}
+                  className="raster-radar__area"
+                />
+                <polygon
+                  points={text(points as { x: number; y: number }[])}
+                  stroke={color}
+                  className={lineClass}
+                />
+              </>
+            ) : (
+              outline.length > 0 && (
+                <>
+                  <path
+                    d={outline.map((r) => `M${c} ${c}L${text(r).replaceAll(" ", "L")}Z`).join("")}
+                    fill={color}
+                    className="raster-radar__area"
+                  />
+                  <path
+                    d={outline.map((r) => `M${text(r).replaceAll(" ", "L")}`).join("")}
+                    stroke={color}
+                    className={lineClass}
+                  />
+                </>
+              )
+            )}
             {points.map((p, pi) => {
               const selected = selection.isSelected({ series: si, point: pi });
+              const mark = markProps({
+                label: labels.mark(
+                  {
+                    series: s.name,
+                    x: axes[pi],
+                    y: row[pi] === null ? labels.noData : format(row[pi]!),
+                    index: pi,
+                    count,
+                  },
+                  n,
+                ),
+                row: si,
+                item: pi,
+                roving,
+                tooltip,
+                onActivate: activate,
+                selected,
+                dimmed: selection.selected !== null && !selected,
+              });
+              if (!p) {
+                // A missing value draws no point; its stop is a guide along its axis, shown on focus and hover.
+                const end = polarToCartesian(c, c, radius, pi, count);
+                return (
+                  <path
+                    key={pi}
+                    d={`M${c} ${c}L${end.x} ${end.y}`}
+                    className="raster-missing"
+                    {...mark}
+                  />
+                );
+              }
               return (
                 <path
                   key={pi}
                   d={markerPath(si, p.x, p.y, 3.5)}
                   fill={color}
                   className="raster-radar__point"
-                  {...markProps({
-                    label: labels.mark(
-                      {
-                        series: s.name,
-                        x: axes[pi],
-                        y: format(data[si][pi]),
-                        index: pi,
-                        count: data[si].length,
-                      },
-                      n,
-                    ),
-                    row: si,
-                    item: pi,
-                    roving,
-                    tooltip,
-                    onActivate: activate,
-                    selected,
-                    dimmed: selection.selected !== null && !selected,
-                  })}
+                  {...mark}
                 />
               );
             })}
           </g>
         );
       })}
+
+      {present.length === 0 && (
+        <text
+          x={c}
+          y={c}
+          dy="0.35em"
+          textAnchor="middle"
+          className="raster-chart__tick raster-chart__no-data"
+        >
+          {labels.noData}
+        </text>
+      )}
     </SvgChartFrame>
   );
 }

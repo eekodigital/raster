@@ -229,7 +229,9 @@ export function insidePlot(root: Element, tolerance = 1): string[] {
   for (const el of root.querySelectorAll(MARKERS)) {
     check(el, shift(markerCentre(el.getAttribute("d") ?? ""), offset(el)), "centre");
   }
-  for (const el of root.querySelectorAll(".raster-line__line, .raster-line__area")) {
+  for (const el of root.querySelectorAll(
+    ".raster-line__line, .raster-line__area, path.raster-radar__line, path.raster-radar__area",
+  )) {
     const o = offset(el);
     // One violation per path is enough to read.
     const bad = pathPoints(el.getAttribute("d") ?? "")

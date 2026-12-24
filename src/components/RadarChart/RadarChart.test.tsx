@@ -7,11 +7,13 @@ import {
   drawnAsNamed,
   markNames,
   markerCentre,
+  pathPoints,
   serverRender,
   sound,
+  summaryText,
   tableRows,
 } from "../../test-utils/invariants.js";
-import { ALL_KINDS, eachMissing } from "../../test-utils/known.js";
+import { eachMissing } from "../../test-utils/known.js";
 
 const AXES = ["Speed", "Power", "Range"];
 const SERIES = [
@@ -123,8 +125,9 @@ describe("RadarChart keyboard", () => {
     expect(p.getAttribute("aria-pressed")).toBe("false");
   });
 
-  it("keeps keyboard focus on drawn points when a series is shorter than the axes", () => {
+  it("stops on each axis a short series lacks, saying No data, so positions match the table", () => {
     const axes = ["A", "B", "C", "D", "E"];
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     render(
       <RadarChart
         axes={axes}
@@ -135,15 +138,16 @@ describe("RadarChart keyboard", () => {
         title="Partial"
       />,
     );
-    screen.getByRole("group", { name: "Short, 3 points" });
+    screen.getByRole("group", { name: "Short, 5 points" });
     // Extra values past the last axis are ignored.
     screen.getByRole("group", { name: "Long, 5 points" });
-    press(screen.getByRole("img", { name: "Short, A: 1, 1 of 3" }), "End");
-    expect(focusedName()).toBe("Short, C: 3, 3 of 3");
-    press(screen.getByRole("img", { name: /^Short, C/ }), "ArrowRight");
-    expect(focusedName()).toBe("Short, A: 1, 1 of 3");
+    press(screen.getByRole("img", { name: "Short, A: 1, 1 of 5" }), "End");
+    expect(focusedName()).toBe("Short, E: No data, 5 of 5");
+    press(document.activeElement!, "ArrowRight");
+    expect(focusedName()).toBe("Short, A: 1, 1 of 5");
     expect(tabStops()).toHaveLength(1);
-    expect(tableText(openTable())[4]).toEqual(["D", "", "4"]);
+    expect(tableText(openTable())[4]).toEqual(["D", "No data", "4"]);
+    warn.mockRestore();
   });
 });
 
@@ -210,7 +214,6 @@ describe("RadarChart lineStyle option", () => {
 // Known bugs, written red first (#219). Each `it.fails` names its issue and
 // flips when the fix lands: then make it a plain `it`.
 describe("RadarChart missing values (#186)", () => {
-  const MISSING = "#186 (missing values are shown as zero or break the chart)";
   const draw = (missing: number) =>
     serverRender(
       <RadarChart
@@ -222,32 +225,24 @@ describe("RadarChart missing values (#186)", () => {
   const drawn = (root: Element) =>
     [...root.querySelectorAll(".raster-radar__point")].filter((m) => m.getAttribute("d"));
 
-  // null is drawn at the centre, which is sound; the rest turn the polygon to NaN.
-  eachMissing(
-    "is sound",
-    { issue: MISSING, failing: ["undefined", "NaN", "Infinity", "-Infinity"] },
-    (m) => {
-      expect(sound(draw(m))).toEqual([]);
-    },
-  );
+  eachMissing("is sound", undefined, (m) => {
+    expect(sound(draw(m))).toEqual([]);
+  });
 
-  // The cell reads "0", "" or "NaN".
-  eachMissing("says No data in the table", { issue: MISSING, failing: ALL_KINDS }, (m) => {
+  eachMissing("says No data in the table", undefined, (m) => {
     expect(tableRows(draw(m))[1]).toEqual(["b", "No data"]);
   });
 
   // Decision D5: a missing value breaks the outline at its axis, so it has no point.
-  eachMissing(
-    "draws no point for it, and never names it as a number",
-    { issue: MISSING, failing: ALL_KINDS },
-    (m) => {
-      const root = draw(m);
-      expect(drawn(root)).toHaveLength(2);
-      for (const name of markNames(root)) expect(name).not.toMatch(/: (0|NaN|-?∞),/);
-    },
-  );
+  eachMissing("draws no point for it, and never names it as a number", undefined, (m) => {
+    const root = draw(m);
+    expect(drawn(root)).toHaveLength(2);
+    for (const name of markNames(root)) expect(name).not.toMatch(/: (0|NaN|-?∞),/);
+  });
 
-  // #186: max={0} divides by zero and the polygon is NaN.
+  // Not in the approved behaviour for #186, so left as a known failure: what a
+  // radar draws with max={0} (everything at the centre?) isn't decided.
+  // max={0} divides by zero and the polygon is NaN.
   it.fails("is sound with max={0}", () => {
     expect(
       sound(
@@ -261,6 +256,78 @@ describe("RadarChart missing values (#186)", () => {
         ),
       ),
     ).toEqual([]);
+  });
+
+  it("breaks the outline at the missing axis: an open outline through the present points", () => {
+    const root = serverRender(
+      <RadarChart
+        title="T"
+        axes={["a", "b", "c", "d"]}
+        series={[{ name: "s", data: [5, null, 8, 6] }]}
+      />,
+    );
+    expect(root.querySelector("polygon.raster-radar__line")).toBeNull();
+    // c, d, a in order round the ring: one open run, not closed.
+    const line = root.querySelector("path.raster-radar__line")!.getAttribute("d")!;
+    expect(line.match(/M/g)).toHaveLength(1);
+    expect(line).not.toMatch(/Z/);
+    expect(pathPoints(line)).toHaveLength(3);
+    // The fill is a sector back to the centre.
+    expect(root.querySelector("path.raster-radar__area")?.getAttribute("d")).toMatch(/Z$/);
+    expect(sound(root)).toEqual([]);
+  });
+
+  it("keeps the polygon when nothing is missing", () => {
+    const root = serverRender(
+      <RadarChart title="T" axes={["a", "b", "c"]} series={[{ name: "s", data: [1, 2, 3] }]} />,
+    );
+    expect(root.querySelector("polygon.raster-radar__line")).not.toBeNull();
+    expect(root.querySelector(".raster-missing")).toBeNull();
+  });
+
+  it("stops the keyboard on it, named No data, and reports null", () => {
+    const onMarkClick = vi.fn();
+    render(
+      <RadarChart
+        title="T"
+        axes={["a", "b", "c"]}
+        series={[{ name: "s", data: [5, null, 8] }]}
+        onMarkClick={onMarkClick}
+      />,
+    );
+    press(screen.getByRole("button", { name: /a: 5, 1 of 3$/ }), "ArrowRight");
+    expect(focusedName()).toBe("s, b: No data, 2 of 3");
+    press(document.activeElement!, "Enter");
+    expect(onMarkClick).toHaveBeenCalledWith({
+      index: { series: 0, point: 1 },
+      value: null,
+      datum: undefined,
+    });
+  });
+
+  it("summarises present values and says how many are missing", () => {
+    expect(summaryText(draw(NaN))).toBe(
+      "Radar chart, 2 points. a to c. Values from 5 to 8. 1 value missing.",
+    );
+  });
+
+  it("says No data in the plot and the summary when every value is missing", () => {
+    const root = serverRender(
+      <RadarChart title="T" axes={["a", "b"]} series={[{ name: "s", data: [null, NaN] }]} />,
+    );
+    expect(root.querySelector(".raster-chart__no-data")?.textContent).toBe("No data");
+    expect(summaryText(root)).toBe("Radar chart. No data.");
+    expect(sound(root)).toEqual([]);
+  });
+
+  it("ignores values beyond the axes and warns in development (decision D3)", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const root = serverRender(
+      <RadarChart title="T" axes={["a", "b"]} series={[{ name: "s", data: [1, 2, 3, 4] }]} />,
+    );
+    expect(markNames(root)).toHaveLength(2);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("the extra 2 are ignored"));
+    warn.mockRestore();
   });
 });
 
