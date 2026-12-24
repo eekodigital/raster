@@ -272,9 +272,10 @@ const MODES: Record<string, Mode> = {
 /** Scatter: one point per value, the value on `axis` and its index on the other. */
 function scatterChecks(root: HTMLElement, f: ValuesFixture, axis: "x" | "y"): Checks {
   const values = f.values.map((v) => (isMissing(v) ? null : (v as number)));
-  const missing = values.some((v) => v === null);
   const ys = axis === "y" ? values : values.map((_, i) => i);
-  const e = extentOf(ys);
+  // A point with a missing coordinate isn't drawn or named, and is counted as missing.
+  const complete = values.map((v, i) => (v === null ? null : ys[i]));
+  const e = extentOf(complete);
   return {
     sound: () => sound(root),
     plot: () => insidePlot(root),
@@ -284,10 +285,8 @@ function scatterChecks(root: HTMLElement, f: ValuesFixture, axis: "x" | "y"): Ch
         root,
         values.map((v, i) => (axis === "y" ? [format(i), cell(v)] : [cell(v), format(i)])),
       ),
-    // A point with a missing coordinate: whether it is named, and counted in
-    // the summary, isn't decided. Its y is never named as another number.
-    ...((axis === "y" || !missing) && { names: () => namesAgree(root, ys, { format }) }),
-    ...(!missing && { summary: () => summaryAgrees(root, ys, { format }) }),
+    names: () => namesAgree(root, complete, { format }),
+    summary: () => summaryAgrees(root, complete, { format }),
     tabs: () => oneTabStop(root),
     ...(e && { ticks: () => ticksSound(root, e as [number, number]) }),
   };
@@ -337,7 +336,6 @@ function donutChecks(root: HTMLElement, f: ValuesFixture): Checks {
 }
 
 // The issues behind the known failures.
-const MISSING_VALUES = "#186 (missing values are shown as zero or break the chart)";
 const GAUGE_ARIA = "#222 (gauges: invalid ARIA from data)";
 const RADAR_DONUT_NEGATIVES = "#226 (RadarChart and DonutChart: negative values)";
 const SCATTER_TICKS = "#227 (ScatterChart with one point has one tick per axis)";
@@ -345,19 +343,6 @@ const TINY_TICKS =
   "not filed: the default format writes values under 0.0005 as 0, so a fitted axis on tiny values labels every tick 0";
 const SMOOTH_BULGE = "not filed: a smooth area bulges past the plot's edge";
 
-const SCATTER = ["ScatterChart missing y", "ScatterChart missing x"];
-const ALL_MISSING = [
-  "withNull",
-  "withUndefined",
-  "withNaN",
-  "withInfinity",
-  "withNegativeInfinity",
-  "allMissing",
-  "missingAtEnds",
-  "shortSeries",
-  "longSeries",
-  "empty",
-];
 const NEGATIVES = ["mixedSign", "allNegative", "crossingZero"];
 
 /**
@@ -367,8 +352,6 @@ const NEGATIVES = ["mixedSign", "allNegative", "crossingZero"];
  * (short and long series on single-series charts) is skipped.
  */
 const KNOWN: [string, string[], string[]][] = [
-  [MISSING_VALUES, [...SCATTER], ALL_MISSING],
-
   [RADAR_DONUT_NEGATIVES, ["RadarChart", "DonutChart"], NEGATIVES],
   [SCATTER_TICKS, ["ScatterChart missing y"], ["allZero", "flat", "single"]],
   [SCATTER_TICKS, ["ScatterChart missing x"], ["single"]],

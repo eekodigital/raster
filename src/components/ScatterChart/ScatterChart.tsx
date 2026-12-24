@@ -7,6 +7,7 @@ import {
   ticks,
   valueAxisMargin,
 } from "../../utils/chart-math.js";
+import { isPresent } from "../../utils/data.js";
 import type { NumberFormat } from "../../utils/labels.js";
 import type { XAxis, XTick } from "../../utils/time.js";
 import { seriesColor } from "../../utils/palette.js";
@@ -30,8 +31,9 @@ import { markProps, useChart } from "../shared/use-chart.js";
 import type { MarkClick } from "../shared/use-chart.js";
 
 export type ScatterPoint = {
-  x: number;
-  y: number;
+  /** A missing coordinate (`null`, `undefined`, `NaN` or `±Infinity`) leaves the point undrawn and not focusable; the table reads "No data" for it. */
+  x: number | null;
+  y: number | null;
   label?: string;
 };
 
@@ -121,12 +123,18 @@ export function ScatterChart({
   const fx = xAxis ? (v: number) => xAxis.format(v, labels.locale) : (formatX ?? format);
   const series: ScatterSeries[] = seriesProp ?? (data ? [{ name: "Data", data }] : []);
   const named = !!seriesProp;
-  const allPoints = series.flatMap((s) => s.data);
-  const hasPointLabels = allPoints.some((p) => p.label);
+  const hasPointLabels = series.some((s) => s.data.some((p) => p.label));
+  // A point with a missing coordinate isn't drawn or focusable, and is counted as missing.
+  const isDrawn = (p: ScatterPoint) => isPresent(p.x) && isPresent(p.y);
   // Keyboard order follows x, so Left/Right match the drawing.
   const order = series.map((s) =>
-    s.data.map((_, i) => i).sort((a, b) => s.data[a].x - s.data[b].x),
+    s.data
+      .map((_, i) => i)
+      .filter((i) => isDrawn(s.data[i]))
+      .sort((a, b) => s.data[a].x! - s.data[b].x!),
   );
+  const allPoints = series.flatMap((s) => s.data.filter(isDrawn)) as { x: number; y: number }[];
+  const missing = series.reduce((total, s) => total + s.data.length, 0) - allPoints.length;
 
   // The data's range (for the summary), and the scales' range, which also
   // reaches every reference line.
@@ -176,12 +184,12 @@ export function ScatterChart({
         const pi = order[si][item];
         selection.toggle({ series: si, point: pi });
         const p = series[si].data[pi];
-        onMarkClick?.({ index: { series: si, point: pi }, value: p.y, datum: p });
+        onMarkClick?.({ index: { series: si, point: pi }, value: p.y!, datum: p });
       }
     : undefined;
 
   const roving = useRovingFocus({
-    counts: series.map((s) => s.data.length),
+    counts: order.map((o) => o.length),
     itemKeys: HORIZONTAL_KEYS,
     rowKeys: VERTICAL_KEYS,
     onActivate: activate,
@@ -205,6 +213,7 @@ export function ScatterChart({
     type: "scatter",
     series: series.length,
     points: allPoints.length,
+    missing,
     x: allPoints.length ? [fx(dataXMin), fx(dataXMax)] : undefined,
     y: allPoints.length ? [format(dataYMin), format(dataYMax)] : undefined,
     references: referenceTexts,
@@ -247,8 +256,8 @@ export function ScatterChart({
             cells: [
               ...(series.length > 1 ? [s.name] : []),
               ...(hasPointLabels ? [p.label ?? ""] : []),
-              fx(p.x),
-              format(p.y),
+              isPresent(p.x) ? fx(p.x) : labels.noData,
+              isPresent(p.y) ? format(p.y) : labels.noData,
             ],
           })),
         ),
@@ -321,7 +330,7 @@ export function ScatterChart({
         {series.map((s, si) => {
           const color = s.color ?? seriesColor(si);
           const points = order[si].map((pi, item) => {
-            const p = s.data[pi];
+            const p = s.data[pi] as { x: number; y: number; label?: string };
             const x = fx(p.x);
             const selected = selection.isSelected({ series: si, point: pi });
             return (
@@ -338,7 +347,7 @@ export function ScatterChart({
                       x: p.label ? `${p.label} (${x})` : x,
                       y: format(p.y),
                       index: item,
-                      count: s.data.length,
+                      count: order[si].length,
                     },
                     n,
                   ),
@@ -357,7 +366,7 @@ export function ScatterChart({
             <g
               key={si}
               role="group"
-              aria-label={labels.series(s.name, s.data.length, n)}
+              aria-label={labels.series(s.name, order[si].length, n)}
               data-series={(si % 8) + 1}
             >
               {points}
@@ -368,17 +377,25 @@ export function ScatterChart({
             </g>
           );
         })}
+        {allPoints.length === 0 && (
+          <text
+            x={plotWidth / 2}
+            y={plotHeight / 2}
+            textAnchor="middle"
+            className="raster-chart__tick raster-chart__no-data"
+          >
+            {labels.noData}
+          </text>
+        )}
         <ReferenceLines
           lines={references}
           plotWidth={plotWidth}
           plotHeight={plotHeight}
           avoid={{
-            boxes: series.flatMap((s) =>
-              s.data.map((p): Box => {
-                const [x, y] = [xScale(p.x), yScale(p.y)];
-                return [x - 4, y - 4, x + 4, y + 4];
-              }),
-            ),
+            boxes: allPoints.map((p): Box => {
+              const [x, y] = [xScale(p.x), yScale(p.y)];
+              return [x - 4, y - 4, x + 4, y + 4];
+            }),
           }}
         />
       </g>

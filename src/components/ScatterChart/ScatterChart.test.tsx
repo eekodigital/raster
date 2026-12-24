@@ -4,6 +4,7 @@ import { axe } from "../../test-utils/axe.js";
 import { focusedName, openTable, press, tableText, tabStops } from "../../test-utils/chart.js";
 import { timeAxis } from "../../utils/time.js";
 import { ScatterChart } from "./ScatterChart.js";
+import type { ScatterPoint } from "./ScatterChart.js";
 import {
   markNames,
   serverRender,
@@ -12,7 +13,7 @@ import {
   tableRows,
   valueAxis,
 } from "../../test-utils/invariants.js";
-import { ALL_KINDS, eachMissing } from "../../test-utils/known.js";
+import { eachMissing } from "../../test-utils/known.js";
 
 const POINTS = [
   { x: 30, y: 5 },
@@ -244,7 +245,6 @@ describe("ScatterChart with a date axis", () => {
 // Known bugs, written red first (#219). Each `it.fails` names its issue and
 // flips when the fix lands: then make it a plain `it`.
 describe("ScatterChart missing values (#186)", () => {
-  const MISSING = "#186 (missing values are shown as zero or break the chart)";
   const draw = (missing: number) =>
     serverRender(
       <ScatterChart
@@ -259,37 +259,74 @@ describe("ScatterChart missing values (#186)", () => {
   const drawn = (root: Element) =>
     [...root.querySelectorAll(".raster-scatter__point")].filter((m) => m.getAttribute("d"));
 
-  // null is plotted at 0, which is sound; the rest write NaN into the marker.
-  eachMissing(
-    "is sound",
-    { issue: MISSING, failing: ["undefined", "NaN", "Infinity", "-Infinity"] },
-    (m) => {
-      expect(sound(draw(m))).toEqual([]);
-    },
-  );
+  eachMissing("is sound", undefined, (m) => {
+    expect(sound(draw(m))).toEqual([]);
+  });
 
-  eachMissing("says No data in the table", { issue: MISSING, failing: ALL_KINDS }, (m) => {
+  eachMissing("says No data in the table", undefined, (m) => {
     expect(tableRows(draw(m))[1]).toEqual(["1", "No data"]);
   });
 
-  eachMissing(
-    "draws no point for it, and never names it as a number",
-    { issue: MISSING, failing: ALL_KINDS },
-    (m) => {
-      const root = draw(m);
-      expect(drawn(root)).toHaveLength(2);
-      for (const name of markNames(root)) expect(name).not.toMatch(/: (0|NaN|-?∞),/);
-    },
-  );
+  eachMissing("draws no point for it, and never names it as a number", undefined, (m) => {
+    const root = draw(m);
+    expect(drawn(root)).toHaveLength(2);
+    for (const name of markNames(root)) expect(name).not.toMatch(/: (0|NaN|-?∞),/);
+  });
 
-  // extent() passes over NaN and undefined; null counts as 0 and ±Infinity as itself.
-  eachMissing(
-    "leaves it out of the summary's range",
-    { issue: MISSING, failing: ["null", "Infinity", "-Infinity"] },
-    (m) => {
-      expect(summaryText(draw(m))).toContain("Values from 7 to 12.");
-    },
-  );
+  eachMissing("leaves it out of the summary's range", undefined, (m) => {
+    expect(summaryText(draw(m))).toContain("Values from 7 to 12.");
+  });
+
+  eachMissing("counts it as missing in the summary", undefined, (m) => {
+    expect(summaryText(draw(m))).toBe(
+      "Scatter chart, 2 points. 0 to 2. Values from 7 to 12. 1 value missing.",
+    );
+  });
+
+  eachMissing("leaves it out of the tab order, not focusable", undefined, (m) => {
+    const root = draw(m);
+    expect(markNames(root)).toEqual(["0: 12, 1 of 2", "2: 7, 2 of 2"]);
+    expect(root.querySelectorAll("[tabindex='0']")).toHaveLength(1);
+  });
+
+  eachMissing("reads No data in the table for a missing x, too", undefined, (m) => {
+    const root = serverRender(
+      <ScatterChart
+        title="T"
+        data={[
+          { x: 1, y: 2 },
+          { x: m, y: 3 },
+        ]}
+      />,
+    );
+    expect(tableRows(root)).toEqual([
+      ["1", "2"],
+      ["No data", "3"],
+    ]);
+    expect(markNames(root)).toHaveLength(1);
+  });
+
+  it("says No data in the plot and the summary when no point is complete", () => {
+    const root = serverRender(
+      <ScatterChart
+        title="T"
+        data={[
+          { x: 1, y: null },
+          { x: NaN, y: 2 },
+        ]}
+      />,
+    );
+    expect(root.querySelector(".raster-chart__no-data")?.textContent).toBe("No data");
+    expect(summaryText(root)).toBe("Scatter chart. No data.");
+    expect(sound(root)).toEqual([]);
+    const none = serverRender(<ScatterChart title="T" data={[]} />);
+    expect(summaryText(none)).toBe("Scatter chart. No data.");
+  });
+
+  it("accepts null for a coordinate in the types", () => {
+    const p: ScatterPoint = { x: null, y: null };
+    expect(p.x).toBeNull();
+  });
 });
 
 describe("ScatterChart degenerate extents (#227)", () => {
