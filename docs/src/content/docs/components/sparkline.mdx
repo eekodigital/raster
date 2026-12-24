@@ -16,6 +16,10 @@ import { SparklineDemo } from "../../../components/SparklineDemo.tsx";
 
 A sparkline shows the shape of a trend, so it always fits its height to the data, from the lowest value to the highest, rather than starting at 0. That's true with `fill` too: the fill shows the trend, not the size of each value. For an axis from 0, use a [LineChart](/components/line-chart/).
 
+## Missing values
+
+A value in `data` may be `null` (or `undefined`, `NaN` or `±Infinity`): it means missing, never 0. The line breaks there. "First" and "last" in the summary are the first and last present values, and with no present value the summary says "No data". Reword it with `labels.noData`.
+
 ## Accessibility
 
 - The drawing is `aria-hidden`. A visually hidden text summary carries the information instead of a data table: `{title}: Sparkline, 8 points. Values from 10 to 86. First 10, last 86.`

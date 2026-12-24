@@ -160,6 +160,12 @@ Above 200 points in a series, LineChart switches to dense mode. Each series is d
 - `curve="smooth"` is drawn straight in dense mode, because curves can't be seen at that density and cost about three times the bytes.
 - `dense={false}` keeps per-point marks, `dense` forces dense mode, and `dense={500}` changes the threshold.
 
+## Missing values
+
+A value in a series may be `null` (or `undefined`, `NaN` or `±Infinity`): it means missing, never 0. The line breaks there and no point is drawn. A small "No data" is centred in each gap (over the missing categories at the start or end), clear of the lines and points. It turns to read upwards in a narrow gap, and is left out where there's no room at all and on dense lines. The table says "No data" and the summary says how many values are missing. A stacked series treats a missing value as nothing.
+
+The keyboard still stops on a missing point, announced "No data", and `onSelect` is called for it; `onMarkClick` is not, as there is no value to give it. When every value is missing, the value axis, its ticks and the gridlines are left out, the category labels stay, and one "No data" is centred in the plot. Reword it with `labels.noData`.
+
 ## Accessibility
 
 - A `role="figure"` named by the visible `title` and described by a generated summary (chart type, series and point counts, range).

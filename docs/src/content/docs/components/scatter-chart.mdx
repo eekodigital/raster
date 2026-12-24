@@ -55,6 +55,10 @@ import { timeAxis } from "@eekodigital/raster/time";
 />
 ```
 
+## Missing values
+
+A point's `x` or `y` may be `null` (or `undefined`, `NaN` or `±Infinity`): it means missing, never 0. The point is left out of the drawing and the keyboard order. The table keeps its row, saying "No data" for the missing coordinate, and the summary says how many are missing. When no point is complete, the axes, ticks and gridlines are left out and one "No data" is centred in the plot. Reword it with `labels.noData`.
+
 ## Accessibility
 
 - A `role="figure"` named by the visible `title` and described by a generated summary (chart type, series and point counts, range).

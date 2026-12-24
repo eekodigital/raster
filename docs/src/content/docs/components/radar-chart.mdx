@@ -24,6 +24,12 @@ Compare current state against a target or another audit. Give a series `lineStyl
   <RadarChartMultiDemo client:load />
 </Example>
 
+## Missing values
+
+A value may be `null` (or `undefined`, `NaN` or `±Infinity`): it means missing, never 0. The outline breaks at its axis and no point is drawn. The table says "No data" and the summary says how many values are missing.
+
+The keyboard still stops on a missing value, announced "No data", and `onSelect` is called for it; `onMarkClick` is not, as there is no value to give it. When every value is missing, the value rings are left out, the axes and their names stay, and one "No data" is centred. Reword it with `labels.noData`.
+
 ## Accessibility
 
 - A `role="figure"` named by the visible `title` and described by a generated summary (chart type, series and point counts, range).
