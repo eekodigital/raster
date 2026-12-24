@@ -267,8 +267,9 @@ export function LineChart({
               : `${pointLabel(si, pi)}, ${labels.selected}`
             : undefined,
         );
-        // A missing value reports null, though `MarkClick.value` is typed `number`.
-        onMarkClick?.({ index: point, value: values[si][pi] as number, datum: undefined });
+        // A missing value is selectable, but has no value to report.
+        const value = values[si][pi];
+        if (value !== null) onMarkClick?.({ index: point, value, datum: undefined });
       }
     : undefined;
 

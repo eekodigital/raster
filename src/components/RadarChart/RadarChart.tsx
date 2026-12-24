@@ -99,12 +99,10 @@ export function RadarChart({
   const activate = interactive
     ? (si: number, pi: number) => {
         selection.toggle({ series: si, point: pi });
-        // A missing value reports null, though `MarkClick.value` is typed `number`.
-        onMarkClick?.({
-          index: { series: si, point: pi },
-          value: data[si][pi] as number,
-          datum: undefined,
-        });
+        // A missing value is selectable, but has no value to report.
+        const value = data[si][pi];
+        if (value !== null)
+          onMarkClick?.({ index: { series: si, point: pi }, value, datum: undefined });
       }
     : undefined;
 

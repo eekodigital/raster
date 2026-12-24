@@ -1827,7 +1827,7 @@ describe("LineChart missing values (#186)", () => {
     expect(sound(root)).toEqual([]);
   });
 
-  it("reports a missing stop as null to onSelect and onMarkClick (decision D1)", () => {
+  it("reports a missing stop to onSelect, but not to onMarkClick (decision D1)", () => {
     const onSelect = vi.fn();
     const onMarkClick = vi.fn();
     render(
@@ -1842,11 +1842,11 @@ describe("LineChart missing values (#186)", () => {
     press(screen.getByRole("button", { name: /a: 1, 1 of 2$/ }), "ArrowRight");
     press(document.activeElement!, "Enter");
     expect(onSelect).toHaveBeenCalledWith({ series: 0, point: 1 });
-    expect(onMarkClick).toHaveBeenCalledWith({
-      index: { series: 0, point: 1 },
-      value: null,
-      datum: undefined,
-    });
+    expect(onMarkClick).not.toHaveBeenCalled();
+    press(document.activeElement!, "ArrowLeft");
+    press(document.activeElement!, "Enter");
+    expect(onMarkClick).toHaveBeenCalledTimes(1);
+    expect(onMarkClick.mock.calls[0][0].value).toBe(1);
   });
 
   it("draws a missing first or last value as a line that starts late or ends early", () => {

@@ -212,13 +212,15 @@ export function BarChart({
     ? (si: number, i: number) => {
         const index = { series: si, point: i };
         selection.toggle(index);
-        onMarkClick?.({
-          index,
-          // A missing value reports null, though `MarkClick.value` is typed `number`.
-          value: cell(si, i) as number,
-          // A single series gives back your own datum; several, the bar's { label, value }.
-          datum: multi ? { label: categories[i], value: cell(si, i) } : data![i],
-        });
+        const value = cell(si, i);
+        // A missing value is selectable, but has no value to report.
+        if (value !== null)
+          onMarkClick?.({
+            index,
+            value,
+            // A single series gives back your own datum; several, the bar's { label, value }.
+            datum: multi ? { label: categories[i], value } : data![i],
+          });
       }
     : undefined;
 

@@ -285,7 +285,7 @@ describe("RadarChart missing values (#186)", () => {
     expect(root.querySelector(".raster-missing")).toBeNull();
   });
 
-  it("stops the keyboard on it, named No data, and reports null", () => {
+  it("stops the keyboard on it, named No data, and doesn't call onMarkClick", () => {
     const onMarkClick = vi.fn();
     render(
       <RadarChart
@@ -298,11 +298,11 @@ describe("RadarChart missing values (#186)", () => {
     press(screen.getByRole("button", { name: /a: 5, 1 of 3$/ }), "ArrowRight");
     expect(focusedName()).toBe("s, b: No data, 2 of 3");
     press(document.activeElement!, "Enter");
-    expect(onMarkClick).toHaveBeenCalledWith({
-      index: { series: 0, point: 1 },
-      value: null,
-      datum: undefined,
-    });
+    expect(onMarkClick).not.toHaveBeenCalled();
+    press(document.activeElement!, "ArrowLeft");
+    press(document.activeElement!, "Enter");
+    expect(onMarkClick).toHaveBeenCalledTimes(1);
+    expect(onMarkClick.mock.calls[0][0].value).toBe(5);
   });
 
   it("summarises present values and says how many are missing", () => {

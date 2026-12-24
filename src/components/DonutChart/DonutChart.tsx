@@ -80,7 +80,7 @@ export function DonutChart({
     ? (_: number, item: number) => {
         const i = visible[item];
         selection.toggle(i);
-        onMarkClick?.({ index: i, value: data[i].value as number, datum: data[i] });
+        onMarkClick?.({ index: i, value: values[i]!, datum: data[i] });
       }
     : undefined;
 

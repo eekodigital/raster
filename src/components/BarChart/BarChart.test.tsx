@@ -870,7 +870,7 @@ describe("BarChart missing values (#186)", () => {
     }
   });
 
-  it("stops the keyboard on a missing value and reports it as null (decision D1)", () => {
+  it("stops the keyboard on a missing value, but onMarkClick only fires for a value (decision D1)", () => {
     const onMarkClick = vi.fn();
     const onSelect = vi.fn();
     const { container } = render(
@@ -888,11 +888,11 @@ describe("BarChart missing values (#186)", () => {
     expect(focusedName()).toBe("Q2: No data, 2 of 2");
     press(document.activeElement!, "Enter");
     expect(onSelect).toHaveBeenCalledWith({ series: 0, point: 1 });
-    expect(onMarkClick).toHaveBeenCalledWith({
-      index: { series: 0, point: 1 },
-      value: null,
-      datum: { label: "Q2", value: null },
-    });
+    expect(onMarkClick).not.toHaveBeenCalled();
+    press(document.activeElement!, "ArrowLeft");
+    press(document.activeElement!, "Enter");
+    expect(onMarkClick).toHaveBeenCalledTimes(1);
+    expect(onMarkClick.mock.calls[0][0].value).toBe(50);
   });
 
   it("stacks around a missing segment: the others still stack, that one is absent", () => {
