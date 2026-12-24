@@ -38,6 +38,7 @@ import type { LineStyle } from "../shared/line-style.js";
 import { markProps, useChart } from "../shared/use-chart.js";
 import type { MarkClick } from "../shared/use-chart.js";
 import { DenseOverlay } from "./DenseOverlay.js";
+import { gapLabels } from "./gap-labels.js";
 
 export type LineSeries = {
   name: string;
@@ -293,6 +294,12 @@ export function LineChart({
       },
       n,
     );
+
+  // "No data" in each gap in the lines: dense lines have no room, nor does a chart with nothing.
+  const gaps =
+    isDense || stackedData.length === 0
+      ? { labels: [], boxes: [] }
+      : gapLabels(labels.noData, values, pos, xScale, (i) => !x?.gap(i), plotWidth, plotHeight);
 
   const present = presentOf(values.flat());
   // With no value at all there is nothing to scale: no value axis, ticks or gridlines, only categories.
@@ -560,6 +567,22 @@ export function LineChart({
           );
         })}
 
+        {!noValues &&
+          gaps.labels.map(({ x, y, rotated }, i) => (
+            <text
+              key={i}
+              x={x}
+              y={y}
+              dy={rotated ? "0.35em" : undefined}
+              textAnchor={rotated ? "start" : "middle"}
+              transform={rotated ? `rotate(-90, ${x}, ${y})` : undefined}
+              className="raster-chart__tick raster-line__gap"
+              aria-hidden="true"
+            >
+              {labels.noData}
+            </text>
+          ))}
+
         {noValues && (
           <text
             x={plotWidth / 2}
@@ -575,7 +598,7 @@ export function LineChart({
           lines={references}
           plotWidth={plotWidth}
           plotHeight={plotHeight}
-          avoid={{ runs: pos.map((row) => row.filter((p) => p !== null)) }}
+          avoid={{ runs: pos.map((row) => row.filter((p) => p !== null)), boxes: gaps.boxes }}
         />
       </g>
     </SvgChartFrame>

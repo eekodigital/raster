@@ -1591,6 +1591,145 @@ describe("LineChart missing values (#186)", () => {
     expect(root.querySelector(".raster-line__dots")).not.toBeNull();
   });
 
+  describe("No data label in a gap", () => {
+    const labelsOf = (root: Element) => [...root.querySelectorAll("text.raster-line__gap")];
+    const plotWidthOf = (root: Element) =>
+      Number(root.querySelector("line.raster-chart__axis")!.getAttribute("x2"));
+    const markerX = (el: Element) => markerCentre(el.getAttribute("d")!).x + at(el, "x", "x");
+    const markerY = (el: Element) => markerCentre(el.getAttribute("d")!).y + at(el, "y", "y");
+    const markerOf = (root: Element, name: RegExp) =>
+      drawnMarkers(root).find((m) => name.test(m.getAttribute("aria-label")!))!;
+    const line = (data: (number | null)[], name = "s") => ({ name, data });
+    const cats = (n: number) => Array.from({ length: n }, (_, i) => `c${i}`);
+
+    it("centres a small No data between the points before and after the gap", () => {
+      const root = serverRender(
+        <LineChart title="T" categories={FIVE} series={[line([1, 2, null, 4, 5])]} />,
+      );
+      const [label] = labelsOf(root);
+      expect(labelsOf(root)).toHaveLength(1);
+      expect(label.textContent).toBe("No data");
+      expect(label.getAttribute("aria-hidden")).toBe("true");
+      expect(label.getAttribute("text-anchor")).toBe("middle");
+      expect(label.getAttribute("class")).toContain("raster-chart__tick");
+      const [before, after] = [markerOf(root, /^s, b:/), markerOf(root, /^s, d:/)];
+      expect(at(label, "x", "x")).toBeCloseTo((markerX(before) + markerX(after)) / 2, 0);
+      // In the plot, clear of the axis labels below it.
+      expect(at(label, "y", "y")).toBeLessThan(
+        at(root.querySelector("line.raster-chart__axis")!, "y1", "y"),
+      );
+      expect(sound(root)).toEqual([]);
+      expect(insidePlot(root)).toEqual([]);
+    });
+
+    it("centres it over the missing categories at the start and the end", () => {
+      const root = serverRender(
+        <LineChart
+          title="T"
+          categories={cats(6)}
+          series={[line([null, null, 3, 4, null, null])]}
+        />,
+      );
+      const w = plotWidthOf(root);
+      const [first, last] = labelsOf(root);
+      expect(labelsOf(root)).toHaveLength(2);
+      // Categories 0 and 1 sit at 0 and w / 5; 4 and 5 at 4w / 5 and w.
+      expect(at(first, "x", "x")).toBeCloseTo(
+        at(root.querySelector("line.raster-chart__axis")!, "x1", "x") + w / 10,
+        0,
+      );
+      expect(at(last, "x", "x")).toBeCloseTo(
+        at(root.querySelector("line.raster-chart__axis")!, "x1", "x") + (9 * w) / 10,
+        0,
+      );
+    });
+
+    it("keeps a label for a single missing end category inside the plot", () => {
+      const root = serverRender(
+        <LineChart title="T" categories={cats(6)} series={[line([null, 2, 3, 4, 5, 6])]} />,
+      );
+      const [label] = labelsOf(root);
+      expect(label).toBeDefined();
+      const w = plotWidthOf(root);
+      const x = at(label, "x", "x") - at(root.querySelector("line.raster-chart__axis")!, "x1", "x");
+      expect(x - (7 * 7) / 2).toBeGreaterThanOrEqual(0);
+      expect(x + (7 * 7) / 2).toBeLessThanOrEqual(w / 5);
+    });
+
+    it("says it once when several series are missing the same place", () => {
+      const root = serverRender(
+        <LineChart
+          title="T"
+          categories={cats(6)}
+          series={[line([1, 2, null, null, 5, 6], "a"), line([2, 3, null, null, 6, 7], "b")]}
+        />,
+      );
+      expect(labelsOf(root)).toHaveLength(1);
+    });
+
+    it("keeps different gaps' labels apart", () => {
+      const root = serverRender(
+        <LineChart
+          title="T"
+          categories={cats(8)}
+          series={[line([1, 2, null, 4, 5, 6, 7, 8], "a"), line([2, 3, 4, 5, 6, null, 8, 9], "b")]}
+        />,
+      );
+      expect(labelsOf(root)).toHaveLength(2);
+    });
+
+    it("keeps clear of another series' line", () => {
+      const root = serverRender(
+        <LineChart
+          title="T"
+          categories={FIVE}
+          series={[line([50, 60, null, 40, 50], "a"), line([0, 0, 0, 0, 0], "b")]}
+        />,
+      );
+      const [label] = labelsOf(root);
+      const y = at(label, "y", "y");
+      const lineY = markerY(markerOf(root, /^b, c:/));
+      // The text sits above the baseline of the flat line, not on it.
+      expect(Math.abs(y - lineY)).toBeGreaterThan(12);
+    });
+
+    it("turns the label to read upwards when the gap is too narrow for the words", () => {
+      const root = serverRender(
+        <LineChart
+          title="T"
+          categories={cats(60)}
+          series={[line(Array.from({ length: 60 }, (_, i) => (i === 30 ? null : i)))]}
+        />,
+      );
+      const [label] = labelsOf(root);
+      expect(label.getAttribute("transform")).toMatch(/^rotate\(-90/);
+      expect(sound(root)).toEqual([]);
+    });
+
+    it("leaves the label out when there is no room at all", () => {
+      const root = serverRender(
+        <LineChart
+          title="T"
+          dense={false}
+          categories={cats(200)}
+          series={[line(Array.from({ length: 200 }, (_, i) => (i === 100 ? null : i)))]}
+        />,
+      );
+      expect(labelsOf(root)).toHaveLength(0);
+    });
+
+    it("draws none when every value is missing (one centred No data instead), or nothing is missing", () => {
+      const all = serverRender(
+        <LineChart title="T" categories={FIVE} series={[line([null, null, null, null, null])]} />,
+      );
+      expect(labelsOf(all)).toHaveLength(0);
+      const none = serverRender(
+        <LineChart title="T" categories={FIVE} series={[line([1, 2, 3, 4, 5])]} />,
+      );
+      expect(labelsOf(none)).toHaveLength(0);
+    });
+  });
+
   it("reads No data for the values a short series lacks", () => {
     const root = serverRender(
       <LineChart
