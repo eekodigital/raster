@@ -106,7 +106,7 @@ export function BarChart({
   stacked = false,
   xLabel,
   yLabel,
-  grid = "horizontal",
+  grid: gridProp,
   formatValue,
   onMarkClick,
   selectedIndex,
@@ -324,6 +324,8 @@ export function BarChart({
 
   // A solid zero line wherever the axis reaches below zero; the axis stays at the edge.
   const crosses = valueMin < 0;
+  // Gridlines follow the value axis unless the author chooses.
+  const grid = gridProp ?? (isHorizontal ? "vertical" : "horizontal");
   const showHGrid = grid === "horizontal" || grid === "both";
   const showVGrid = grid === "vertical" || grid === "both";
 
@@ -401,8 +403,9 @@ export function BarChart({
             />
           ))}
 
-        {/* Below zero the zero line is the only solid one; the plot edge is an ordinary gridline. */}
-        {isHorizontal ? (
+        {/* Below zero the zero line is the only solid one; the plot edge is an ordinary gridline,
+            drawn only when the value axis has gridlines. */}
+        {crosses && !(isHorizontal ? showVGrid : showHGrid) ? null : isHorizontal ? (
           <line
             x1={0}
             x2={0}

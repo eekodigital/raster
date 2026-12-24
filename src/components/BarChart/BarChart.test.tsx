@@ -433,7 +433,7 @@ describe("BarChart negative values (#185)", () => {
       const root = draw({ grid });
       const zero = root.querySelector("line.raster-chart__grid--zero");
       expect(zero, grid).not.toBeNull();
-      const { left, right, bottom } = plot(root);
+      const { left, right, bottom } = plot(draw());
       expect(at(zero!, "y1", "y")).toBeCloseTo(valueAxis(root)!.posOf(0), 0);
       expect(at(zero!, "x1", "x")).toBeCloseTo(left, 0);
       expect(at(zero!, "x2", "x")).toBeCloseTo(right, 0);
@@ -567,6 +567,37 @@ describe("BarChart negative values (#185)", () => {
       });
       expect(solid, dir).toHaveLength(1);
       expect(solid[0].getAttribute("class"), dir).toContain("raster-chart__grid--zero");
+    }
+  });
+
+  it("draws gridlines on the value axis by default, vertical for horizontal bars", () => {
+    const lines = (root: Element, vertical: boolean) =>
+      [...root.querySelectorAll("line.raster-chart__grid:not(.raster-chart__grid--zero)")].filter(
+        (l) => (l.getAttribute("x1") === l.getAttribute("x2")) === vertical,
+      );
+    const h = draw({ direction: "horizontal" });
+    expect(lines(h, true).length).toBeGreaterThan(1);
+    expect(lines(h, false)).toHaveLength(0);
+    const v = draw();
+    expect(lines(v, false).length).toBeGreaterThan(1);
+    expect(lines(v, true)).toHaveLength(0);
+  });
+
+  it("respects an explicit grid prop on horizontal bars", () => {
+    const grid = (g: "horizontal" | "both") =>
+      draw({ direction: "horizontal", grid: g }).querySelectorAll(
+        "line.raster-chart__grid:not(.raster-chart__grid--zero)",
+      );
+    expect([...grid("horizontal")].every((l) => l.getAttribute("y1") === null)).toBe(true);
+    expect(grid("both").length).toBeGreaterThan(grid("horizontal").length);
+  });
+
+  it("draws no edge line with grid none, keeping only the zero line", () => {
+    for (const dir of ["vertical", "horizontal"] as const) {
+      const root = draw({ direction: dir, grid: "none" });
+      expect(root.querySelector("line.raster-chart__edge"), dir).toBeNull();
+      expect(root.querySelector("line.raster-chart__axis"), dir).toBeNull();
+      expect(root.querySelectorAll("line.raster-chart__grid--zero"), dir).toHaveLength(1);
     }
   });
 
