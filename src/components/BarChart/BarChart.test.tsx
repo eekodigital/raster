@@ -14,7 +14,7 @@ import {
   tableRows,
   valueAxis,
 } from "../../test-utils/invariants.js";
-import { ALL_KINDS, eachMissing } from "../../test-utils/known.js";
+import { eachMissing } from "../../test-utils/known.js";
 import { BarChart } from "./BarChart.js";
 import type { BarDatum, BarSeries } from "./BarChart.js";
 
@@ -620,7 +620,6 @@ describe("BarChart negative values (#185)", () => {
 });
 
 describe("BarChart missing values (#186)", () => {
-  const MISSING = "#186 (missing values are shown as zero or break the chart)";
   const two = (missing: number) =>
     serverRender(
       <BarChart
@@ -632,88 +631,69 @@ describe("BarChart missing values (#186)", () => {
       />,
     );
 
-  // null and undefined are drawn as 0; NaN and ±Infinity remove every bar and tick.
-  eachMissing(
-    "keeps the other bars and the value axis",
-    { issue: MISSING, failing: ["NaN", "Infinity", "-Infinity"] },
-    (missing) => {
-      const root = two(missing);
-      expect(sound(root)).toEqual([]);
-      expect(bars(root)[0].height).toBeGreaterThan(0);
-      expect(valueAxis(root)?.ticks.length).toBeGreaterThan(1);
-    },
-  );
+  eachMissing("keeps the other bars and the value axis", undefined, (missing) => {
+    const root = two(missing);
+    expect(sound(root)).toEqual([]);
+    expect(bars(root)[0].height).toBeGreaterThan(0);
+    expect(valueAxis(root)?.ticks.length).toBeGreaterThan(1);
+  });
 
-  eachMissing(
-    "draws no bar for it",
-    { issue: MISSING, failing: ["NaN", "Infinity"] },
-    (missing) => {
-      const drawn = bars(two(missing)).filter((b) => b.width > 0 && b.height > 0);
-      expect(drawn.map((b) => b.name)).toEqual(["a: 5, 1 of 2"]);
-    },
-  );
+  eachMissing("draws no bar for it", undefined, (missing) => {
+    const drawn = bars(two(missing)).filter((b) => b.width > 0 && b.height > 0);
+    expect(drawn.map((b) => b.name)).toEqual(["a: 5, 1 of 2"]);
+  });
 
-  eachMissing(
-    "says No data in the table, its name and the summary",
-    { issue: MISSING, failing: ALL_KINDS },
-    (missing) => {
-      const root = two(missing);
-      expect(tableRows(root)[1]).toEqual(["b", "No data"]);
-      // Decision D1: the keyboard stops on it, and its name says "No data".
-      expect(markNames(root)).toEqual(["a: 5, 1 of 2", "b: No data, 2 of 2"]);
-      expect(summaryText(root)).toBe("Bar chart, 1 point. a to b. Values from 5 to 5.");
-    },
-  );
+  eachMissing("says No data in the table, its name and the summary", undefined, (missing) => {
+    const root = two(missing);
+    expect(tableRows(root)[1]).toEqual(["b", "No data"]);
+    // Decision D1: the keyboard stops on it, and its name says "No data".
+    expect(markNames(root)).toEqual(["a: 5, 1 of 2", "b: No data, 2 of 2"]);
+    expect(summaryText(root)).toBe(
+      "Bar chart, 1 point. a to b. Values from 5 to 5. 1 value missing.",
+    );
+  });
 
-  eachMissing(
-    "leaves a missing value out of grouped bars",
-    { issue: MISSING, failing: ALL_KINDS },
-    (missing) => {
-      const root = serverRender(
-        <BarChart
-          title="G"
-          categories={["a", "b", "c"]}
-          series={[
-            { name: "N", data: [1, missing, 3] },
-            { name: "S", data: [2] },
-          ]}
-        />,
-      );
-      expect(sound(root)).toEqual([]);
-      expect(bars(root).filter((b) => b.width > 0 && b.height > 0)).toHaveLength(3);
-      expect(tableRows(root)).toEqual([
-        ["a", "1", "2"],
-        ["b", "No data", "No data"],
-        ["c", "3", "No data"],
-      ]);
-    },
-  );
+  eachMissing("leaves a missing value out of grouped bars", undefined, (missing) => {
+    const root = serverRender(
+      <BarChart
+        title="G"
+        categories={["a", "b", "c"]}
+        series={[
+          { name: "N", data: [1, missing, 3] },
+          { name: "S", data: [2] },
+        ]}
+      />,
+    );
+    expect(sound(root)).toEqual([]);
+    expect(bars(root).filter((b) => b.width > 0 && b.height > 0)).toHaveLength(3);
+    expect(tableRows(root)).toEqual([
+      ["a", "1", "2"],
+      ["b", "No data", "No data"],
+      ["c", "3", "No data"],
+    ]);
+  });
 
   // Decision D2: a missing value counts as nothing; the series above rest on what's present.
-  eachMissing(
-    "stacks the next series on what is present",
-    { issue: MISSING, failing: ["NaN", "Infinity"] },
-    (missing) => {
-      const root = serverRender(
-        <BarChart
-          title="S"
-          stacked
-          categories={["a", "b"]}
-          series={[
-            { name: "N", data: [1, missing] },
-            { name: "S", data: [2, 3] },
-          ]}
-        />,
-      );
-      const axis = valueAxis(root)!;
-      const s = bars(root).find((b) => b.name.startsWith("S, b:"))!;
-      expect(axis.valueAt(s.y + s.height)).toBeCloseTo(0, 1);
-      expect(axis.valueAt(s.y)).toBeCloseTo(3, 1);
-    },
-  );
+  eachMissing("stacks the next series on what is present", undefined, (missing) => {
+    const root = serverRender(
+      <BarChart
+        title="S"
+        stacked
+        categories={["a", "b"]}
+        series={[
+          { name: "N", data: [1, missing] },
+          { name: "S", data: [2, 3] },
+        ]}
+      />,
+    );
+    const axis = valueAxis(root)!;
+    const s = bars(root).find((b) => b.name.startsWith("S, b:"))!;
+    expect(axis.valueAt(s.y + s.height)).toBeCloseTo(0, 1);
+    expect(axis.valueAt(s.y)).toBeCloseTo(3, 1);
+  });
 
-  // #186: one NaN makes React warn "Received NaN for the `y` attribute".
-  it.fails("renders NaN in the browser with no React warning", () => {
+  // One NaN used to make React warn "Received NaN for the `y` attribute".
+  it("renders NaN in the browser with no React warning", () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     try {
       render(
@@ -731,11 +711,165 @@ describe("BarChart missing values (#186)", () => {
     }
   });
 
-  // #186: the types ask for a cast. Remove the directive when `number | null` is accepted.
+  it("puts a small No data label in the empty slot, at the zero line", () => {
+    const root = serverRender(
+      <BarChart
+        title="T"
+        data={[
+          { label: "Q1", value: 50 },
+          { label: "Q2", value: null },
+          { label: "Q3", value: 30 },
+          { label: "Q4", value: -10 },
+        ]}
+      />,
+    );
+    const label = root.querySelector("text.raster-bar__missing")!;
+    expect(label.textContent).toBe("No data");
+    expect(label.getAttribute("aria-label")).toBe("Q2: No data, 2 of 4");
+    const zero = root.querySelector("line.raster-chart__grid--zero")!;
+    // Just above the zero line, in the middle of the second slot.
+    expect(at(label, "y", "y")).toBeLessThan(at(zero, "y1", "y"));
+    expect(at(zero, "y1", "y") - at(label, "y", "y")).toBeLessThan(10);
+    const [q1, q3] = bars(root).filter((b) => b.height > 0);
+    expect(at(label, "x", "x")).toBeGreaterThan(q1.x + q1.width);
+    expect(at(label, "x", "x")).toBeLessThan(q3.x);
+    expect(sound(root)).toEqual([]);
+  });
+
+  it("turns the label to read upwards when the slot is too narrow for it", () => {
+    const root = serverRender(
+      <BarChart
+        title="T"
+        categories={Array.from({ length: 10 }, (_, i) => `c${i}`)}
+        series={["N", "S", "T", "U"].map((name, si) => ({
+          name,
+          data: Array.from({ length: 10 }, (_, i) => (si === 0 && i === 1 ? null : i + 1)),
+        }))}
+      />,
+    );
+    const transform = root.querySelector("text.raster-bar__missing")?.getAttribute("transform");
+    expect(transform).toMatch(/^rotate\(-90/);
+  });
+
+  it("labels a horizontal chart's missing value beside the zero line", () => {
+    const root = serverRender(
+      <BarChart
+        title="T"
+        direction="horizontal"
+        data={[
+          { label: "a", value: 5 },
+          { label: "b", value: null },
+        ]}
+      />,
+    );
+    const label = root.querySelector("text.raster-bar__missing")!;
+    expect(label.textContent).toBe("No data");
+    expect(label.getAttribute("text-anchor")).toBe("start");
+  });
+
+  it("says No data in the plot and the summary when every value is missing", () => {
+    const root = serverRender(
+      <BarChart
+        title="T"
+        data={[
+          { label: "a", value: null },
+          { label: "b", value: NaN },
+        ]}
+      />,
+    );
+    expect(root.querySelector(".raster-chart__no-data")?.textContent).toBe("No data");
+    expect(summaryText(root)).toBe("Bar chart. No data.");
+    expect(tableRows(root)).toEqual([
+      ["a", "No data"],
+      ["b", "No data"],
+    ]);
+    expect(sound(root)).toEqual([]);
+  });
+
+  it("draws an empty chart with no values as No data", () => {
+    const root = serverRender(<BarChart title="T" data={[]} />);
+    expect(root.querySelector(".raster-chart__no-data")?.textContent).toBe("No data");
+    expect(summaryText(root)).toBe("Bar chart. No data.");
+  });
+
+  it("ignores values beyond the categories and warns in development (decision D3)", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const root = serverRender(
+        <BarChart title="T" categories={["a", "b"]} series={[{ name: "N", data: [1, 2, 3, 4] }]} />,
+      );
+      expect(bars(root)).toHaveLength(2);
+      expect(tableRows(root)).toEqual([
+        ["a", "1"],
+        ["b", "2"],
+      ]);
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining("the extra 2 are ignored"));
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it("does not warn in a production build", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.stubEnv("NODE_ENV", "production");
+    try {
+      serverRender(
+        <BarChart title="T" categories={["a"]} series={[{ name: "N", data: [1, 2, 3] }]} />,
+      );
+      expect(warn).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllEnvs();
+      warn.mockRestore();
+    }
+  });
+
+  it("stops the keyboard on a missing value and reports it as null (decision D1)", () => {
+    const onMarkClick = vi.fn();
+    const onSelect = vi.fn();
+    const { container } = render(
+      <BarChart
+        title="T"
+        onMarkClick={onMarkClick}
+        onSelect={onSelect}
+        data={[
+          { label: "Q1", value: 50 },
+          { label: "Q2", value: null },
+        ]}
+      />,
+    );
+    press(container.querySelector("[tabindex='0']")!, "ArrowRight");
+    expect(focusedName()).toBe("Q2: No data, 2 of 2");
+    press(document.activeElement!, "Enter");
+    expect(onSelect).toHaveBeenCalledWith({ series: 0, point: 1 });
+    expect(onMarkClick).toHaveBeenCalledWith({
+      index: { series: 0, point: 1 },
+      value: null,
+      datum: { label: "Q2", value: null },
+    });
+  });
+
+  it("stacks around a missing segment: the others still stack, that one is absent", () => {
+    const root = serverRender(
+      <BarChart
+        title="S"
+        stacked
+        categories={["a"]}
+        series={[
+          { name: "N", data: [1] },
+          { name: "M", data: [null] },
+          { name: "T", data: [2] },
+        ]}
+      />,
+    );
+    const axis = valueAxis(root)!;
+    const t = bars(root).find((b) => b.name.startsWith("T,"))!;
+    expect(axis.valueAt(t.y + t.height)).toBeCloseTo(1, 1);
+    expect(axis.valueAt(t.y)).toBeCloseTo(3, 1);
+    expect(bars(root).filter((b) => b.height > 0)).toHaveLength(2);
+  });
+
   it("accepts null for a value in the types", () => {
-    // @ts-expect-error #186: BarDatum.value is `number`, so null needs a cast today.
     const datum: BarDatum = { label: "a", value: null };
-    // @ts-expect-error #186: BarSeries.data is `number[]`.
     const series: BarSeries = { name: "s", data: [1, null] };
     expect([datum, series]).toHaveLength(2);
   });

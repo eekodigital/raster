@@ -304,7 +304,7 @@ export function valueAxis(root: Element): ValueAxis | null {
     }));
   const horizontal = [
     ...root.querySelectorAll(
-      "svg g:not([transform]) > text.raster-chart__tick:not(.raster-radar__label)",
+      "svg g:not([transform]) > text.raster-chart__tick:not(.raster-radar__label):not(.raster-bar__missing)",
     ),
   ]
     .filter((t) => t.parentElement?.querySelectorAll("text").length === 1)
@@ -487,8 +487,9 @@ export function summaryText(root: Element): string {
 }
 
 /**
- * I7: the summary counts only the present values and gives their range.
- * Decision D6: with no data, it says `noData`, and so does the plot.
+ * I7: the summary counts only the present values, gives their range and says
+ * how many are missing. Decision D6: with no present value, it says `noData`,
+ * and so does the plot.
  */
 export function summaryAgrees(
   root: Element,
@@ -498,7 +499,7 @@ export function summaryAgrees(
   const summary = summaryText(root);
   const present = values.filter((v): v is number => v !== null);
   const out: string[] = [];
-  if (!values.length) {
+  if (!present.length) {
     if (!summary.includes(noData))
       out.push(`I7: with no data the summary "${summary}" doesn't say "${noData}"`);
     const plot = root.querySelector(".raster-chart__plot")?.textContent ?? "";
@@ -507,9 +508,12 @@ export function summaryAgrees(
   }
   const count = `${present.length} ${present.length === 1 ? "point" : "points"}`;
   if (!summary.includes(count)) out.push(`I7: summary "${summary}" doesn't say "${count}"`);
-  if (present.length) {
-    const range = `Values from ${format(Math.min(...present))} to ${format(Math.max(...present))}.`;
-    if (!summary.includes(range)) out.push(`I7: summary "${summary}" doesn't say "${range}"`);
+  const range = `Values from ${format(Math.min(...present))} to ${format(Math.max(...present))}.`;
+  if (!summary.includes(range)) out.push(`I7: summary "${summary}" doesn't say "${range}"`);
+  const missing = values.length - present.length;
+  if (missing) {
+    const said = `${missing} ${missing === 1 ? "value" : "values"} missing`;
+    if (!summary.includes(said)) out.push(`I7: summary "${summary}" doesn't say "${said}"`);
   }
   return out;
 }

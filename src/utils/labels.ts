@@ -25,8 +25,10 @@ export type SummaryParts = (
   | { type?: undefined; name: string }
 ) & {
   series: number;
-  /** Total number of marks. */
+  /** Total number of marks with a value: missing values aren't counted. */
   points: number;
+  /** How many values are missing; said in the summary when there are any. */
+  missing?: number;
   /** First and last category, or the x range, formatted. */
   x?: [string, string];
   /** Smallest and largest value, formatted. */
@@ -40,7 +42,11 @@ export type SummaryParts = (
 };
 
 /** What `labels.summary` receives: the parts, with the chart's `name` worked out. */
-export type ResolvedSummaryParts = SummaryParts & { name: string };
+export type ResolvedSummaryParts = SummaryParts & {
+  name: string;
+  /** `labels.noData`, for a chart with no values to describe. */
+  noData: string;
+};
 
 /**
  * Every string a chart generates. Pass a partial object as the `labels` prop to
@@ -59,7 +65,7 @@ export type ChartLabels = {
   selected: string;
   /** Announced (off focus) when Escape clears a selection. */
   selectionCleared: string;
-  /** Map regions without a value, in marks and the data table. */
+  /** A value that is missing (`null`, `undefined`, `NaN`, `±Infinity`) or a map region without one: in marks, the data table, the summary and the plot. */
   noData: string;
   /** Map: names of the region and marker groups, and the table's Type column. */
   regions: string;
@@ -141,15 +147,21 @@ export const DEFAULT_LABELS: ChartLabels = {
   mark: ({ series, x, y, index, count }, n) =>
     `${series ? `${series}, ` : ""}${x}${y === undefined ? "" : `: ${y}`}, ${n(index + 1)} of ${n(count)}`,
   chartNames: CHART_NAMES,
-  summary: ({ name, series, points: count, x, y, yAxis, first, last, references = [] }, n) =>
+  summary: (
+    { name, series, points: count, missing = 0, noData, x, y, yAxis, first, last, references = [] },
+    n,
+  ) =>
     [
-      `${[name, series > 1 && `${n(series)} series`, points(count, n)]
-        .filter(Boolean)
-        .join(", ")}.`,
-      x && `${x[0]} to ${x[1]}.`,
-      y && `Values from ${y[0]} to ${y[1]}.`,
+      count === 0
+        ? `${[name, series > 1 && `${n(series)} series`].filter(Boolean).join(", ")}. ${noData}.`
+        : `${[name, series > 1 && `${n(series)} series`, points(count, n)]
+            .filter(Boolean)
+            .join(", ")}.`,
+      count > 0 && x && `${x[0]} to ${x[1]}.`,
+      count > 0 && y && `Values from ${y[0]} to ${y[1]}.`,
       yAxis && `Value axis from ${yAxis[0]} to ${yAxis[1]}.`,
-      first !== undefined && `First ${first}, last ${last}.`,
+      count > 0 && first !== undefined && `First ${first}, last ${last}.`,
+      count > 0 && missing > 0 && `${n(missing)} ${missing === 1 ? "value" : "values"} missing.`,
       ...references.map((r) => `${r}.`),
     ]
       .filter(Boolean)
@@ -183,7 +195,7 @@ export function resolveLabels(overrides?: ChartLabelOverrides): ChartLabels {
 /** A chart's summary in `labels`' words, with its name worked out. */
 export function summarize(parts: SummaryParts, labels: ChartLabels, n: NumberFormat): string {
   const name = parts.name ?? (parts.type && labels.chartNames[parts.type]) ?? labels.chart;
-  return labels.summary({ ...parts, name }, n);
+  return labels.summary({ ...parts, name, noData: labels.noData }, n);
 }
 
 /**

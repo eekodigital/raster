@@ -397,6 +397,46 @@
   opacity: 0.3;
 }
 
+/* A missing value. Nothing is drawn for it, but the keyboard stops here and it
+   is named "No data". A bar's is a text label; a line's or radar's is a guide
+   along its category or axis, which shows only on focus and hover. */
+.raster-missing {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 12px;
+  pointer-events: stroke;
+}
+
+.raster-missing:hover {
+  stroke: var(--raster-grid, color-mix(in srgb, currentColor 25%, transparent));
+}
+
+.raster-missing:focus,
+.raster-bar__missing:focus {
+  outline: none;
+}
+
+.raster-missing:focus-visible {
+  stroke: var(--raster-focus, currentColor);
+  stroke-width: 2px;
+  stroke-dasharray: 3 3;
+}
+
+.raster-bar__missing:focus-visible {
+  outline: 2px solid var(--raster-focus, currentColor);
+  outline-offset: 2px;
+}
+
+.raster-bar__missing[data-selected] {
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+.raster-missing[data-dimmed],
+.raster-bar__missing[data-dimmed] {
+  opacity: 0.3;
+}
+
 /* ── BarChart ───────────────────────────────────────────────────────────── */
 
 @keyframes raster-bar-grow-up {
@@ -961,6 +1001,7 @@
 
   /* Focus and selection */
   .raster-line__point:focus-visible,
+  .raster-missing:focus-visible,
   .raster-line__ring,
   .raster-scatter__point:focus-visible,
   .raster-radar__point:focus-visible,
@@ -983,6 +1024,7 @@
   }
 
   .raster-bar__bar:focus-visible,
+  .raster-bar__missing:focus-visible,
   .raster-donut__segment:focus-visible,
   .raster-line__point:focus-visible,
   .raster-scatter__point:focus-visible,

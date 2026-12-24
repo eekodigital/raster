@@ -113,7 +113,6 @@ function categoryChecks(
 ): Checks {
   const categories = categoriesOf(f);
   const all = rows.flat();
-  const present = all.filter((v) => v !== null);
   return {
     sound: () => sound(root),
     plot: () => insidePlot(root),
@@ -124,8 +123,7 @@ function categoryChecks(
         categories.map((c, i) => [c, ...rows.map((r) => cell(r[i]))]),
       ),
     ...(names && { names: () => namesAgree(root, all, { format, missingNamed }) }),
-    // An all-missing chart: whether it's "no data" (D6) or "0 points" isn't decided.
-    ...((present.length || !all.length) && { summary: () => summaryAgrees(root, all, { format }) }),
+    summary: () => summaryAgrees(root, all, { format }),
     tabs: () => oneTabStop(root),
     ...(cover !== undefined && cover && { ticks: () => ticksSound(root, cover) }),
   };
@@ -350,7 +348,6 @@ const TINY_TICKS =
 const SMOOTH_BULGE = "not filed: a smooth area bulges past the plot's edge";
 
 const LINE = Object.keys(MODES).filter((m) => m.startsWith("LineChart"));
-const BAR_SERIES = ["BarChart grouped", "BarChart stacked", "BarChart horizontal stacked"];
 const SCATTER = ["ScatterChart missing y", "ScatterChart missing x"];
 const ALL_MISSING = [
   "withNull",
@@ -376,11 +373,11 @@ const except = (list: string[], ...out: string[]) => list.filter((x) => !out.inc
 const KNOWN: [string, string[], string[]][] = [
   [
     MISSING_VALUES,
-    [...LINE, "BarChart vertical", "BarChart horizontal", ...SCATTER, "DonutChart"],
+    [...LINE, ...SCATTER, "DonutChart"],
     ALL_MISSING,
   ],
   // Values beyond the categories are already ignored here (decision D3).
-  [MISSING_VALUES, [...BAR_SERIES, "RadarChart"], except(ALL_MISSING, "longSeries")],
+  [MISSING_VALUES, ["RadarChart"], except(ALL_MISSING, "longSeries")],
   // With no values a sparkline renders nothing; what it should show isn't decided.
   [MISSING_VALUES, ["Sparkline"], except(ALL_MISSING, "empty")],
   [RADAR_DONUT_NEGATIVES, ["RadarChart", "DonutChart"], NEGATIVES],

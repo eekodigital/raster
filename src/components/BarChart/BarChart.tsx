@@ -1,6 +1,5 @@
 import {
   bandScale,
-  extent,
   linearScale,
   ticks,
   valueAxisMargin,
@@ -10,6 +9,8 @@ import {
   labelSkip,
   niceExtent,
 } from "../../utils/chart-math.js";
+import { domain, isPresent, normalise, presentOf } from "../../utils/data.js";
+import type { Maybe } from "../../utils/data.js";
 import type { NumberFormat } from "../../utils/labels.js";
 import { seriesColor } from "../../utils/palette.js";
 
@@ -33,15 +34,16 @@ import type { MarkClick } from "../shared/use-chart.js";
 
 export type BarDatum = {
   label: string;
-  value: number;
+  /** A missing value (`null`, `undefined`, `NaN` or `±Infinity`) draws no bar and reads "No data". */
+  value: number | null;
   /** The bar's colour. Default: the palette, one colour per bar. */
   color?: string;
 };
 
 export type BarSeries = {
   name: string;
-  /** One value per category. */
-  data: number[];
+  /** One value per category. A missing value (`null`, `undefined`, `NaN` or `±Infinity`) draws no bar and reads "No data"; values beyond the categories are ignored. */
+  data: (number | null)[];
   color?: string;
 };
 
@@ -127,23 +129,27 @@ export function BarChart({
   const categories = seriesProp ? (categoriesProp ?? []) : (data ?? []).map((d) => d.label);
   const rows: BarSeries[] = seriesProp ?? [{ name: "", data: (data ?? []).map((d) => d.value) }];
   const count = categories.length;
-  const cell = (si: number, i: number) => rows[si].data[i] ?? 0;
+  // Each series over exactly the categories: a missing value is null.
+  const values = rows.map((r) =>
+    normalise(r.data as Maybe[], count, `BarChart series "${r.name}"`),
+  );
+  const cell = (si: number, i: number) => values[si][i];
   const color = (si: number, i: number) =>
     multi ? (rows[si].color ?? seriesColor(si)) : (data?.[i]?.color ?? seriesColor(i));
 
-  const barValues = rows.flatMap((r) => categories.map((_, i) => r.data[i] ?? 0));
-  // Stacks grow from zero both ways: positives up, negatives down.
+  const barValues = presentOf(values.flat());
+  const missing = values.flat().length - barValues.length;
+  // Stacks grow from zero both ways: positives up, negatives down; a missing value counts as nothing.
   const stackEnds = (i: number) => {
-    const column = rows.map((_, si) => cell(si, i));
-    return [sum(column.filter((v) => !(v < 0))), sum(column.filter((v) => v < 0))];
+    const column = presentOf(rows.map((_, si) => cell(si, i)));
+    return [sum(column.filter((v) => v >= 0)), sum(column.filter((v) => v < 0))];
   };
-  // The value scale holds zero, every bar and every reference line.
+  // The value scale holds zero, every present bar and every reference line.
   const reach = [
     ...(stacked ? categories.flatMap((_, i) => stackEnds(i)) : barValues),
     ...referenceValues(referenceLines, "y"),
-  ];
-  // (-Infinity is left out of the low end: how missing values read is #186's to settle.)
-  const valueMin0 = Math.min(0, ...reach.filter((v) => v !== -Infinity));
+  ].filter(isPresent);
+  const valueMin0 = Math.min(0, ...reach);
   // With nothing above zero and something below it, the axis ends at zero.
   const valueMax0 = Math.max(valueMin0 < 0 ? 0 : 1, ...reach);
   // Rounded out to whole ticks, so no bar is beyond the last gridline.
@@ -206,7 +212,8 @@ export function BarChart({
         selection.toggle(index);
         onMarkClick?.({
           index,
-          value: cell(si, i),
+          // A missing value reports null, though `MarkClick.value` is typed `number`.
+          value: cell(si, i) as number,
           // A single series gives back your own datum; several, the bar's { label, value }.
           datum: multi ? { label: categories[i], value: cell(si, i) } : data![i],
         });
@@ -228,50 +235,101 @@ export function BarChart({
     onActivate: activate,
   });
 
-  const [minVal, maxBar] = barValues.length ? extent(barValues) : [0, 0];
+  const range = domain(barValues);
   const summary = describe({
     type: "bar",
     series: rows.length,
     points: barValues.length,
+    missing,
     x: count ? [categories[0], categories[count - 1]] : undefined,
-    y: barValues.length ? [format(minVal), format(maxBar)] : undefined,
+    y: range ? [format(range[0]), format(range[1])] : undefined,
     references: referenceTexts,
   });
 
   const subBarWidth = categoryScale.bandwidth / (stacked ? 1 : rows.length);
   /** A bar's rectangle in plot px. */
   const barRect = (si: number, i: number) => {
-    const v = cell(si, i);
+    // Only bars with a value are drawn: a missing one has no rectangle.
+    const v = cell(si, i) ?? 0;
     // Stacks: positives and negatives each pile up from zero, apart.
     let from = 0;
     if (stacked)
       for (let s = 0; s < si; s++) {
         const u = cell(s, i);
-        if (v < 0 ? u < 0 : !(u < 0)) from += u;
+        if (u !== null && (v < 0 ? u < 0 : u >= 0)) from += u;
       }
     const band = multi && !stacked ? Math.max(subBarWidth - 1, 0) : categoryScale.bandwidth;
     const bandStart = categoryScale.offset(i) + (stacked ? 0 : si * subBarWidth);
     const [p, q] = [valueScale(from), valueScale(from + v)];
     // A bar runs from `p` (the zero line, or the stack so far) to `q`, whichever way that points.
-    // A value that isn't finite keeps its signed size, as it did before (#186 settles it).
-    const ok = Number.isFinite(v);
     return isHorizontal
-      ? {
-          x: ok ? Math.min(p, q) : p,
-          y: bandStart,
-          width: ok ? Math.abs(q - p) : q - p,
-          height: band,
-        }
-      : {
-          x: bandStart,
-          y: ok ? Math.min(p, q) : q,
-          width: band,
-          height: ok ? Math.abs(q - p) : p - q,
-        };
+      ? { x: Math.min(p, q), y: bandStart, width: Math.abs(q - p), height: band }
+      : { x: bandStart, y: Math.min(p, q), width: band, height: Math.abs(q - p) };
+  };
+  // Where the zero line is, and which side of it a missing value's label goes: the roomy one.
+  const zero = valueScale(0);
+  const roomAfter = valueMax > 0;
+  /** The "No data" label of a missing value: in the empty slot, at the zero line. */
+  const missingLabel = (si: number, i: number) => {
+    const r = barRect(si, i);
+    const text = labels.noData;
+    if (isHorizontal) {
+      return {
+        x: zero + (roomAfter ? 4 : -4),
+        y: r.y + r.height / 2,
+        dy: "0.35em",
+        textAnchor: roomAfter ? "start" : "end",
+        text,
+      } as const;
+    }
+    const mid = r.x + r.width / 2;
+    // A slot too narrow for the words turns the label to read along the bar's direction.
+    if (r.width < text.length * TICK_CHAR) {
+      const x = mid;
+      const y = zero + (roomAfter ? -5 : 5);
+      return {
+        x,
+        y,
+        dy: "0.35em",
+        textAnchor: roomAfter ? "start" : "end",
+        transform: `rotate(-90, ${x}, ${y})`,
+        text,
+      } as const;
+    }
+    return { x: mid, y: zero + (roomAfter ? -5 : 13), textAnchor: "middle", text } as const;
   };
   const bars = rows.map((row, si) => {
     const marks = categories.map((label, i) => {
       const selected = selection.isSelected({ series: si, point: i });
+      const v = cell(si, i);
+      const markName = labels.mark(
+        {
+          series: multi ? row.name : undefined,
+          x: label,
+          y: v === null ? labels.noData : format(v),
+          index: i,
+          count,
+        },
+        n,
+      );
+      const shared = markProps({
+        label: markName,
+        row: si,
+        item: i,
+        roving,
+        tooltip,
+        onActivate: activate,
+        selected,
+        dimmed: selection.selected !== null && !selected,
+      });
+      if (v === null) {
+        const { text, ...at } = missingLabel(si, i);
+        return (
+          <text key={i} {...at} className="raster-chart__tick raster-bar__missing" {...shared}>
+            {text}
+          </text>
+        );
+      }
       return (
         <rect
           key={i}
@@ -279,32 +337,14 @@ export function BarChart({
           className={[
             "raster-bar__bar",
             isHorizontal && "raster-bar__bar--horizontal",
-            cell(si, i) < 0 && "raster-bar__bar--negative",
+            v < 0 && "raster-bar__bar--negative",
           ]
             .filter(Boolean)
             .join(" ")}
           style={{ animationDelay: `${(i * rows.length + si) * 40}ms` }}
           fill={color(si, i)}
           rx={stacked && si < rows.length - 1 ? 0 : 2}
-          {...markProps({
-            label: labels.mark(
-              {
-                series: multi ? row.name : undefined,
-                x: label,
-                y: format(cell(si, i)),
-                index: i,
-                count,
-              },
-              n,
-            ),
-            row: si,
-            item: i,
-            roving,
-            tooltip,
-            onActivate: activate,
-            selected,
-            dimmed: selection.selected !== null && !selected,
-          })}
+          {...shared}
         />
       );
     });
@@ -353,7 +393,13 @@ export function BarChart({
         ],
         rows: categories.map((label, i) => ({
           key: i,
-          cells: [label, ...rows.map((_, si) => format(cell(si, i)))],
+          cells: [
+            label,
+            ...rows.map((_, si) => {
+              const v = cell(si, i);
+              return v === null ? labels.noData : format(v);
+            }),
+          ],
         })),
       }}
     >
@@ -475,15 +521,26 @@ export function BarChart({
         })}
 
         {bars}
+        {barValues.length === 0 && (
+          <text
+            x={plotWidth / 2}
+            y={plotHeight / 2}
+            textAnchor="middle"
+            className="raster-chart__tick raster-chart__no-data"
+          >
+            {labels.noData}
+          </text>
+        )}
         <ReferenceLines
           lines={references}
           plotWidth={plotWidth}
           plotHeight={plotHeight}
           avoid={{
             boxes: rows.flatMap((_, si) =>
-              categories.map((_, i): Box => {
+              categories.flatMap((_, i): Box[] => {
+                if (cell(si, i) === null) return [];
                 const r = barRect(si, i);
-                return [r.x, r.y, r.x + r.width, r.y + r.height];
+                return [[r.x, r.y, r.x + r.width, r.y + r.height]];
               }),
             ),
           }}
