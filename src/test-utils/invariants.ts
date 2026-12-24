@@ -504,7 +504,8 @@ export function summaryAgrees(
   if (!present.length) {
     if (!summary.includes(noData))
       out.push(`I7: with no data the summary "${summary}" doesn't say "${noData}"`);
-    const plot = root.querySelector(".raster-chart__plot")?.textContent ?? "";
+    // A sparkline has no plot of its own: its summary is what says it.
+    const plot = root.querySelector(".raster-chart__plot")?.textContent ?? noData;
     if (!plot.includes(noData)) out.push(`I7: with no data the plot doesn't say "${noData}"`);
     return out;
   }

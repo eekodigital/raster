@@ -3,7 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { axe } from "../../test-utils/axe.js";
 import { Sparkline } from "./Sparkline.js";
 import { serverRender, sound, summaryText } from "../../test-utils/invariants.js";
-import { ALL_KINDS, eachMissing } from "../../test-utils/known.js";
+import { eachMissing } from "../../test-utils/known.js";
 
 const DATA = [5, 3, 1200, 9, 7];
 
@@ -46,9 +46,13 @@ describe("Sparkline", () => {
     expect(container.querySelector("polyline")?.getAttribute("stroke")).toBe("red");
   });
 
-  it("renders nothing for fewer than two values", () => {
+  it("draws a single value as a point, with no line", () => {
     const { container } = render(<Sparkline data={[1]} title="V" />);
-    expect(container.innerHTML).toBe("");
+    expect(container.querySelector("polyline")).toBeNull();
+    expect(container.querySelectorAll("line.raster-sparkline__line")).toHaveLength(1);
+    expect(screen.getByText(/^V:/).textContent).toBe(
+      "V: Sparkline, 1 point. Values from 1 to 1. First 1, last 1.",
+    );
   });
 
   it("has no axe violations", async () => {
@@ -57,29 +61,42 @@ describe("Sparkline", () => {
   });
 });
 
-// Known bugs, written red first (#219). Each `it.fails` names its issue and
-// flips when the fix lands: then make it a plain `it`.
 describe("Sparkline missing values (#186)", () => {
-  const MISSING = "#186 (missing values are shown as zero or break the chart)";
   const draw = (m: number) => serverRender(<Sparkline title="T" data={[1, m, 3, 4]} fill />);
 
-  // null is drawn at 0, which is sound; the rest write NaN into the line.
-  eachMissing(
-    "is sound",
-    { issue: MISSING, failing: ["undefined", "NaN", "Infinity", "-Infinity"] },
-    (m) => {
-      expect(sound(draw(m))).toEqual([]);
-    },
-  );
+  eachMissing("is sound", undefined, (m) => {
+    expect(sound(draw(m))).toEqual([]);
+  });
 
-  eachMissing(
-    "counts and ranges only the present values",
-    { issue: MISSING, failing: ALL_KINDS },
-    (m) => {
-      const summary = summaryText(draw(m));
-      expect(summary).toContain("3 points");
-      expect(summary).toContain("Values from 1 to 4.");
-      expect(summary).toContain("First 1, last 4.");
-    },
-  );
+  eachMissing("counts and ranges only the present values", undefined, (m) => {
+    const summary = summaryText(draw(m));
+    expect(summary).toContain("3 points");
+    expect(summary).toContain("Values from 1 to 4.");
+    expect(summary).toContain("First 1, last 4.");
+    expect(summary).toContain("1 value missing.");
+  });
+
+  eachMissing("breaks the line at it, and draws a point left on its own", undefined, (m) => {
+    const root = draw(m);
+    // 1 | 3 4: a dot, then a line.
+    expect(root.querySelectorAll("polyline")).toHaveLength(1);
+    expect(root.querySelectorAll("line.raster-sparkline__line")).toHaveLength(1);
+    expect(
+      root.querySelector(".raster-sparkline__area")?.getAttribute("d")?.match(/Z/g),
+    ).toHaveLength(1);
+  });
+
+  it("means the first and last present values by first and last", () => {
+    const root = serverRender(<Sparkline title="T" data={[null, 2, 5, NaN]} />);
+    expect(summaryText(root)).toContain("First 2, last 5.");
+  });
+
+  it("says No data, and draws nothing, when no value is present", () => {
+    for (const data of [[], [null, NaN, undefined] as (number | null)[]]) {
+      const root = serverRender(<Sparkline title="T" data={data} fill />);
+      expect(summaryText(root)).toBe("T: Sparkline. No data.");
+      expect(root.querySelector("polyline, line, .raster-sparkline__area")).toBeNull();
+      expect(sound(root)).toEqual([]);
+    }
+  });
 });

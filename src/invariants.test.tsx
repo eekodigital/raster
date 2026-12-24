@@ -260,12 +260,10 @@ const MODES: Record<string, Mode> = {
     render: (f) => <Sparkline title="T" data={f.values as number[]} fill />,
     checks: (root, f) => {
       const values = over(f);
-      const present = values.filter((v) => v !== null);
       return {
         sound: () => sound(root),
         plot: () => insidePlot(root),
-        // With fewer than two present values, what a sparkline shows isn't decided.
-        ...(present.length >= 2 && { summary: () => summaryAgrees(root, values, { format }) }),
+        summary: () => summaryAgrees(root, values, { format }),
       };
     },
   },
@@ -361,7 +359,6 @@ const ALL_MISSING = [
   "empty",
 ];
 const NEGATIVES = ["mixedSign", "allNegative", "crossingZero"];
-const except = (list: string[], ...out: string[]) => list.filter((x) => !out.includes(x));
 
 /**
  * Known failures: [issue, modes, fixtures]. Each listed case runs as one
@@ -372,8 +369,6 @@ const except = (list: string[], ...out: string[]) => list.filter((x) => !out.inc
 const KNOWN: [string, string[], string[]][] = [
   [MISSING_VALUES, [...SCATTER], ALL_MISSING],
 
-  // With no values a sparkline renders nothing; what it should show isn't decided.
-  [MISSING_VALUES, ["Sparkline"], except(ALL_MISSING, "empty")],
   [RADAR_DONUT_NEGATIVES, ["RadarChart", "DonutChart"], NEGATIVES],
   [SCATTER_TICKS, ["ScatterChart missing y"], ["allZero", "flat", "single"]],
   [SCATTER_TICKS, ["ScatterChart missing x"], ["single"]],
