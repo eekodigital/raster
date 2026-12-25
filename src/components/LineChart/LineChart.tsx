@@ -214,9 +214,12 @@ export function LineChart({
   const xScale = (i: number) =>
     x ? x.position(i, plotWidth) : count <= 1 ? plotWidth / 2 : (i / (count - 1)) * plotWidth;
   const yScale = linearScale([yMin, yMax], [plotHeight, 0]);
-  // Vertical lines need a time axis that can place them.
+  const present = presentOf(values.flat());
+  // With no value at all there is nothing to scale: no value axis, ticks or gridlines, only categories.
+  const noValues = present.length === 0;
+  // Vertical lines need a time axis that can place them. With no value there are no lines.
   const references = placeReferences(
-    referenceLines,
+    noValues ? [] : referenceLines,
     (r) => {
       if (r.axis !== "x")
         return Number.isFinite(r.value) ? [yScale(r.value), format(r.value)] : null;
@@ -302,9 +305,6 @@ export function LineChart({
       ? { labels: [], boxes: [] }
       : gapLabels(labels.noData, values, pos, xScale, (i) => !x?.gap(i), plotWidth, plotHeight);
 
-  const present = presentOf(values.flat());
-  // With no value at all there is nothing to scale: no value axis, ticks or gridlines, only categories.
-  const noValues = present.length === 0;
   const range = domain(present);
   const named = names.filter(Boolean);
   const summary = describe({

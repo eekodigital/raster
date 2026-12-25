@@ -1809,6 +1809,19 @@ describe("LineChart missing values (#186)", () => {
     expect(summaryText(none)).toBe("Line chart. No data.");
   });
 
+  it("draws no reference lines when every value is missing", () => {
+    const root = serverRender(
+      <LineChart
+        title="T"
+        categories={["a", "b"]}
+        series={[{ name: "s", data: [null, NaN] }]}
+        referenceLines={[{ value: 5, label: "Target" }]}
+      />,
+    );
+    expect(root.querySelectorAll(".raster-chart__reference-line")).toHaveLength(0);
+    expect(root.textContent).not.toContain("Target");
+  });
+
   it("draws no value axis, gridlines or ticks when every value is missing, keeping the category labels", () => {
     const root = serverRender(
       <LineChart

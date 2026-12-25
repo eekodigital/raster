@@ -11,3 +11,4 @@ Show missing values as missing, never as zero (null, undefined, NaN, Infinity an
 - The data table reads "No data", and the summary counts present values and says how many are missing. With no data at all, the value axis, ticks and gridlines are left out, category labels stay, and one "No data" is centred in the plot; the summary says "No data".
 - Stacked series treat a missing value as nothing.
 - Values beyond the categories or axes are ignored, with a warning in development.
+- LineChart draws no reference lines when every value is missing.
