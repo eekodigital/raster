@@ -329,35 +329,44 @@ export function pieAngles(values: number[]): { start: number; end: number }[] {
   return angles;
 }
 
+type XY = { x: number; y: number };
+
 /** Straight-line SVG path through `points` (just a move for one point). */
 export function polylinePath(points: { x: number; y: number }[]): string {
   return `M ${points.map((p) => `${p.x} ${p.y}`).join(" L ")}`;
 }
 
 /**
- * Generate a smooth SVG path using Catmull-Rom interpolation.
- * Converts a set of points into cubic bezier curves for smooth lines.
- * Tension controls curvature (0 = straight lines, 1 = full catmull-rom).
+ * Smooth SVG path through `points`: a monotone cubic curve in x (Fritsch and
+ * Carlson), so between two neighbouring points it never rises above the higher
+ * or falls below the lower. Peaks and troughs sit on real data. Points run in
+ * order along x, either way. One point is a move, two a straight line.
  */
-export function catmullRomPath(points: { x: number; y: number }[], tension = 0.5): string {
-  if (points.length < 3) return polylinePath(points);
-
-  const parts: string[] = [`M ${points[0].x} ${points[0].y}`];
-
-  for (let i = 0; i < points.length - 1; i++) {
-    const p0 = points[Math.max(i - 1, 0)];
-    const p1 = points[i];
-    const p2 = points[i + 1];
-    const p3 = points[Math.min(i + 2, points.length - 1)];
-
-    const cp1x = p1.x + ((p2.x - p0.x) * tension) / 3;
-    const cp1y = p1.y + ((p2.y - p0.y) * tension) / 3;
-    const cp2x = p2.x - ((p3.x - p1.x) * tension) / 3;
-    const cp2y = p2.y - ((p3.y - p1.y) * tension) / 3;
-
-    parts.push(`C ${cp1x} ${cp1y}, ${cp2x} ${cp2y}, ${p2.x} ${p2.y}`);
+export function monotonePath(points: XY[]): string {
+  const n = points.length;
+  if (n < 3) return polylinePath(points);
+  const dx = points.slice(1).map((p, i) => p.x - points[i].x);
+  // Slope of each segment (0 where two points share an x, or it isn't finite).
+  const s = dx.map((d, i) => {
+    const m = (points[i + 1].y - points[i].y) / d;
+    return Number.isFinite(m) ? m : 0;
+  });
+  // Slope of the curve at each point: the mean of its two segments' slopes, or 0
+  // where they differ in sign (a peak or trough), and the end segments' own at the ends.
+  const t = points.map((_, i) =>
+    !i ? s[0] : i === n - 1 ? s[n - 2] : s[i - 1] * s[i] > 0 ? (s[i - 1] + s[i]) / 2 : 0,
+  );
+  const parts = [`M ${points[0].x} ${points[0].y}`];
+  for (let i = 0; i < n - 1; i++) {
+    // Keep both slopes within 3 times the segment's, which keeps it monotone.
+    const r = s[i] ? Math.hypot(t[i], t[i + 1]) / Math.abs(s[i]) : 0;
+    const k = r > 3 ? 3 / r : 1;
+    const h = dx[i] / 3;
+    const [p, q] = [points[i], points[i + 1]];
+    parts.push(
+      `C ${p.x + h} ${p.y + t[i] * k * h}, ${q.x - h} ${q.y - t[i + 1] * k * h}, ${q.x} ${q.y}`,
+    );
   }
-
   return parts.join(" ");
 }
 
@@ -397,8 +406,6 @@ export function markerPath(index: number, x: number, y: number, r: number): stri
   }
   return `${d}Z`;
 }
-
-type XY = { x: number; y: number };
 
 /**
  * Downsamples a line for drawing (M4): keeps the first, lowest, highest and

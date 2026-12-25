@@ -341,7 +341,6 @@ const RADAR_DONUT_NEGATIVES = "#226 (RadarChart and DonutChart: negative values)
 const SCATTER_TICKS = "#227 (ScatterChart with one point has one tick per axis)";
 const TINY_TICKS =
   "not filed: the default format writes values under 0.0005 as 0, so a fitted axis on tiny values labels every tick 0";
-const SMOOTH_BULGE = "not filed: a smooth area bulges past the plot's edge";
 
 const NEGATIVES = ["mixedSign", "allNegative", "crossingZero"];
 
@@ -356,8 +355,6 @@ const KNOWN: [string, string[], string[]][] = [
   [SCATTER_TICKS, ["ScatterChart missing y"], ["allZero", "flat", "single"]],
   [SCATTER_TICKS, ["ScatterChart missing x"], ["single"]],
   [TINY_TICKS, ["LineChart fitted", "ScatterChart missing y"], ["tiny"]],
-  // The curve overshoots a hold (plateau) and the floor (hugeAndTiny).
-  [SMOOTH_BULGE, ["LineChart smooth area"], ["plateau", "hugeAndTiny"]],
 ];
 
 const knownIssue = (mode: string, fixture: string) =>

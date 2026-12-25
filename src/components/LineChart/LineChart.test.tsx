@@ -351,7 +351,10 @@ describe("LineChart drawing", () => {
     const { container } = render(
       <LineChart series={SERIES} categories={CATEGORIES} curve="smooth" area title="S" />,
     );
-    expect(container.querySelector(".raster-line__line")?.getAttribute("d")).toContain("C");
+    // One cubic per segment, none straight.
+    const d = container.querySelector(".raster-line__line")!.getAttribute("d")!;
+    expect(d.match(/C/g)).toHaveLength(CATEGORIES.length - 1);
+    expect(d).not.toContain("L");
   });
 
   it("stacks areas, linear and smooth", () => {
@@ -1910,14 +1913,17 @@ describe("LineChart missing values (#186)", () => {
   });
 });
 
-describe("LineChart smooth curves (not filed)", () => {
-  // Not filed: `drawn.map(path)` passes each run's index to `catmullRomPath`
-  // as its tension, so the first run's line is drawn with tension 0 (straight
-  // segments written as curves) while its area uses 0.5, and a time axis's
-  // later runs get tension 1, 2… The line and its area disagree.
-  it.fails("draws a smooth line curved, along the top edge of its area", () => {
+describe("LineChart smooth curves (#230)", () => {
+  // The line and its area use the same monotone curve, whichever run they are.
+  it("draws a smooth line curved, along the top edge of its area", () => {
     const root = serverRender(
-      <LineChart title="S" categories={CATEGORIES} series={SERIES} curve="smooth" area />,
+      <LineChart
+        title="S"
+        categories={CATEGORIES}
+        series={[{ name: "s", data: [10, 80, 15, 90, 20] }]}
+        curve="smooth"
+        area
+      />,
     );
     const line = root.querySelector(".raster-line__line")!.getAttribute("d")!;
     const area = root.querySelector(".raster-line__area")!.getAttribute("d")!;
@@ -1931,9 +1937,31 @@ describe("LineChart smooth curves (not filed)", () => {
     expect(Math.abs(c1y - (y0 + (y1 - y0) / 3))).toBeGreaterThan(0.5);
   });
 
-  // Not filed: the curve bulges past a value it rises to and holds (12% of the
-  // span with tension 0.5): above the top gridline, out of the plot.
-  it.fails("keeps a smooth curve inside the plot", () => {
+  it("draws every run with the same curve for the same data", () => {
+    // Two runs of identical data, split by a missing value: the same shape, shifted.
+    const root = serverRender(
+      <LineChart
+        title="S"
+        categories={["a", "b", "c", "d", "e", "f", "g"]}
+        series={[{ name: "s", data: [1, 5, 2, null, 1, 5, 2] }]}
+        curve="smooth"
+        area
+      />,
+    );
+    const line = root.querySelector(".raster-line__line")!.getAttribute("d")!;
+    const [first, second] = line.split(/M/).filter(Boolean);
+    const dx = (m: string) => m.match(/-?[\d.]+/g)!.map(Number);
+    const [a, b] = [dx(first), dx(second)];
+    expect(b).toHaveLength(a.length);
+    const shift = b[0] - a[0];
+    b.forEach((v, i) => expect(i % 2 ? v : v - shift).toBeCloseTo(a[i], 6));
+    // Each run's area starts with its own line.
+    const area = root.querySelector(".raster-line__area")!.getAttribute("d")!;
+    expect(area).toContain(`M ${first.trim()}`);
+    expect(area).toContain(`M ${second.trim()}`);
+  });
+
+  it("keeps a smooth curve inside the plot", () => {
     const root = serverRender(
       <LineChart
         title="S"

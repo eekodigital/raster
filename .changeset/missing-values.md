@@ -12,3 +12,4 @@ Show missing values as missing, never as zero (null, undefined, NaN, Infinity an
 - Stacked series treat a missing value as nothing.
 - Values beyond the categories or axes are ignored, with a warning in development.
 - LineChart draws no reference lines when every value is missing.
+- LineChart `curve="smooth"` is now a monotone curve: it never goes above the higher or below the lower of two neighbouring points, so peaks and troughs sit on real data and the area stays inside the plot. Every run's line and area use the same curve (before, each run's index was passed in as the tension).

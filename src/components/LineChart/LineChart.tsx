@@ -1,5 +1,4 @@
 import {
-  catmullRomPath,
   compactPath,
   decimate,
   polylinePath,
@@ -7,6 +6,7 @@ import {
   fitExtent,
   linearScale,
   markerPath,
+  monotonePath,
   ticks,
   categoryTicks,
   valueAxisMargin,
@@ -473,8 +473,8 @@ export function LineChart({
           // Dense lines are straight (curves can't be seen at that density),
           // downsampled and compact.
           const drawn = isDense ? runs.map(decimate) : runs;
-          const path = isDense ? compactPath : curve === "smooth" ? catmullRomPath : polylinePath;
-          const linePath = drawn.map(path).join(" ");
+          const path = isDense ? compactPath : curve === "smooth" ? monotonePath : polylinePath;
+          const linePath = drawn.map((r) => path(r)).join(" ");
           // Each run's area closes along its baseline, right to left.
           const areaPath =
             area &&

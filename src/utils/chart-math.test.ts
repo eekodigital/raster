@@ -5,7 +5,6 @@ import {
   ticksFit,
   truncateLabel,
   valueAxisMargin,
-  catmullRomPath,
   compactPath,
   decimate,
   nearestIndex,
@@ -17,6 +16,7 @@ import {
   niceExtent,
   MARKER_SHAPES,
   markerPath,
+  monotonePath,
   strokeArcPath,
   extent,
   fitExtent,
@@ -214,7 +214,7 @@ describe("markerPath", () => {
   });
 });
 
-describe("polylinePath and catmullRomPath", () => {
+describe("polylinePath and monotonePath", () => {
   it("draws straight segments, and a move for a single point", () => {
     expect(polylinePath([{ x: 0, y: 1 }])).toBe("M 0 1");
     expect(
@@ -225,21 +225,51 @@ describe("polylinePath and catmullRomPath", () => {
     ).toBe("M 0 1 L 2 3");
   });
 
-  it("curves three or more points and draws fewer as straight lines", () => {
-    expect(catmullRomPath([{ x: 0, y: 1 }])).toBe("M 0 1");
+  it("draws a single point as a move and two as a straight line", () => {
+    expect(monotonePath([{ x: 0, y: 1 }])).toBe("M 0 1");
     expect(
-      catmullRomPath([
+      monotonePath([
         { x: 0, y: 1 },
         { x: 2, y: 3 },
       ]),
     ).toBe("M 0 1 L 2 3");
+  });
+
+  it("peaks and troughs sit on the data, with level control points", () => {
     expect(
-      catmullRomPath([
+      monotonePath([
         { x: 0, y: 0 },
-        { x: 1, y: 1 },
-        { x: 2, y: 0 },
+        { x: 3, y: 9 },
+        { x: 6, y: 0 },
       ]),
-    ).toMatch(/^M 0 0 C .* C .*, 2 0$/);
+    ).toBe("M 0 0 C 1 3, 2 9, 3 9 C 4 9, 5 3, 6 0");
+  });
+
+  it("holds a flat run flat, and a step to its level", () => {
+    expect(
+      monotonePath([
+        { x: 0, y: 5 },
+        { x: 3, y: 5 },
+        { x: 6, y: 5 },
+      ]),
+    ).toBe("M 0 5 C 1 5, 2 5, 3 5 C 4 5, 5 5, 6 5");
+  });
+
+  it("copes with points that share an x, and with x running backwards", () => {
+    expect(
+      monotonePath([
+        { x: 0, y: 0 },
+        { x: 0, y: 4 },
+        { x: 3, y: 4 },
+      ]),
+    ).not.toMatch(/NaN|Infinity/);
+    expect(
+      monotonePath([
+        { x: 6, y: 0 },
+        { x: 3, y: 9 },
+        { x: 0, y: 0 },
+      ]),
+    ).toBe("M 6 0 C 5 3, 4 9, 3 9 C 2 9, 1 3, 0 0");
   });
 });
 

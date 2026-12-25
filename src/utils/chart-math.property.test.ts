@@ -7,11 +7,11 @@ import { describe, expect, it } from "vite-plus/test";
 import { RUNS } from "../test-utils/property.js";
 import {
   bandScale,
-  catmullRomPath,
   decimate,
   fitExtent,
   linearScale,
   markerPath,
+  monotonePath,
   nearestIndex,
   niceExtent,
   pieAngles,
@@ -191,7 +191,7 @@ describe("paths", () => {
   it("straight and smooth paths pass through every point, in order", () => {
     fc.assert(
       fc.property(points, (pts) => {
-        for (const d of [polylinePath(pts), catmullRomPath(pts)]) {
+        for (const d of [polylinePath(pts), monotonePath(pts)]) {
           const drawn = pathPoints(d);
           let from = 0;
           for (const p of pts) {
@@ -204,6 +204,40 @@ describe("paths", () => {
         }
       }),
       RUNS,
+    );
+  });
+
+  it("a smooth path never leaves the range of its two neighbouring points", () => {
+    // Points in order along x, either way (areas close back along a reversed baseline).
+    const sorted = fc
+      .array(fc.record({ x: finite(0, 1000), y: finite(-1000, 1000) }), {
+        minLength: 1,
+        maxLength: 30,
+      })
+      .chain((pts) =>
+        fc.boolean().map((rev) => pts.toSorted((a, b) => (rev ? b.x - a.x : a.x - b.x))),
+      );
+    fc.assert(
+      fc.property(sorted, (pts) => {
+        if (pts.length < 3) return; // straight lines
+        const d = monotonePath(pts);
+        const nums = d.match(/-?[\d.]+(?:e-?\d+)?/g)!.map(Number);
+        for (let i = 0; i < pts.length - 1; i++) {
+          const [, c1y, , c2y, , ey] = nums.slice(2 + i * 6, 8 + i * 6);
+          const p = pts[i];
+          const lo = Math.min(p.y, ey) - 1e-6;
+          const hi = Math.max(p.y, ey) + 1e-6;
+          // Sample the cubic Bezier's y analytically.
+          for (let k = 0; k <= 20; k++) {
+            const u = k / 20;
+            const v = 1 - u;
+            const y = v ** 3 * p.y + 3 * v * v * u * c1y + 3 * v * u * u * c2y + u ** 3 * ey;
+            expect(y, `${d} segment ${i}`).toBeGreaterThanOrEqual(lo);
+            expect(y, `${d} segment ${i}`).toBeLessThanOrEqual(hi);
+          }
+        }
+      }),
+      MANY,
     );
   });
 
