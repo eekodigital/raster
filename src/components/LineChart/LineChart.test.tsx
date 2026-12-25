@@ -1961,6 +1961,26 @@ describe("LineChart smooth curves (#230)", () => {
     expect(area).toContain(`M ${second.trim()}`);
   });
 
+  it("draws a smooth line in full: its draw-in dash is at least as long as the curve", () => {
+    const root = serverRender(
+      <LineChart
+        title="S"
+        categories={["a", "b", "c", "d", "e", "f", "g"]}
+        series={[{ name: "s", data: [10, 80, 15, 90, 20, 85, 12] }]}
+        curve="smooth"
+      />,
+    );
+    const line = root.querySelector<SVGPathElement>(".raster-line__line")!;
+    const pts = pathPoints(line.getAttribute("d")!).filter((_, i) => i % 3 === 0);
+    // The curve is longer than the straight line through its points.
+    const straight = pts.reduce(
+      (l, p, i) => (i ? l + Math.hypot(p.x - pts[i - 1].x, p.y - pts[i - 1].y) : l),
+      0,
+    );
+    const dash = Number(line.style.strokeDasharray);
+    expect(dash).toBeGreaterThan(straight * 1.05);
+  });
+
   it("keeps a smooth curve inside the plot", () => {
     const root = serverRender(
       <LineChart

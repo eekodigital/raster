@@ -489,13 +489,16 @@ export function LineChart({
               )
               .join(" ");
 
-          // Length of the drawn line, for the draw-in animation.
+          // Length of the drawn line, for the draw-in animation. A smooth curve is
+          // monotone in x and y, so its segments are at most |dx| + |dy| long.
           const lineLength = drawn.reduce(
             (len, r) =>
-              r.reduce(
-                (l, p, j) => (j ? l + Math.hypot(p.x - r[j - 1].x, p.y - r[j - 1].y) : l),
-                len,
-              ),
+              r.reduce((l, p, j) => {
+                if (!j) return l;
+                const dx = Math.abs(p.x - r[j - 1].x);
+                const dy = Math.abs(p.y - r[j - 1].y);
+                return l + (path === monotonePath ? dx + dy : Math.hypot(dx, dy));
+              }, len),
             0,
           );
 
