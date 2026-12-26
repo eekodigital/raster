@@ -1,5 +1,5 @@
 import { clamp, markerPath, TICK_CHAR, truncateLabel } from "../../utils/chart-math.js";
-import { domain, normalise, presentOf } from "../../utils/data.js";
+import { domain, normalise, presentOf, warnDev } from "../../utils/data.js";
 import type { Maybe } from "../../utils/data.js";
 import type { NumberFormat } from "../../utils/labels.js";
 import { seriesColor } from "../../utils/palette.js";
@@ -37,6 +37,12 @@ export type RadarPointIndex = { series: number; point: number };
 export type RadarChartProps = ChartFrameOptions & {
   axes: string[];
   series: RadarSeries[];
+  /**
+   * The value at the outer ring; the centre is 0. Must be above 0, otherwise
+   * it is ignored with a warning in development. Default: the largest value
+   * (at least 1). A negative value is drawn at the centre and named with its
+   * real value.
+   */
   max?: number;
   /** Fixed diameter in px. Omit to fill the container's width. */
   size?: number;
@@ -94,7 +100,12 @@ export function RadarChart({
     normalise(s.data as Maybe[], count, `RadarChart series "${s.name}"`),
   );
   const present = presentOf(data.flat());
-  const maxVal = maxProp ?? Math.max(...present, 1);
+  // The scale runs from the centre (0) to `max`; a `max` that can't be a scale is ignored.
+  const auto = Math.max(...present, 1);
+  const validMax = maxProp !== undefined && Number.isFinite(maxProp) && maxProp > 0;
+  if (maxProp !== undefined && !validMax)
+    warnDev(`RadarChart: max must be a number above 0; using ${auto}.`);
+  const maxVal = validMax ? maxProp : auto;
 
   const activate = interactive
     ? (si: number, pi: number) => {
@@ -193,7 +204,7 @@ export function RadarChart({
         const color = s.color ?? seriesColor(si);
         const row = data[si];
         const points = row.map((v, i) =>
-          v === null ? null : polarToCartesian(c, c, (v / maxVal) * radius, i, count),
+          v === null ? null : polarToCartesian(c, c, (Math.max(v, 0) / maxVal) * radius, i, count),
         );
         const text = (ps: { x: number; y: number }[]) => ps.map((p) => `${p.x},${p.y}`).join(" ");
         // The outline is one ring; a missing value breaks it at its axis. Each

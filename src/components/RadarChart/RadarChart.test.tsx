@@ -240,22 +240,38 @@ describe("RadarChart missing values (#186)", () => {
     for (const name of markNames(root)) expect(name).not.toMatch(/: (0|NaN|-?∞),/);
   });
 
-  // Not in the approved behaviour for #186, so left as a known failure: what a
-  // radar draws with max={0} (everything at the centre?) isn't decided.
-  // max={0} divides by zero and the polygon is NaN.
-  it.fails("is sound with max={0}", () => {
-    expect(
-      sound(
+  // #226: max={0} can't be a scale; it is ignored, with a warning in development.
+  it("treats max={0} as invalid: warns and uses the automatic max", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const draw = (max?: number) =>
         serverRender(
           <RadarChart
             title="T"
             axes={["a", "b", "c"]}
-            series={[{ name: "s", data: [0, 0, 0] }]}
-            max={0}
+            series={[{ name: "s", data: [0, 5, 3] }]}
+            max={max}
           />,
-        ),
-      ),
-    ).toEqual([]);
+        );
+      const root = draw(0);
+      expect(sound(root)).toEqual([]);
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining("RadarChart: max must be"));
+      expect(root.innerHTML).toBe(draw().innerHTML);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it("does not warn for a valid max", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      serverRender(
+        <RadarChart title="T" axes={["a", "b"]} series={[{ name: "s", data: [1, 2] }]} max={10} />,
+      );
+      expect(warn).not.toHaveBeenCalled();
+    } finally {
+      warn.mockRestore();
+    }
   });
 
   it("breaks the outline at the missing axis: an open outline through the present points", () => {
@@ -343,8 +359,9 @@ describe("RadarChart negative values (#226)", () => {
       <RadarChart title="T" axes={["a", "b", "c"]} series={[{ name: "s", data: [50, -40, 30] }]} />,
     );
 
-  // #226, decision D5: drawn at the centre. Today it is mirrored through the centre.
-  it.fails("draws a negative value at the centre, not on the far side", () => {
+  // #226: a negative value is drawn at the centre, never mirrored through it.
+  // The scale has no minimum prop, so the centre is always 0 and negatives are clamped to it.
+  it("draws a negative value at the centre, not on the far side", () => {
     const r = root();
     const spoke = r.querySelector("line.raster-chart__axis")!;
     const c = { x: Number(spoke.getAttribute("x1")), y: Number(spoke.getAttribute("y1")) };
@@ -353,8 +370,26 @@ describe("RadarChart negative values (#226)", () => {
     expect(drawnAsNamed(r)).toEqual([]);
   });
 
-  it("names a negative value with its real value", () => {
-    expect(markNames(root())[1]).toBe("s, b: -40, 2 of 3");
+  it("names a negative value with its real value, in the name and the table", () => {
+    const r = root();
+    expect(markNames(r)[1]).toBe("s, b: -40, 2 of 3");
+    expect(tableRows(r)[1]).toEqual(["b", "-40"]);
+  });
+
+  it("draws a negative value at the centre with a fixed max too", () => {
+    const r = serverRender(
+      <RadarChart
+        title="T"
+        axes={["a", "b", "c", "d", "e"]}
+        series={[{ name: "s", data: [60, 40, -20, 80, 50] }]}
+        max={100}
+      />,
+    );
+    const spoke = r.querySelector("line.raster-chart__axis")!;
+    const c = { x: Number(spoke.getAttribute("x1")), y: Number(spoke.getAttribute("y1")) };
+    const p = markerCentre(r.querySelectorAll(".raster-radar__point")[2].getAttribute("d")!);
+    expect(Math.hypot(p.x - c.x, p.y - c.y)).toBeLessThan(1);
+    expect(markNames(r)[2]).toBe("s, c: -20, 3 of 5");
   });
 });
 
