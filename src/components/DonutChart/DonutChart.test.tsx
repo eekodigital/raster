@@ -188,22 +188,100 @@ describe("DonutChart missing values (#186)", () => {
   });
 });
 
-describe("DonutChart negative values (#226)", () => {
-  // #226, decision D4: a negative value can't be a share; it's treated as
-  // missing. Today the shares are 67%, -33% and 133%... of the net total.
-  it.fails("never gives a share below 0% or above 100%, and the drawn ones sum to 100%", () => {
-    const s = shares(segments([10, -5, 20]));
-    for (const p of s) {
-      expect(p).toBeGreaterThanOrEqual(0);
-      expect(p).toBeLessThanOrEqual(100);
+describe("DonutChart negative and zero values (#226)", () => {
+  const warned = (fn: (warn: ReturnType<typeof vi.spyOn>) => void) => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      fn(warn);
+    } finally {
+      warn.mockRestore();
     }
-    expect(s.reduce((a, b) => a + b, 0)).toBeCloseTo(100, 0);
+  };
+
+  it("leaves a negative value out, as if it hadn't been passed: shares are of the rest", () => {
+    warned(() => {
+      const root = segments([10, -5, 20]);
+      expect(shares(root)).toEqual([33, 67]);
+      expect(markNames(root)).toEqual(["d0: 10 (33%), 1 of 2", "d2: 20 (67%), 2 of 2"]);
+      expect(summaryText(root)).toBe("Donut chart, 2 points. Values from 10 to 20.");
+      expect(tableRows(root).map((r) => r[0])).toEqual(["d0", "d2"]);
+      expect(sound(root)).toEqual([]);
+    });
   });
 
-  // #226: a zero segment isn't drawn, so names say "1 of 2" where the summary says 3 points.
-  it.fails("counts the same set of segments in the names and the summary", () => {
+  it("leaves a negative value out of the legend", () => {
+    warned(() => {
+      const { container } = render(
+        <DonutChart
+          title="T"
+          showLegend
+          data={[
+            { label: "Sales", value: 10, color: "green" },
+            { label: "Refunds", value: -5, color: "red" },
+          ]}
+        />,
+      );
+      expect(container.querySelectorAll(".raster-legend__swatch")).toHaveLength(1);
+      expect(container.querySelector(".raster-legend")?.textContent).toBe("Sales");
+      expect(screen.queryByText("Refunds")).toBeNull();
+    });
+  });
+
+  it("warns in development, naming the segment", () => {
+    warned((warn) => {
+      segments([10, -5, 20]);
+      expect(warn).toHaveBeenCalledWith(
+        "[raster] DonutChart: negative value for d1 ignored; a donut shows parts of a whole",
+      );
+      expect(warn).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it("does not warn for zero or missing values", () => {
+    warned((warn) => {
+      segments([10, 0, NaN]);
+      expect(warn).not.toHaveBeenCalled();
+    });
+  });
+
+  it("says No data when only negative values were passed", () => {
+    warned(() => {
+      const root = segments([-1, -2]);
+      expect(summaryText(root)).toBe("Donut chart. No data.");
+      expect(markNames(root)).toEqual([]);
+      expect(root.querySelector(".raster-chart__no-data")?.textContent).toBe("No data");
+    });
+  });
+
+  it("never gives a share below 0% or above 100%, and the drawn ones sum to 100%", () => {
+    warned(() => {
+      const s = shares(segments([10, -5, 20]));
+      for (const p of s) {
+        expect(p).toBeGreaterThanOrEqual(0);
+        expect(p).toBeLessThanOrEqual(100);
+      }
+      expect(s.reduce((a, b) => a + b, 0)).toBeCloseTo(100, 0);
+    });
+  });
+
+  it("counts the same set of segments in the names and the summary", () => {
     const root = segments([3, 0, 2]);
-    const count = nameParts(markNames(root)[0])!.count;
-    expect(summaryText(root)).toContain(`${count} points`);
+    expect(markNames(root)).toEqual(["d0: 3 (60%), 1 of 2", "d2: 2 (40%), 2 of 2"]);
+    expect(summaryText(root)).toContain("2 points");
+  });
+
+  it("draws no arc for a zero segment, and it can't take focus", () => {
+    const root = segments([3, 0, 2]);
+    expect(root.querySelectorAll(".raster-donut__segment")).toHaveLength(2);
+    expect(tabStops(root)).toHaveLength(1);
+    expect(tableRows(root)[1]).toEqual(["d1", "0", "0%"]);
+  });
+
+  it("shows No data when every value is zero", () => {
+    const root = segments([0, 0]);
+    expect(summaryText(root)).toBe("Donut chart. No data.");
+    expect(root.querySelectorAll(".raster-donut__segment")).toHaveLength(0);
+    expect(root.querySelector(".raster-chart__no-data")?.textContent).toBe("No data");
+    expect(sound(root)).toEqual([]);
   });
 });

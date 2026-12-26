@@ -31,6 +31,7 @@ import {
   serverRender,
   sound,
   summaryAgrees,
+  summaryText,
   tableAgrees,
   tableRows,
   ticksSound,
@@ -294,11 +295,13 @@ function scatterChecks(root: HTMLElement, f: ValuesFixture, axis: "x" | "y"): Ch
 
 /**
  * Donut: shares are never negative or above 100%, the drawn ones sum to 100%,
- * and a missing value reads "No data" in the table. Decision D4: a negative
- * value is treated as missing.
+ * and a missing value reads "No data" in the table. A negative value is left
+ * out everywhere, as if it hadn't been passed (#226).
  */
 function donutChecks(root: HTMLElement, f: ValuesFixture): Checks {
-  const values = f.values.map((v) => (isMissing(v) ? null : (v as number)));
+  const values = f.values
+    .map((v) => (isMissing(v) ? null : (v as number)))
+    .filter((v) => v === null || v >= 0);
   const shares = () => {
     const out: string[] = [];
     const named = markNames(root).map((n) => nameParts(n)?.value ?? n);
@@ -316,7 +319,6 @@ function donutChecks(root: HTMLElement, f: ValuesFixture): Checks {
     }
     return out;
   };
-  const present = values.filter((v): v is number => v !== null);
   return {
     sound: () => sound(root),
     drawn: shares,
@@ -326,23 +328,25 @@ function donutChecks(root: HTMLElement, f: ValuesFixture): Checks {
           ? [`I6: table row ${i + 1} gives "${row[1]}" for a missing value`]
           : [],
       ),
-    // Zero and negative segments: which set the summary counts isn't decided (#226).
-    ...(present.every((v) => v > 0) &&
-      (present.length || !values.length) && {
-        summary: () => summaryAgrees(root, values, { format }),
-      }),
+    // The summary counts the segments the names count (zero and tiny ones are in neither).
+    summary: () => {
+      const drawn = markNames(root).length;
+      const said = summaryText(root);
+      return drawn
+        ? said.includes(`${drawn} ${drawn === 1 ? "point" : "points"}`)
+          ? []
+          : [`I7: summary "${said}" doesn't count the ${drawn} drawn segments`]
+        : summaryAgrees(root, [], { format });
+    },
     tabs: () => oneTabStop(root),
   };
 }
 
 // The issues behind the known failures.
 const GAUGE_ARIA = "#222 (gauges: invalid ARIA from data)";
-const RADAR_DONUT_NEGATIVES = "#226 (RadarChart and DonutChart: negative values)";
 const SCATTER_TICKS = "#227 (ScatterChart with one point has one tick per axis)";
 const TINY_TICKS =
   "not filed: the default format writes values under 0.0005 as 0, so a fitted axis on tiny values labels every tick 0";
-
-const NEGATIVES = ["mixedSign", "allNegative", "crossingZero"];
 
 /**
  * Known failures: [issue, modes, fixtures]. Each listed case runs as one
@@ -351,7 +355,6 @@ const NEGATIVES = ["mixedSign", "allNegative", "crossingZero"];
  * (short and long series on single-series charts) is skipped.
  */
 const KNOWN: [string, string[], string[]][] = [
-  [RADAR_DONUT_NEGATIVES, ["RadarChart", "DonutChart"], NEGATIVES],
   [SCATTER_TICKS, ["ScatterChart missing y"], ["allZero", "flat", "single"]],
   [SCATTER_TICKS, ["ScatterChart missing x"], ["single"]],
   [TINY_TICKS, ["LineChart fitted", "ScatterChart missing y"], ["tiny"]],

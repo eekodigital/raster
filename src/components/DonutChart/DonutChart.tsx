@@ -1,6 +1,6 @@
 import { pieAngles, strokeArcPath, sum } from "../../utils/chart-math.js";
 import { cn } from "../../utils/cn.js";
-import { domain, isPresent, presentOf } from "../../utils/data.js";
+import { domain, isPresent, presentOf, warnDev } from "../../utils/data.js";
 import type { NumberFormat } from "../../utils/labels.js";
 
 import { useContainerWidth } from "../../utils/use-container-width.js";
@@ -40,7 +40,7 @@ export type DonutChartProps = ChartFrameOptions & {
 };
 
 export function DonutChart({
-  data,
+  data: given,
   size: sizeProp,
   thickness = 24,
   children,
@@ -63,6 +63,12 @@ export function DonutChart({
   const outerRadius = size / 2 - 2; // room for the focus ring
   const midRadius = outerRadius - thickness / 2;
 
+  // A negative value can't be a share: it is left out everywhere, as if it hadn't been passed.
+  const data = given.filter((d) => {
+    if (!isPresent(d.value) || d.value >= 0) return true;
+    warnDev(`DonutChart: negative value for ${d.label} ignored; a donut shows parts of a whole`);
+    return false;
+  });
   // A missing value takes no share: shares are of the present total.
   const values = data.map((d) => (isPresent(d.value) ? d.value : null));
   const present = presentOf(values);
@@ -71,7 +77,7 @@ export function DonutChart({
   const percent = new Intl.NumberFormat(labels.locale, { style: "percent" }).format;
   const pct = (v: number) => percent(total > 0 ? v / total : 0);
   const cellOf = (v: number | null) => (v === null ? labels.noData : format(v));
-  // Zero-width segments aren't drawn or focusable.
+  // Zero-width segments aren't drawn or focusable, or counted in the names or the summary.
   const visible = data
     .map((_, i) => i)
     .filter((i) => values[i] !== null && angles[i].end - angles[i].start >= 0.001);
@@ -91,11 +97,11 @@ export function DonutChart({
     onActivate: activate,
   });
 
-  const range = domain(present);
+  const range = domain(visible.map((i) => values[i]));
   const summary = describe({
     type: "donut",
     series: 1,
-    points: present.length,
+    points: visible.length,
     missing: data.length - present.length,
     y: range ? [format(range[0]), format(range[1])] : undefined,
   });
@@ -175,7 +181,7 @@ export function DonutChart({
         );
       })}
 
-      {present.length === 0 && (
+      {visible.length === 0 && (
         <text
           x={cx}
           y={cx}
