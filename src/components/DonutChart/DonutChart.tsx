@@ -64,10 +64,15 @@ export function DonutChart({
   const midRadius = outerRadius - thickness / 2;
 
   // A negative value can't be a share: it is left out everywhere, as if it hadn't been passed.
-  const data = given.filter((d) => {
-    if (!isPresent(d.value) || d.value >= 0) return true;
-    warnDev(`DonutChart: negative value for ${d.label} ignored; a donut shows parts of a whole`);
-    return false;
+  // `origin[i]` is where data[i] sits in the author's array: callbacks and selection use it.
+  const origin: number[] = [];
+  const data = given.filter((d, at) => {
+    if (isPresent(d.value) && d.value < 0) {
+      warnDev(`DonutChart: negative value for ${d.label} ignored; a donut shows parts of a whole`);
+      return false;
+    }
+    origin.push(at);
+    return true;
   });
   // A missing value takes no share: shares are of the present total.
   const values = data.map((d) => (isPresent(d.value) ? d.value : null));
@@ -77,10 +82,9 @@ export function DonutChart({
   const percent = new Intl.NumberFormat(labels.locale, { style: "percent" }).format;
   const pct = (v: number) => percent(total > 0 ? v / total : 0);
   const cellOf = (v: number | null) => (v === null ? labels.noData : format(v));
-  // Zero-width segments aren't drawn or focusable, or counted in the names or the summary.
-  const visible = data
-    .map((_, i) => i)
-    .filter((i) => values[i] !== null && angles[i].end - angles[i].start >= 0.001);
+  // A value of exactly 0 has no segment: it isn't drawn, focusable or counted in the names or the
+  // summary. A tiny positive value is real data and keeps its true (hairline) angle.
+  const visible = data.map((_, i) => i).filter((i) => values[i] !== null && values[i]! > 0);
 
   const activate = interactive
     ? (_: number, item: number) => {

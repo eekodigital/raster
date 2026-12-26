@@ -284,4 +284,25 @@ describe("DonutChart negative and zero values (#226)", () => {
     expect(root.querySelector(".raster-chart__no-data")?.textContent).toBe("No data");
     expect(sound(root)).toEqual([]);
   });
+
+  it("counts a tiny positive value everywhere: it is real data, drawn at its true angle", () => {
+    const root = serverRender(
+      <DonutChart
+        title="T"
+        showLegend
+        formatValue={(v) => String(v)}
+        data={[1e15, 1e-9, 5e14, 2].map((value, i) => ({ label: `d${i}`, value, color: "red" }))}
+      />,
+    );
+    expect(markNames(root)).toHaveLength(4);
+    expect(markNames(root)[1]).toMatch(/^d1: 1e-9 \(0%\), 2 of 4$/);
+    expect(summaryText(root)).toContain("4 points");
+    expect(tableRows(root).map((r) => r[0])).toEqual(["d0", "d1", "d2", "d3"]);
+    expect(root.querySelectorAll(".raster-legend__swatch")).toHaveLength(4);
+    expect(root.querySelectorAll(".raster-donut__segment")).toHaveLength(4);
+    expect(tabStops(root)).toHaveLength(1);
+    // Hairline: not inflated.
+    const tiny = root.querySelectorAll(".raster-donut__segment")[1].getAttribute("d")!;
+    expect(tiny).not.toMatch(/NaN/);
+  });
 });

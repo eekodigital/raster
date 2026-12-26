@@ -328,10 +328,13 @@ function donutChecks(root: HTMLElement, f: ValuesFixture): Checks {
           ? [`I6: table row ${i + 1} gives "${row[1]}" for a missing value`]
           : [],
       ),
-    // The summary counts the segments the names count (zero and tiny ones are in neither).
+    // The summary counts the segments the names count (a value of exactly 0 is in neither).
     summary: () => {
       const drawn = markNames(root).length;
       const said = summaryText(root);
+      // Only a value of exactly 0 has no segment; a tiny positive value is real data.
+      const want = values.filter((v) => v !== null && v > 0).length;
+      if (drawn !== want) return [`I7: ${drawn} segments drawn for ${want} positive values`];
       return drawn
         ? said.includes(`${drawn} ${drawn === 1 ? "point" : "points"}`)
           ? []
