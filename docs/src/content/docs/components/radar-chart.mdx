@@ -30,6 +30,10 @@ A value may be `null` (or `undefined`, `NaN` or `±Infinity`): it means missing,
 
 The keyboard still stops on a missing value, announced "No data", and `onSelect` is called for it; `onMarkClick` is not, as there is no value to give it. When every value is missing, the value rings are left out, the axes and their names stay, and one "No data" is centred. Reword it with `labels.noData`.
 
+## Negative values
+
+The centre is 0. A negative value is real data: its point is drawn at the centre, never mirrored to the far side, and its real value is in the accessible name, tooltip and table. `max` must be above 0: otherwise it is ignored (with a warning in development) and the largest value is used.
+
 ## Accessibility
 
 - A `role="figure"` named by the visible `title` and described by a generated summary (chart type, series and point counts, range).

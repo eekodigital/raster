@@ -13,3 +13,4 @@ Show missing values as missing, never as zero (null, undefined, NaN, Infinity an
 - Values beyond the categories or axes are ignored, with a warning in development.
 - LineChart draws no reference lines when every value is missing.
 - LineChart `curve="smooth"` is now a monotone curve: it never goes above the higher or below the lower of two neighbouring points, so peaks and troughs sit on real data and the area stays inside the plot. Every run's line and area use the same curve (before, each run's index was passed in as the tension).
+- DonutChart ignores a negative value, as if it hadn't been passed (a donut shows parts of a whole), with a warning in development; a zero segment is valid but not drawn, and names and summary count the same segments. RadarChart draws a negative value at the centre, named with its real value, and ignores a `max` of 0 or below with a warning.

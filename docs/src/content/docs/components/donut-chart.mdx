@@ -30,6 +30,10 @@ Use smaller `size` and `thickness` for inline progress indicators.
 
 A value may be `null` (or `undefined`, `NaN` or `±Infinity`): it means missing, never 0. Its segment is left out, and the others' shares are of the present total. The table says "No data" for it, and the summary says how many values are missing. A missing value has no keyboard stop. When every value is missing, one "No data" is centred in the ring. Reword it with `labels.noData`.
 
+## Negative and zero values
+
+A donut shows parts of a whole, so a negative value is invalid: its segment is left out everywhere (drawing, legend, names, summary and table), as if you hadn't passed it, and development builds warn. Shares are of the remaining total. A zero value is valid but draws no segment and takes no keyboard stop; it stays in the table. When nothing positive remains, one "No data" is centred in the ring.
+
 ## Accessibility
 
 - A `role="figure"` named by the visible `title` and described by a generated summary (chart type, series and point counts, range).
