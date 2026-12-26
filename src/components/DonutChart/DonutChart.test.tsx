@@ -305,4 +305,30 @@ describe("DonutChart negative and zero values (#226)", () => {
     const tiny = root.querySelectorAll(".raster-donut__segment")[1].getAttribute("d")!;
     expect(tiny).not.toMatch(/NaN/);
   });
+
+  it("reports the author's index after a negative value is dropped", () => {
+    warned(() => {
+      const onMarkClick = vi.fn();
+      const onSelect = vi.fn();
+      const data = [
+        { label: "a", value: 10, color: "red" },
+        { label: "bad", value: -5, color: "red" },
+        { label: "c", value: 20, color: "red" },
+      ];
+      render(
+        <DonutChart
+          title="T"
+          data={data}
+          onMarkClick={onMarkClick}
+          onSelect={onSelect}
+          selectedIndex={2}
+        />,
+      );
+      const c = screen.getByRole("button", { name: /^c:/ });
+      expect(c.getAttribute("aria-pressed")).toBe("true");
+      fireEvent.click(c);
+      expect(onMarkClick).toHaveBeenCalledWith({ index: 2, value: 20, datum: data[2] });
+      expect(onSelect).toHaveBeenCalledWith(null);
+    });
+  });
 });

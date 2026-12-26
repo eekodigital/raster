@@ -89,8 +89,8 @@ export function DonutChart({
   const activate = interactive
     ? (_: number, item: number) => {
         const i = visible[item];
-        selection.toggle(i);
-        onMarkClick?.({ index: i, value: values[i]!, datum: data[i] });
+        selection.toggle(origin[i]);
+        onMarkClick?.({ index: origin[i], value: values[i]!, datum: data[i] });
       }
     : undefined;
 
@@ -133,7 +133,7 @@ export function DonutChart({
         caption: labels.tableCaption(frame.title),
         headers: [labels.categoryColumn, labels.valueColumn, labels.percentageColumn],
         rows: data.map((d, i) => ({
-          key: i,
+          key: origin[i],
           cells: [d.label, cellOf(values[i]), values[i] === null ? labels.noData : pct(values[i]!)],
         })),
       }}
@@ -145,13 +145,13 @@ export function DonutChart({
         const sweep = end - start;
         const delay = sweepBefore * 200;
         sweepBefore += sweep;
-        const selected = selection.isSelected(i);
+        const selected = selection.isSelected(origin[i]);
 
         return (
           <path
-            key={i}
+            key={origin[i]}
             className="raster-donut__segment"
-            data-series={(i % 8) + 1}
+            data-series={(origin[i] % 8) + 1}
             d={strokeArcPath(cx, cx, midRadius, start, end)}
             fill="none"
             stroke={d.color}
