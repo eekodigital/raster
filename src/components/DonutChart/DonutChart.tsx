@@ -14,7 +14,11 @@ import type { MarkClick } from "../shared/use-chart.js";
 
 export type DonutDatum = {
   label: string;
-  /** A missing value (`null`, `undefined`, `NaN` or `±Infinity`) draws no segment and reads "No data". */
+  /**
+   * A missing value (`null`, `undefined`, `NaN` or `±Infinity`) draws no segment and reads "No data".
+   * A negative value is invalid: it is treated like a missing one, but reads its real value and
+   * "not shown", with a warning in development.
+   */
   value: number | null;
   color: string;
 };
@@ -63,25 +67,26 @@ export function DonutChart({
   const outerRadius = size / 2 - 2; // room for the focus ring
   const midRadius = outerRadius - thickness / 2;
 
-  // A negative value can't be a share: it is left out everywhere, as if it hadn't been passed.
-  // `origin[i]` is where data[i] sits in the author's array: callbacks and selection use it.
-  const origin: number[] = [];
-  const data = given.filter((d, at) => {
-    if (isPresent(d.value) && d.value < 0) {
-      warnDev(`DonutChart: negative value for ${d.label} ignored; a donut shows parts of a whole`);
-      return false;
-    }
-    origin.push(at);
-    return true;
+  // A negative value can't be a share: it is treated as missing (no segment, no share) but its
+  // table row keeps the real value, with "not shown".
+  const data = given;
+  const negative = data.map((d) => isPresent(d.value) && d.value < 0);
+  data.forEach((d, i) => {
+    if (negative[i]) warnDev(`DonutChart: negative value for ${d.label} not shown.`);
   });
   // A missing value takes no share: shares are of the present total.
-  const values = data.map((d) => (isPresent(d.value) ? d.value : null));
+  const values = data.map((d, i) => (isPresent(d.value) && !negative[i] ? d.value : null));
   const present = presentOf(values);
   const total = sum(present);
   const angles = pieAngles(values.map((v) => v ?? 0));
   const percent = new Intl.NumberFormat(labels.locale, { style: "percent" }).format;
   const pct = (v: number) => percent(total > 0 ? v / total : 0);
-  const cellOf = (v: number | null) => (v === null ? labels.noData : format(v));
+  const cellOf = (i: number) =>
+    negative[i]
+      ? `${format(data[i].value!)}, ${labels.notShown}`
+      : values[i] === null
+        ? labels.noData
+        : format(values[i]!);
   // A value of exactly 0 has no segment: it isn't drawn, focusable or counted in the names or the
   // summary. A tiny positive value is real data and keeps its true (hairline) angle.
   const visible = data.map((_, i) => i).filter((i) => values[i] !== null && values[i]! > 0);
@@ -89,8 +94,8 @@ export function DonutChart({
   const activate = interactive
     ? (_: number, item: number) => {
         const i = visible[item];
-        selection.toggle(origin[i]);
-        onMarkClick?.({ index: origin[i], value: values[i]!, datum: data[i] });
+        selection.toggle(i);
+        onMarkClick?.({ index: i, value: values[i]!, datum: data[i] });
       }
     : undefined;
 
@@ -106,7 +111,8 @@ export function DonutChart({
     type: "donut",
     series: 1,
     points: visible.length,
-    missing: data.length - present.length,
+    missing: data.length - present.length - negative.filter(Boolean).length,
+    notShown: negative.filter(Boolean).length,
     y: range ? [format(range[0]), format(range[1])] : undefined,
   });
 
@@ -133,8 +139,12 @@ export function DonutChart({
         caption: labels.tableCaption(frame.title),
         headers: [labels.categoryColumn, labels.valueColumn, labels.percentageColumn],
         rows: data.map((d, i) => ({
-          key: origin[i],
-          cells: [d.label, cellOf(values[i]), values[i] === null ? labels.noData : pct(values[i]!)],
+          key: i,
+          cells: [
+            d.label,
+            cellOf(i),
+            negative[i] ? labels.notShown : values[i] === null ? labels.noData : pct(values[i]!),
+          ],
         })),
       }}
     >
@@ -145,13 +155,13 @@ export function DonutChart({
         const sweep = end - start;
         const delay = sweepBefore * 200;
         sweepBefore += sweep;
-        const selected = selection.isSelected(origin[i]);
+        const selected = selection.isSelected(i);
 
         return (
           <path
-            key={origin[i]}
+            key={i}
             className="raster-donut__segment"
-            data-series={(origin[i] % 8) + 1}
+            data-series={(i % 8) + 1}
             d={strokeArcPath(cx, cx, midRadius, start, end)}
             fill="none"
             stroke={d.color}

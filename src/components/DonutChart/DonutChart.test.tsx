@@ -198,18 +198,30 @@ describe("DonutChart negative and zero values (#226)", () => {
     }
   };
 
-  it("leaves a negative value out, as if it hadn't been passed: shares are of the rest", () => {
+  it("draws no segment for a negative value, like a missing one: shares are of the rest", () => {
     warned(() => {
       const root = segments([10, -5, 20]);
       expect(shares(root)).toEqual([33, 67]);
       expect(markNames(root)).toEqual(["d0: 10 (33%), 1 of 2", "d2: 20 (67%), 2 of 2"]);
-      expect(summaryText(root)).toBe("Donut chart, 2 points. Values from 10 to 20.");
-      expect(tableRows(root).map((r) => r[0])).toEqual(["d0", "d2"]);
+      expect(summaryText(root)).toBe(
+        "Donut chart, 2 points. Values from 10 to 20. 1 value not shown.",
+      );
       expect(sound(root)).toEqual([]);
     });
   });
 
-  it("leaves a negative value out of the legend", () => {
+  it("keeps it in the table with its real value and not shown", () => {
+    warned(() => {
+      const root = segments([10, -5, 20]);
+      expect(tableRows(root)).toEqual([
+        ["d0", "10", "33%"],
+        ["d1", "-5, not shown", "not shown"],
+        ["d2", "20", "67%"],
+      ]);
+    });
+  });
+
+  it("keeps a negative value in the legend", () => {
     warned(() => {
       const { container } = render(
         <DonutChart
@@ -221,18 +233,15 @@ describe("DonutChart negative and zero values (#226)", () => {
           ]}
         />,
       );
-      expect(container.querySelectorAll(".raster-legend__swatch")).toHaveLength(1);
-      expect(container.querySelector(".raster-legend")?.textContent).toBe("Sales");
-      expect(screen.queryByText("Refunds")).toBeNull();
+      expect(container.querySelectorAll(".raster-legend__swatch")).toHaveLength(2);
+      expect(container.querySelector(".raster-legend")?.textContent).toBe("SalesRefunds");
     });
   });
 
   it("warns in development, naming the segment", () => {
     warned((warn) => {
       segments([10, -5, 20]);
-      expect(warn).toHaveBeenCalledWith(
-        "[raster] DonutChart: negative value for d1 ignored; a donut shows parts of a whole",
-      );
+      expect(warn).toHaveBeenCalledWith("[raster] DonutChart: negative value for d1 not shown.");
       expect(warn).toHaveBeenCalledTimes(1);
     });
   });
@@ -247,7 +256,7 @@ describe("DonutChart negative and zero values (#226)", () => {
   it("says No data when only negative values were passed", () => {
     warned(() => {
       const root = segments([-1, -2]);
-      expect(summaryText(root)).toBe("Donut chart. No data.");
+      expect(summaryText(root)).toBe("Donut chart. No data. 2 values not shown.");
       expect(markNames(root)).toEqual([]);
       expect(root.querySelector(".raster-chart__no-data")?.textContent).toBe("No data");
     });
@@ -306,7 +315,7 @@ describe("DonutChart negative and zero values (#226)", () => {
     expect(tiny).not.toMatch(/NaN/);
   });
 
-  it("reports the author's index after a negative value is dropped", () => {
+  it("reports the author's index after a negative value is skipped", () => {
     warned(() => {
       const onMarkClick = vi.fn();
       const onSelect = vi.fn();

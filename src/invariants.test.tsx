@@ -307,13 +307,13 @@ function scatterChecks(root: HTMLElement, f: ValuesFixture, axis: "x" | "y"): Ch
 
 /**
  * Donut: shares are never negative or above 100%, the drawn ones sum to 100%,
- * and a missing value reads "No data" in the table. A negative value is left
- * out everywhere, as if it hadn't been passed (#226).
+ * and a missing value reads "No data" in the table. A negative value is
+ * treated as missing, but its table row keeps the real value and "not shown"
+ * (#226).
  */
 function donutChecks(root: HTMLElement, f: ValuesFixture): Checks {
-  const values = f.values
-    .map((v) => (isMissing(v) ? null : (v as number)))
-    .filter((v) => v === null || v >= 0);
+  const values = f.values.map((v) => (isMissing(v) ? null : (v as number)));
+  const notShown = values.filter((v) => v !== null && v < 0).length;
   const shares = () => {
     const out: string[] = [];
     const named = markNames(root).map((n) => nameParts(n)?.value ?? n);
@@ -338,7 +338,9 @@ function donutChecks(root: HTMLElement, f: ValuesFixture): Checks {
       tableRows(root).flatMap((row, i) =>
         values[i] === null && row[1] !== NO_DATA
           ? [`I6: table row ${i + 1} gives "${row[1]}" for a missing value`]
-          : [],
+          : values[i] !== null && values[i]! < 0 && row[1] !== `${format(values[i]!)}, not shown`
+            ? [`I6: table row ${i + 1} gives "${row[1]}" for a negative value`]
+            : [],
       ),
     // The summary counts the segments the names count (a value of exactly 0 is in neither).
     summary: () => {
@@ -347,11 +349,14 @@ function donutChecks(root: HTMLElement, f: ValuesFixture): Checks {
       // Only a value of exactly 0 has no segment; a tiny positive value is real data.
       const want = values.filter((v) => v !== null && v > 0).length;
       if (drawn !== want) return [`I7: ${drawn} segments drawn for ${want} positive values`];
+      const notShownSaid = `${notShown} ${notShown === 1 ? "value" : "values"} not shown`;
+      if (notShown && !said.includes(notShownSaid))
+        return [`I7: summary "${said}" doesn't say "${notShownSaid}"`];
       return drawn
         ? said.includes(`${drawn} ${drawn === 1 ? "point" : "points"}`)
           ? []
           : [`I7: summary "${said}" doesn't count the ${drawn} drawn segments`]
-        : summaryAgrees(root, [], { format });
+        : summaryAgrees(root, [], { format, notShown });
     },
     tabs: () => oneTabStop(root),
   };
