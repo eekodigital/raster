@@ -354,42 +354,94 @@ describe("RadarChart missing values (#186)", () => {
 });
 
 describe("RadarChart negative values (#226)", () => {
+  // A negative value is invalid: it is treated like a missing one (no point, outline broken,
+  // a stop reading "No data") but says its real value and "not shown".
   const root = () =>
     serverRender(
       <RadarChart title="T" axes={["a", "b", "c"]} series={[{ name: "s", data: [50, -40, 30] }]} />,
     );
 
-  // #226: a negative value is drawn at the centre, never mirrored through it.
-  // The scale has no minimum prop, so the centre is always 0 and negatives are clamped to it.
-  it("draws a negative value at the centre, not on the far side", () => {
+  it("draws no point and breaks the outline at its axis, as a missing value does", () => {
     const r = root();
-    const spoke = r.querySelector("line.raster-chart__axis")!;
-    const c = { x: Number(spoke.getAttribute("x1")), y: Number(spoke.getAttribute("y1")) };
-    const b = markerCentre(r.querySelectorAll(".raster-radar__point")[1].getAttribute("d")!);
-    expect(Math.hypot(b.x - c.x, b.y - c.y)).toBeLessThan(1);
+    expect(r.querySelectorAll(".raster-radar__point")).toHaveLength(2);
+    expect(r.querySelector("polygon.raster-radar__line")).toBeNull();
+    expect(r.querySelector("path.raster-radar__line")!.getAttribute("d")!.match(/M/g)).toHaveLength(
+      1,
+    );
+    expect(r.querySelectorAll(".raster-missing")).toHaveLength(1);
     expect(drawnAsNamed(r)).toEqual([]);
+    expect(sound(r)).toEqual([]);
   });
 
-  it("names a negative value with its real value, in the name and the table", () => {
+  it("names it with its real value and not shown, in the name and the table", () => {
     const r = root();
-    expect(markNames(r)[1]).toBe("s, b: -40, 2 of 3");
-    expect(tableRows(r)[1]).toEqual(["b", "-40"]);
+    expect(markNames(r)[1]).toBe("s, b: -40, not shown, 2 of 3");
+    expect(tableRows(r)[1]).toEqual(["b", "-40, not shown"]);
   });
 
-  it("draws a negative value at the centre with a fixed max too", () => {
-    const r = serverRender(
+  it("says how many values aren't shown in the summary, apart from missing ones", () => {
+    expect(summaryText(root())).toBe(
+      "Radar chart, 2 points. a to c. Values from 30 to 50. 1 value not shown.",
+    );
+    const both = serverRender(
       <RadarChart
         title="T"
-        axes={["a", "b", "c", "d", "e"]}
-        series={[{ name: "s", data: [60, 40, -20, 80, 50] }]}
-        max={100}
+        axes={["a", "b", "c", "d"]}
+        series={[{ name: "s", data: [5, null, -1, -2] }]}
       />,
+    );
+    expect(summaryText(both)).toContain("1 value missing. 2 values not shown.");
+  });
+
+  it("leaves a negative value out of the automatic max", () => {
+    const r = serverRender(
+      <RadarChart title="T" axes={["a", "b", "c"]} series={[{ name: "s", data: [2, -500, 4] }]} />,
     );
     const spoke = r.querySelector("line.raster-chart__axis")!;
     const c = { x: Number(spoke.getAttribute("x1")), y: Number(spoke.getAttribute("y1")) };
-    const p = markerCentre(r.querySelectorAll(".raster-radar__point")[2].getAttribute("d")!);
-    expect(Math.hypot(p.x - c.x, p.y - c.y)).toBeLessThan(1);
-    expect(markNames(r)[2]).toBe("s, c: -20, 3 of 5");
+    // 4 is the largest value, so the point for 2 is half way out.
+    const half = markerCentre(r.querySelectorAll(".raster-radar__point")[0].getAttribute("d")!);
+    const outer = Number(spoke.getAttribute("y1")) - Number(spoke.getAttribute("y2"));
+    expect(Math.hypot(half.x - c.x, half.y - c.y)).toBeCloseTo(outer / 2, 0);
+  });
+
+  it("stops the keyboard on it, selects it, and doesn't call onMarkClick", () => {
+    const onMarkClick = vi.fn();
+    const onSelect = vi.fn();
+    render(
+      <RadarChart
+        title="T"
+        axes={["a", "b", "c"]}
+        series={[{ name: "s", data: [5, -40, 8] }]}
+        onMarkClick={onMarkClick}
+        onSelect={onSelect}
+      />,
+    );
+    press(screen.getByRole("button", { name: /a: 5, 1 of 3$/ }), "ArrowRight");
+    expect(focusedName()).toBe("s, b: -40, not shown, 2 of 3");
+    press(document.activeElement!, "Enter");
+    expect(onMarkClick).not.toHaveBeenCalled();
+    expect(onSelect).toHaveBeenCalledWith({ series: 0, point: 1 });
+  });
+
+  it("says No data when every value is negative or missing", () => {
+    const r = serverRender(
+      <RadarChart title="T" axes={["a", "b"]} series={[{ name: "s", data: [-1, null] }]} />,
+    );
+    expect(r.querySelector(".raster-chart__no-data")?.textContent).toBe("No data");
+    expect(summaryText(r)).toBe("Radar chart. No data. 1 value not shown.");
+  });
+
+  it("translates not shown with labels.notShown", () => {
+    const r = serverRender(
+      <RadarChart
+        title="T"
+        axes={["a", "b"]}
+        series={[{ name: "s", data: [5, -1] }]}
+        labels={{ notShown: "nicht angezeigt" }}
+      />,
+    );
+    expect(markNames(r)[1]).toBe("s, b: -1, nicht angezeigt, 2 of 2");
   });
 });
 

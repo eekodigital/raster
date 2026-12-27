@@ -21,7 +21,9 @@ export type RadarSeries = {
   /**
    * One value per axis. A missing value (`null`, `undefined`, `NaN` or
    * `±Infinity`) breaks the outline at its axis, draws no point and reads
-   * "No data"; values beyond the axes are ignored.
+   * "No data"; values beyond the axes are ignored. A negative value is invalid:
+   * it is treated like a missing one, but reads its real value and "not shown",
+   * with a warning in development.
    */
   data: (number | null)[];
   color?: string;
@@ -40,8 +42,7 @@ export type RadarChartProps = ChartFrameOptions & {
   /**
    * The value at the outer ring; the centre is 0. Must be above 0, otherwise
    * it is ignored with a warning in development. Default: the largest value
-   * (at least 1). A negative value is drawn at the centre and named with its
-   * real value.
+   * (at least 1; negative values don't count).
    */
   max?: number;
   /** Fixed diameter in px. Omit to fill the container's width. */
@@ -96,10 +97,21 @@ export function RadarChart({
   const margin = clamp(sideRoom + 14, 40, size * 0.3);
   const radius = Math.max(size / 2 - margin, 0);
   // One value per axis: extra values have no axis to sit on; a missing one is null and isn't drawn.
-  const data = series.map((s) =>
+  const given = series.map((s) =>
     normalise(s.data as Maybe[], count, `RadarChart series "${s.name}"`),
   );
+  // A negative value is invalid: it is treated as missing (nothing drawn) but keeps its real
+  // value, which its name and the table give with "not shown". `data` is what is drawn.
+  const data = given.map((row, si) =>
+    row.map((v, i) => {
+      if (v === null || v >= 0) return v;
+      warnDev(`RadarChart: negative value for ${series[si].name}, ${axes[i]} not shown.`);
+      return null;
+    }),
+  );
+  const hidden = (si: number, i: number) => given[si][i] !== null && data[si][i] === null;
   const present = presentOf(data.flat());
+  const notShown = presentOf(given.flat()).length - present.length;
   // The scale runs from the centre (0) to `max`; a `max` that can't be a scale is ignored.
   const auto = Math.max(...present, 1);
   const validMax = maxProp !== undefined && Number.isFinite(maxProp) && maxProp > 0;
@@ -107,10 +119,17 @@ export function RadarChart({
     warnDev(`RadarChart: max must be a number above 0; using ${auto}.`);
   const maxVal = validMax ? maxProp : auto;
 
+  const cellOf = (si: number, i: number) =>
+    hidden(si, i)
+      ? `${format(given[si][i]!)}, ${labels.notShown}`
+      : data[si][i] === null
+        ? labels.noData
+        : format(data[si][i]!);
+
   const activate = interactive
     ? (si: number, pi: number) => {
         selection.toggle({ series: si, point: pi });
-        // A missing value is selectable, but has no value to report.
+        // A missing or not-shown value is selectable, but has no value to report.
         const value = data[si][pi];
         if (value !== null)
           onMarkClick?.({ index: { series: si, point: pi }, value, datum: undefined });
@@ -130,7 +149,8 @@ export function RadarChart({
     type: "radar",
     series: series.length,
     points: present.length,
-    missing: data.flat().length - present.length,
+    missing: data.flat().length - present.length - notShown,
+    notShown,
     x: count ? [axes[0], axes[count - 1]] : undefined,
     y: range ? [format(range[0]), format(range[1])] : undefined,
   });
@@ -165,7 +185,7 @@ export function RadarChart({
         headers: [labels.axisColumn, ...series.map((s) => s.name)],
         rows: axes.map((axis, i) => ({
           key: i,
-          cells: [axis, ...data.map((d) => (d[i] === null ? labels.noData : format(d[i]!)))],
+          cells: [axis, ...data.map((_, si) => cellOf(si, i))],
         })),
       }}
     >
@@ -204,7 +224,7 @@ export function RadarChart({
         const color = s.color ?? seriesColor(si);
         const row = data[si];
         const points = row.map((v, i) =>
-          v === null ? null : polarToCartesian(c, c, (Math.max(v, 0) / maxVal) * radius, i, count),
+          v === null ? null : polarToCartesian(c, c, (v / maxVal) * radius, i, count),
         );
         const text = (ps: { x: number; y: number }[]) => ps.map((p) => `${p.x},${p.y}`).join(" ");
         // The outline is one ring; a missing value breaks it at its axis. Each
@@ -270,7 +290,7 @@ export function RadarChart({
                   {
                     series: s.name,
                     x: axes[pi],
-                    y: row[pi] === null ? labels.noData : format(row[pi]!),
+                    y: cellOf(si, pi),
                     index: pi,
                     count,
                   },

@@ -104,16 +104,22 @@ function categoryChecks(
     missingNamed = false,
     drawn = true,
     names = true,
+    hideNegative = false,
   }: {
     cover?: [number, number] | null;
     stacked?: boolean;
     missingNamed?: boolean;
     drawn?: boolean;
     names?: boolean;
+    /** Radar: a negative value isn't drawn; it reads its real value and "not shown". */
+    hideNegative?: boolean;
   },
 ): Checks {
   const categories = categoriesOf(f);
-  const all = rows.flat();
+  const negative = (v: number | null): v is number => hideNegative && v !== null && v < 0;
+  const all = rows.flat().map((v) => (negative(v) ? null : v));
+  const notShown = rows.flat().filter(negative).length;
+  const nameFormat = (v: number) => (hideNegative && v < 0 ? `${format(v)}, not shown` : format(v));
   return {
     sound: () => sound(root),
     plot: () => insidePlot(root),
@@ -121,10 +127,16 @@ function categoryChecks(
     table: () =>
       tableAgrees(
         root,
-        categories.map((c, i) => [c, ...rows.map((r) => cell(r[i]))]),
+        categories.map((c, i) => [
+          c,
+          ...rows.map((r) => (negative(r[i]) ? `${format(r[i])}, not shown` : cell(r[i]))),
+        ]),
       ),
-    ...(names && { names: () => namesAgree(root, all, { format, missingNamed }) }),
-    summary: () => summaryAgrees(root, all, { format }),
+    ...(names && {
+      names: () =>
+        namesAgree(root, hideNegative ? rows.flat() : all, { format: nameFormat, missingNamed }),
+    }),
+    summary: () => summaryAgrees(root, all, { format, notShown }),
     tabs: () => oneTabStop(root),
     ...(cover !== undefined && cover && { ticks: () => ticksSound(root, cover) }),
   };
@@ -234,7 +246,7 @@ const MODES: Record<string, Mode> = {
         series={[{ name: "s", data: f.values as number[] }]}
       />
     ),
-    checks: (root, f) => categoryChecks(root, f, [over(f)], {}),
+    checks: (root, f) => categoryChecks(root, f, [over(f)], { hideNegative: true }),
   },
   "ScatterChart missing y": {
     render: (f) => (
