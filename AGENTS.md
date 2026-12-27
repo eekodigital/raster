@@ -12,6 +12,7 @@ Raster is a small, performant, accessibility-first, opinionated charting library
 ## Working in the repo
 
 - Tests and how to write them: [TESTING.md](TESTING.md).
+- Wording, label keys, value states and number formatting: [CONTENT.md](CONTENT.md).
 - Commands: see Development in the [README](README.md). Run `pnpm check:dist` after `pnpm build`.
 - Anything users will notice needs a changeset (`pnpm changeset`).
 - Don't compare Raster with other chart libraries in the code, docs, issues or PRs.
