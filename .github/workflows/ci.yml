@@ -42,8 +42,8 @@ jobs:
         timeout-minutes: 5
       - run: cd docs && pnpm test:e2e
 
-  size:
-    name: Bundle size
+  dist:
+    name: Built package
     if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -56,5 +56,5 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
-      # Per-entry min+gzip budget; also fails if any JS entry imports CSS.
-      - run: pnpm size
+      # Fails if built JS imports CSS or an entry has the wrong "use client" marker.
+      - run: pnpm check:dist

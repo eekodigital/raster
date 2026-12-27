@@ -111,7 +111,7 @@
     "test": "vp test run",
     "test:coverage": "vp test run --coverage",
     "test:watch": "vp test",
-    "size": "node scripts/check-size.ts",
+    "check:dist": "node scripts/check-dist.ts",
     "version-packages": "changeset version && vp check --fix"
   },
   "devDependencies": {

@@ -94,10 +94,10 @@ Give a chart a `ref` and pass it to `exportSVG` or `exportPNG` from `@eekodigita
 
 ```sh
 pnpm install
-pnpm build   # build dist/ (JS entries + styles.css)
-pnpm test    # unit tests
-pnpm size    # per-entry bundle-size budget (after build)
-pnpm dev     # library watch + docs site
+pnpm build       # build dist/ (JS entries + styles.css)
+pnpm test        # unit tests
+pnpm check:dist  # checks on the built package (after build)
+pnpm dev         # library watch + docs site
 ```
 
 ### Releasing
