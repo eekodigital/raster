@@ -32,7 +32,7 @@ A value may be `null` (or `undefined`, `NaN` or `±Infinity`): it means missing,
 
 ## Negative and zero values
 
-A donut shows parts of a whole, so a negative value is invalid: its segment is left out everywhere (drawing, legend, names, summary and table), as if you hadn't passed it, and development builds warn. Shares are of the remaining total. A zero value is valid but draws no segment and takes no keyboard stop; it stays in the table. When nothing positive remains, one "No data" is centred in the ring.
+A donut shows parts of a whole, so a negative value is invalid. It is treated like a missing value: no segment and no share (shares are of the rest), no keyboard stop. It stays in the legend, and the table gives its real value and "not shown" (`-5, not shown`), and the summary says "1 value not shown". Development builds warn. Callbacks still report the index in your array. Reword "not shown" with `labels.notShown`. A zero value is valid but draws no segment and takes no keyboard stop; it stays in the table. When nothing positive remains, one "No data" is centred in the ring.
 
 ## Accessibility
 

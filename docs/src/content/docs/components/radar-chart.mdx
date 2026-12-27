@@ -32,7 +32,7 @@ The keyboard still stops on a missing value, announced "No data", and `onSelect`
 
 ## Negative values
 
-The centre is 0. A negative value is real data: its point is drawn at the centre, never mirrored to the far side, and its real value is in the accessible name, tooltip and table. `max` must be above 0: otherwise it is ignored (with a warning in development) and the largest value is used.
+The centre is 0, so a negative value is invalid. It is not drawn: no point, and the outline breaks at its axis, as for a missing value. Its stop reads the real value and "not shown" (`s, b: -40, not shown, 2 of 3`), so does the table, and the summary says "1 value not shown". Development builds warn. `onSelect` is called for it, `onMarkClick` is not. A negative value is left out of the automatic `max`; `max` must be above 0, otherwise it is ignored (with a warning in development) and the largest value is used. Reword "not shown" with `labels.notShown`.
 
 ## Accessibility
 
