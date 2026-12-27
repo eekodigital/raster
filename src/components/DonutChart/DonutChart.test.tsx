@@ -204,18 +204,18 @@ describe("DonutChart negative and zero values (#226)", () => {
       expect(shares(root)).toEqual([33, 67]);
       expect(markNames(root)).toEqual(["d0: 10 (33%), 1 of 2", "d2: 20 (67%), 2 of 2"]);
       expect(summaryText(root)).toBe(
-        "Donut chart, 2 points. Values from 10 to 20. 1 value not shown.",
+        "Donut chart, 2 points. Values from 10 to 20. 1 value out of range.",
       );
       expect(sound(root)).toEqual([]);
     });
   });
 
-  it("keeps it in the table with its real value and not shown", () => {
+  it("keeps it in the table with its real value and out of range", () => {
     warned(() => {
       const root = segments([10, -5, 20]);
       expect(tableRows(root)).toEqual([
         ["d0", "10", "33%"],
-        ["d1", "-5, not shown", "not shown"],
+        ["d1", "-5, out of range", "out of range"],
         ["d2", "20", "67%"],
       ]);
     });
@@ -241,7 +241,9 @@ describe("DonutChart negative and zero values (#226)", () => {
   it("warns in development, naming the segment", () => {
     warned((warn) => {
       segments([10, -5, 20]);
-      expect(warn).toHaveBeenCalledWith("[raster] DonutChart: negative value for d1 not shown.");
+      expect(warn).toHaveBeenCalledWith(
+        "[raster] DonutChart: negative value for d1 is out of range.",
+      );
       expect(warn).toHaveBeenCalledTimes(1);
     });
   });
@@ -256,7 +258,7 @@ describe("DonutChart negative and zero values (#226)", () => {
   it("says No data when only negative values were passed", () => {
     warned(() => {
       const root = segments([-1, -2]);
-      expect(summaryText(root)).toBe("Donut chart. No data. 2 values not shown.");
+      expect(summaryText(root)).toBe("Donut chart. No data. 2 values out of range.");
       expect(markNames(root)).toEqual([]);
       expect(root.querySelector(".raster-chart__no-data")?.textContent).toBe("No data");
     });

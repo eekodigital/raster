@@ -17,7 +17,7 @@ export type DonutDatum = {
   /**
    * A missing value (`null`, `undefined`, `NaN` or `±Infinity`) draws no segment and reads "No data".
    * A negative value is invalid: it is treated like a missing one, but reads its real value and
-   * "not shown", with a warning in development.
+   * "out of range", with a warning in development.
    */
   value: number | null;
   color: string;
@@ -68,11 +68,11 @@ export function DonutChart({
   const midRadius = outerRadius - thickness / 2;
 
   // A negative value can't be a share: it is treated as missing (no segment, no share) but its
-  // table row keeps the real value, with "not shown".
+  // table row keeps the real value, with "out of range".
   const data = given;
   const negative = data.map((d) => isPresent(d.value) && d.value < 0);
   data.forEach((d, i) => {
-    if (negative[i]) warnDev(`DonutChart: negative value for ${d.label} not shown.`);
+    if (negative[i]) warnDev(`DonutChart: negative value for ${d.label} is out of range.`);
   });
   // A missing value takes no share: shares are of the present total.
   const values = data.map((d, i) => (isPresent(d.value) && !negative[i] ? d.value : null));
@@ -83,7 +83,7 @@ export function DonutChart({
   const pct = (v: number) => percent(total > 0 ? v / total : 0);
   const cellOf = (i: number) =>
     negative[i]
-      ? `${format(data[i].value!)}, ${labels.notShown}`
+      ? `${format(data[i].value!)}, ${labels.outOfRange}`
       : values[i] === null
         ? labels.noData
         : format(values[i]!);
@@ -112,7 +112,7 @@ export function DonutChart({
     series: 1,
     points: visible.length,
     missing: data.length - present.length - negative.filter(Boolean).length,
-    notShown: negative.filter(Boolean).length,
+    outOfRange: negative.filter(Boolean).length,
     y: range ? [format(range[0]), format(range[1])] : undefined,
   });
 
@@ -143,7 +143,7 @@ export function DonutChart({
           cells: [
             d.label,
             cellOf(i),
-            negative[i] ? labels.notShown : values[i] === null ? labels.noData : pct(values[i]!),
+            negative[i] ? labels.outOfRange : values[i] === null ? labels.noData : pct(values[i]!),
           ],
         })),
       }}

@@ -111,15 +111,16 @@ function categoryChecks(
     missingNamed?: boolean;
     drawn?: boolean;
     names?: boolean;
-    /** Radar: a negative value isn't drawn; it reads its real value and "not shown". */
+    /** Radar: a negative value isn't drawn; it reads its real value and "out of range". */
     hideNegative?: boolean;
   },
 ): Checks {
   const categories = categoriesOf(f);
   const negative = (v: number | null): v is number => hideNegative && v !== null && v < 0;
   const all = rows.flat().map((v) => (negative(v) ? null : v));
-  const notShown = rows.flat().filter(negative).length;
-  const nameFormat = (v: number) => (hideNegative && v < 0 ? `${format(v)}, not shown` : format(v));
+  const outOfRange = rows.flat().filter(negative).length;
+  const nameFormat = (v: number) =>
+    hideNegative && v < 0 ? `${format(v)}, out of range` : format(v);
   return {
     sound: () => sound(root),
     plot: () => insidePlot(root),
@@ -129,14 +130,14 @@ function categoryChecks(
         root,
         categories.map((c, i) => [
           c,
-          ...rows.map((r) => (negative(r[i]) ? `${format(r[i])}, not shown` : cell(r[i]))),
+          ...rows.map((r) => (negative(r[i]) ? `${format(r[i])}, out of range` : cell(r[i]))),
         ]),
       ),
     ...(names && {
       names: () =>
         namesAgree(root, hideNegative ? rows.flat() : all, { format: nameFormat, missingNamed }),
     }),
-    summary: () => summaryAgrees(root, all, { format, notShown }),
+    summary: () => summaryAgrees(root, all, { format, outOfRange }),
     tabs: () => oneTabStop(root),
     ...(cover !== undefined && cover && { ticks: () => ticksSound(root, cover) }),
   };
@@ -308,12 +309,12 @@ function scatterChecks(root: HTMLElement, f: ValuesFixture, axis: "x" | "y"): Ch
 /**
  * Donut: shares are never negative or above 100%, the drawn ones sum to 100%,
  * and a missing value reads "No data" in the table. A negative value is
- * treated as missing, but its table row keeps the real value and "not shown"
+ * treated as missing, but its table row keeps the real value and "out of range"
  * (#226).
  */
 function donutChecks(root: HTMLElement, f: ValuesFixture): Checks {
   const values = f.values.map((v) => (isMissing(v) ? null : (v as number)));
-  const notShown = values.filter((v) => v !== null && v < 0).length;
+  const outOfRange = values.filter((v) => v !== null && v < 0).length;
   const shares = () => {
     const out: string[] = [];
     const named = markNames(root).map((n) => nameParts(n)?.value ?? n);
@@ -338,7 +339,7 @@ function donutChecks(root: HTMLElement, f: ValuesFixture): Checks {
       tableRows(root).flatMap((row, i) =>
         values[i] === null && row[1] !== NO_DATA
           ? [`I6: table row ${i + 1} gives "${row[1]}" for a missing value`]
-          : values[i] !== null && values[i]! < 0 && row[1] !== `${format(values[i]!)}, not shown`
+          : values[i] !== null && values[i]! < 0 && row[1] !== `${format(values[i]!)}, out of range`
             ? [`I6: table row ${i + 1} gives "${row[1]}" for a negative value`]
             : [],
       ),
@@ -349,14 +350,14 @@ function donutChecks(root: HTMLElement, f: ValuesFixture): Checks {
       // Only a value of exactly 0 has no segment; a tiny positive value is real data.
       const want = values.filter((v) => v !== null && v > 0).length;
       if (drawn !== want) return [`I7: ${drawn} segments drawn for ${want} positive values`];
-      const notShownSaid = `${notShown} ${notShown === 1 ? "value" : "values"} not shown`;
-      if (notShown && !said.includes(notShownSaid))
-        return [`I7: summary "${said}" doesn't say "${notShownSaid}"`];
+      const outOfRangeSaid = `${outOfRange} ${outOfRange === 1 ? "value" : "values"} out of range`;
+      if (outOfRange && !said.includes(outOfRangeSaid))
+        return [`I7: summary "${said}" doesn't say "${outOfRangeSaid}"`];
       return drawn
         ? said.includes(`${drawn} ${drawn === 1 ? "point" : "points"}`)
           ? []
           : [`I7: summary "${said}" doesn't count the ${drawn} drawn segments`]
-        : summaryAgrees(root, [], { format, notShown });
+        : summaryAgrees(root, [], { format, outOfRange });
     },
     tabs: () => oneTabStop(root),
   };

@@ -32,7 +32,7 @@ The keyboard still stops on a missing value, announced "No data", and `onSelect`
 
 ## Negative values
 
-The centre is 0, so a negative value is invalid. It is not drawn: no point, and the outline breaks at its axis, as for a missing value. Its stop reads the real value and "not shown" (`s, b: -40, not shown, 2 of 3`), so does the table, and the summary says "1 value not shown". Development builds warn. `onSelect` is called for it, `onMarkClick` is not. A negative value is left out of the automatic `max`; `max` must be above 0, otherwise it is ignored (with a warning in development) and the largest value is used. Reword "not shown" with `labels.notShown`.
+The centre is 0, so a negative value is outside the range the chart can show. It draws nothing: no point, and the outline breaks at its axis, as for a missing value. Its stop reads the real value with "out of range" (`s, b: -40, out of range, 2 of 3`), so does the table, and the summary says "1 value out of range". Development builds warn. `onSelect` is called for it, `onMarkClick` is not. A negative value is left out of the automatic `max`; `max` must be above 0, otherwise it is ignored (with a warning in development) and the largest value is used. Reword "out of range" with `labels.outOfRange`.
 
 ## Accessibility
 

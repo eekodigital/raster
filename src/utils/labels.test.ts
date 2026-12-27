@@ -11,19 +11,19 @@ describe("labels", () => {
     expect(DEFAULT_LABELS.tableCaption("Sales")).toBe("Data for Sales");
     expect(DEFAULT_LABELS.selectionCleared).toBe("Selection cleared");
     expect(DEFAULT_LABELS.noData).toBe("No data");
-    expect(DEFAULT_LABELS.notShown).toBe("not shown");
+    expect(DEFAULT_LABELS.outOfRange).toBe("out of range");
   });
 
   it("says how many values aren't shown, apart from the missing ones", () => {
     const base = { type: "donut", series: 1, points: 2 } as const;
-    expect(summarize({ ...base, notShown: 1 }, DEFAULT_LABELS, n)).toBe(
-      "Donut chart, 2 points. 1 value not shown.",
+    expect(summarize({ ...base, outOfRange: 1 }, DEFAULT_LABELS, n)).toBe(
+      "Donut chart, 2 points. 1 value out of range.",
     );
-    expect(summarize({ ...base, missing: 1, notShown: 3 }, DEFAULT_LABELS, n)).toBe(
-      "Donut chart, 2 points. 1 value missing. 3 values not shown.",
+    expect(summarize({ ...base, missing: 1, outOfRange: 3 }, DEFAULT_LABELS, n)).toBe(
+      "Donut chart, 2 points. 1 value missing. 3 values out of range.",
     );
-    expect(summarize({ ...base, points: 0, notShown: 2 }, DEFAULT_LABELS, n)).toBe(
-      "Donut chart. No data. 2 values not shown.",
+    expect(summarize({ ...base, points: 0, outOfRange: 2 }, DEFAULT_LABELS, n)).toBe(
+      "Donut chart. No data. 2 values out of range.",
     );
   });
 
