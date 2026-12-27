@@ -29,9 +29,10 @@ minimumReleaseAgeExclude:
 overrides:
   "esbuild@<0.28.1": ">=0.28.1"
   "yaml@<2.8.3": ">=2.8.3"
-  # postcss-selector-parser GHSA-rj75-hqrm-r3gf (moderate), via the docs-only
-  # chain @expressive-code/core > postcss-nested 6, which asks for ^6.
-  "postcss-selector-parser@6": "7.1.6"
+  # postcss-selector-parser GHSA-rj75-hqrm-r3gf and GHSA-67xj-gfww-g738
+  # (moderate), via the docs-only chain @expressive-code/core >
+  # postcss-nested 6, which asks for ^6.
+  "postcss-selector-parser@6": "7.1.8"
   # http-cache-semantics GHSA-ch52-4w7c-c8xp (high), via astro (docs only),
   # which asks for ^4.2.0. Drop once astro resolves 4.3.0+ on its own.
   "http-cache-semantics@<4.3.0": ">=4.3.0"
@@ -53,6 +54,10 @@ overrides:
   # for ^7.0.0. 8.x is ESM-only, as are its consumers. Drop once svgo/css-select
   # resolve 8.1.0+ on their own.
   "css-what@7": "8.1.0"
+  # domutils GHSA-qx47-vpjg-465w (high) and GHSA-67qx-9g9r-35qr (moderate),
+  # fixed only in 4.1.0+. css-select 6 (via astro > svgo, which asks for ^6)
+  # pins domutils 3; 7.x moves to domutils 4. Drop once svgo asks for ^7.
+  "css-select@6": "7.0.0"
 catalog:
   # The root package's vite is vite-plus's core, so vitest has one instance
   # (vite-plus/test re-exports it). Docs keep Astro's own vite.
