@@ -26,17 +26,17 @@ Compare current state against a target or another audit. Give a series `lineStyl
 
 ## Missing values
 
-A value may be `null` (or `undefined`, `NaN` or `±Infinity`): it means missing, never 0. The outline breaks at its axis and no point is drawn. The table says "No data" and the summary says how many values are missing.
+A value may be `null` (or `undefined`, `NaN` or `±Infinity`): it means missing, never 0. The outline breaks at its axis and no point is drawn. The table says "No data", and the summary says how many points have no data ("No data for 1 point."). Reword it with `labels.noData`.
 
 The keyboard still stops on a missing value, announced "No data", and `onSelect` is called for it; `onMarkClick` is not, as there is no value to give it. When every value is missing, the value rings are left out, the axes and their names stay, and one "No data" is centred. Reword it with `labels.noData`.
 
 ## Negative values
 
-The centre is 0, so a negative value is outside the range the chart can show. It draws nothing: no point, and the outline breaks at its axis, as for a missing value. Its stop reads the real value with "cannot be drawn" (`s, b: -40, cannot be drawn, 2 of 3`), so does the table, and the summary says "1 value cannot be drawn". Development builds warn. `onSelect` is called for it, `onMarkClick` is not. A negative value is left out of the automatic `max`; `max` must be above 0, otherwise it is ignored (with a warning in development) and the largest value is used. Reword "cannot be drawn" with `labels.cannotDraw`.
+The centre is 0, so the chart cannot draw a negative value. It draws nothing: no point, and the outline breaks at its axis, as for a missing value. Its stop reads the real value with "cannot be drawn" (`s, b: -40, cannot be drawn, 2 of 3`), so does the table, and the summary says "1 point cannot be drawn." Development builds warn. `onSelect` is called for it, `onMarkClick` is not. A negative value is left out of the automatic `max`; `max` must be above 0, otherwise it is ignored (with a warning in development) and the largest value is used. Reword "cannot be drawn" with `labels.cannotDraw`, and its summary sentence with `labels.cannotDrawCount`. When no point can be drawn, that sentence is also the text centred in the chart.
 
 ## Accessibility
 
-- A `role="figure"` named by the visible `title` and described by a generated summary (chart type, series and point counts, range).
+- A `role="figure"` named by the visible `title` and described by a generated summary (chart type, series and the points drawn, then how many have no data or cannot be drawn, then the range).
 - The SVG is a `role="group"` with `aria-roledescription="chart"`; no `graphics-*` roles.
 - Each series is a `role="group"`; each point is labelled `{series}, {axis}: {value}, 2 of 5`. With `onSelect`, `selectedIndex` or a click handler, marks are `role="button"` with `aria-pressed`; otherwise they're static `role="img"`.
 - Points use a different marker shape per series, and outlines a different dash pattern in forced-colours mode (a dashed or dotted `lineStyle` keeps its own).

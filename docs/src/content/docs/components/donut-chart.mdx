@@ -28,15 +28,15 @@ Use smaller `size` and `thickness` for inline progress indicators.
 
 ## Missing values
 
-A value may be `null` (or `undefined`, `NaN` or `±Infinity`): it means missing, never 0. Its segment is left out, and the others' shares are of the present total. The table says "No data" for it, and the summary says how many values are missing. A missing value has no keyboard stop. When every value is missing, one "No data" is centred in the ring. Reword it with `labels.noData`.
+A value may be `null` (or `undefined`, `NaN` or `±Infinity`): it means missing, never 0. Its segment is left out, and the others' shares are of the present total. The table says "No data" for it, and the summary says how many points have no data ("No data for 1 point."). A missing value has no keyboard stop. When every value is missing, one "No data" is centred in the ring. Reword it with `labels.noData`.
 
 ## Negative and zero values
 
-A donut shows parts of a whole, so a negative value is outside the range it can show. It draws nothing, like a missing value: no segment and no share (shares are of the rest), no keyboard stop. It stays in the legend, and the table reads its real value with "cannot be drawn" (`-5, cannot be drawn`), and the summary says "1 value cannot be drawn". Development builds warn. Callbacks still report the index in your array. Reword "cannot be drawn" with `labels.cannotDraw`. A zero value is valid but draws no segment and takes no keyboard stop; it stays in the table. When nothing positive remains, one "No data" is centred in the ring.
+A donut shows parts of a whole, so it cannot draw a negative value. It draws nothing, like a missing value: no segment and no share (shares are of the rest), no keyboard stop. It stays in the legend. The table gives its real value in the value cell (`-5`) and says "cannot be drawn" in the share cell, and the summary says "1 point cannot be drawn." Development builds warn. Callbacks still report the index in your array. Reword "cannot be drawn" with `labels.cannotDraw`, and its summary sentence with `labels.cannotDrawCount`. When every point cannot be drawn, that sentence is centred in the ring. A zero value is valid but draws no segment and takes no keyboard stop; it stays in the table, and the summary counts it as a point.
 
 ## Accessibility
 
-- A `role="figure"` named by the visible `title` and described by a generated summary (chart type, series and point counts, range).
+- A `role="figure"` named by the visible `title` and described by a generated summary (chart type, series and the points drawn, then how many have no data or cannot be drawn, then the range).
 - The SVG is a `role="group"` with `aria-roledescription="chart"`; no `graphics-*` roles.
 - Each segment is labelled `{label}: {value} ({percent}), 2 of 4`. Zero-value segments are skipped. With `onSelect`, `selectedIndex` or a click handler, marks are `role="button"` with `aria-pressed`; otherwise they're static `role="img"`.
 - A visible **Show data table** disclosure (a native `<details>`/`<summary>`, so it opens without JavaScript) reveals a real table captioned `Data for {title}`, with `th scope` headers and values run through `formatValue`.

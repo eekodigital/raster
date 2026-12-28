@@ -59,7 +59,7 @@ import { Chart } from "@tanstack/charts/react";
 
 ## `describeChart`
 
-`describeChart(parts, labels?)` writes the summary in raster's words, from the same parts raster's charts use: `type`, `series`, `points`, and the `x` and `y` ranges already formatted. `type` is one of raster's chart types, worded by `labels.chartNames`. For any other chart, give a `name` instead: `describeChart({ name: "Heatmap", series: 1, points: 120 })` gives "Heatmap, 120 points.". Counts are formatted in `labels.locale`, and `labels.summary` rewords or translates it, exactly as for raster's charts. See [Accessibility](/guides/accessibility/).
+`describeChart(parts, labels?)` writes the summary in raster's words, from the same parts raster's charts use: `type`, `series`, `points` (the points drawn: leave out any that are missing or cannot be drawn), `missing` and `cannotDraw` (counts of those left out) and the `x` and `y` ranges already formatted. `type` is one of raster's chart types, worded by `labels.chartNames`. For any other chart, give a `name` instead: `describeChart({ name: "Heatmap", series: 1, points: 120 })` gives "Heatmap, 120 points.". Counts are formatted in `labels.locale`, and `labels.summary` rewords or translates it, exactly as for raster's charts. See [Accessibility](/guides/accessibility/).
 
 ## Props
 

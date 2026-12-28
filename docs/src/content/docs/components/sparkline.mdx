@@ -18,7 +18,7 @@ A sparkline shows the shape of a trend, so it always fits its height to the data
 
 ## Missing values
 
-A value in `data` may be `null` (or `undefined`, `NaN` or `±Infinity`): it means missing, never 0. The line breaks there. "First" and "last" in the summary are the first and last present values, and with no present value the summary says "No data". Reword it with `labels.noData`.
+A value in `data` may be `null` (or `undefined`, `NaN` or `±Infinity`): it means missing, never 0. The line breaks there. "First" and "last" in the summary are the first and last present values, and the summary says how many points have no data ("No data for 1 point."). When every value is missing it says "No data." Reword it with `labels.noData`.
 
 ## Accessibility
 

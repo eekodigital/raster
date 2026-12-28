@@ -51,13 +51,13 @@ For several series, pass `series` (`{ name, data }`, as on LineChart) with `cate
 
 ## Missing values
 
-A value may be `null` (or `undefined`, `NaN` or `±Infinity`): it means missing, never 0. No bar is drawn for it. A small "No data" sits in its slot at the zero line, the table says "No data", and the summary counts the present values and how many are missing. A stacked bar treats a missing segment as nothing.
+A value may be `null` (or `undefined`, `NaN` or `±Infinity`): it means missing, never 0. No bar is drawn for it. A small "No data" sits in its slot at the zero line, the table says "No data", and the summary counts the points drawn and says how many have no data ("No data for 2 points."), second, after what the chart is. A stacked bar treats a missing segment as nothing.
 
 The keyboard still stops on a missing bar, which is announced "No data", and `onSelect` is called for it; `onMarkClick` is not, as there is no value to give it. When every value is missing, the value axis, its ticks and the gridlines are left out, the category labels stay, and one "No data" is centred in the plot. Reword it with `labels.noData`.
 
 ## Accessibility
 
-- A `role="figure"` named by the visible `title` and described by a generated summary (chart type, series and point counts, range).
+- A `role="figure"` named by the visible `title` and described by a generated summary (chart type, series and the points drawn, then how many have no data or cannot be drawn, then the range).
 - The SVG is a `role="group"` with `aria-roledescription="chart"`; no `graphics-*` roles.
 - Each bar is labelled `{x}: {y}, 2 of 4` (several series: `{series}, {x}: {y}, 2 of 4`, inside a `role="group"` per series). With `onSelect`, `selectedIndex` or a click handler, marks are `role="button"` with `aria-pressed`; otherwise they're static `role="img"`.
 - A visible **Show data table** disclosure (a native `<details>`/`<summary>`, so it opens without JavaScript) reveals a real table captioned `Data for {title}`, with `th scope` headers and values run through `formatValue`.
