@@ -924,6 +924,26 @@ describe("BarChart missing values (#186)", () => {
   });
 });
 
+const groupNames = (root: Element) =>
+  [...root.querySelectorAll("g[role=group]")].map((g) => g.getAttribute("aria-label"));
+
+describe("BarChart series group names", () => {
+  it("count the points drawn, while mark places count every stop", () => {
+    const root = serverRender(
+      <BarChart
+        title="T"
+        categories={["a", "b", "c"]}
+        series={[
+          { name: "s", data: [1, null, 3] },
+          { name: "t", data: [null, null, null] },
+        ]}
+      />,
+    );
+    expect(groupNames(root)).toEqual(["s, 2 points", "t, 0 points"]);
+    expect(markNames(root)[1]).toBe("s, b: No data, 2 of 3");
+  });
+});
+
 describe("BarChart duplicate names (#227)", () => {
   // #227: the series name is the React key, so React warns of a duplicate key.
   it.fails("draws two series with the same name, with no duplicate-key warning", () => {

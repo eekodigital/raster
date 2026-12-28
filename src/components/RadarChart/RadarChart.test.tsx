@@ -138,7 +138,7 @@ describe("RadarChart keyboard", () => {
         title="Partial"
       />,
     );
-    screen.getByRole("group", { name: "Short, 5 points" });
+    screen.getByRole("group", { name: "Short, 3 points" });
     // Extra values past the last axis are ignored.
     screen.getByRole("group", { name: "Long, 5 points" });
     press(screen.getByRole("img", { name: "Short, A: 1, 1 of 5" }), "End");
@@ -479,6 +479,28 @@ describe("RadarChart negative values (#226)", () => {
       />,
     );
     expect(markNames(r)[1]).toBe("s, b: -1, nicht angezeigt, 2 of 2");
+  });
+});
+
+const groupNames = (root: Element) =>
+  [...root.querySelectorAll("g[role=group]")].map((g) => g.getAttribute("aria-label"));
+
+describe("RadarChart series group names", () => {
+  it("count the points drawn, not those missing or that cannot be drawn", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const root = serverRender(
+        <RadarChart
+          title="T"
+          axes={["a", "b", "c", "d"]}
+          series={[{ name: "s", data: [1, null, -2, 4] }]}
+        />,
+      );
+      expect(groupNames(root)).toEqual(["s, 2 points"]);
+      expect(markNames(root)[2]).toBe("s, c: -2, cannot be drawn, 3 of 4");
+    } finally {
+      warn.mockRestore();
+    }
   });
 });
 

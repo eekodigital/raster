@@ -506,7 +506,9 @@ export function LineChart({
             <g
               key={s.name}
               role={isDense ? undefined : "group"}
-              aria-label={isDense ? undefined : labels.series(s.name, count, n)}
+              aria-label={
+                isDense ? undefined : labels.series(s.name, presentOf(values[si]).length, n)
+              }
               data-series={(si % 8) + 1}
             >
               {areaPath && <path d={areaPath} fill={color} className="raster-line__area" />}

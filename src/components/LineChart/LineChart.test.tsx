@@ -1997,6 +1997,26 @@ describe("LineChart smooth curves (#230)", () => {
   });
 });
 
+const groupNames = (root: Element) =>
+  [...root.querySelectorAll("g[role=group]")].map((g) => g.getAttribute("aria-label"));
+
+describe("LineChart series group names", () => {
+  it("count the points drawn, while mark places count every stop", () => {
+    const root = serverRender(
+      <LineChart
+        title="T"
+        categories={["a", "b", "c"]}
+        series={[
+          { name: "s", data: [1, null, 3] },
+          { name: "t", data: [1, 2, 3] },
+        ]}
+      />,
+    );
+    expect(groupNames(root)).toEqual(["s, 2 points", "t, 3 points"]);
+    expect(markNames(root)[1]).toBe("s, b: No data, 2 of 3");
+  });
+});
+
 describe("LineChart duplicate series names (#227)", () => {
   // #227: the series name is the React key.
   it.fails("draws both series, with no duplicate-key warning", () => {
