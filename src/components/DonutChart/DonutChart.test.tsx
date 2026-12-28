@@ -212,6 +212,17 @@ describe("DonutChart negative and zero values (#226)", () => {
     });
   });
 
+  it("gives a custom mark the value and the share as separate parts", () => {
+    const root = serverRender(
+      <DonutChart
+        title="T"
+        data={[{ label: "Rent", value: 40, color: "red" }]}
+        labels={{ mark: ({ x, y, share }) => `${x} | ${y} | ${share}` }}
+      />,
+    );
+    expect(markNames(root)).toEqual(["Rent | 40 | 100%"]);
+  });
+
   it("keeps it in the table with its real value and cannot be drawn", () => {
     warned(() => {
       const root = segments([10, -5, 20]);

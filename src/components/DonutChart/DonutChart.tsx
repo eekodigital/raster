@@ -177,7 +177,8 @@ export function DonutChart({
               label: labels.mark(
                 {
                   x: d.label,
-                  y: `${format(v)} (${pct(v)})`,
+                  y: format(v),
+                  share: pct(v),
                   index: item,
                   count: visible.length,
                 },

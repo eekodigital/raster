@@ -290,7 +290,12 @@ export function RadarChart({
                   {
                     series: s.name,
                     x: axes[pi],
-                    y: cellOf(si, pi),
+                    y: hidden(si, pi)
+                      ? format(given[si][pi]!)
+                      : data[si][pi] === null
+                        ? labels.noData
+                        : format(data[si][pi]!),
+                    state: hidden(si, pi) ? labels.cannotDraw : undefined,
                     index: pi,
                     count,
                   },

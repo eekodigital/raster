@@ -56,6 +56,36 @@ describe("labels", () => {
     expect(DEFAULT_LABELS.mark({ x: "London", index: 1, count: 3 }, n)).toBe("London, 2 of 3");
   });
 
+  it("composes a mark's state and share from its parts", () => {
+    const name = (parts: Parameters<typeof DEFAULT_LABELS.mark>[0]) =>
+      DEFAULT_LABELS.mark(parts, n);
+    expect(name({ x: "Rent", y: "40", share: "25%", index: 0, count: 3 })).toBe(
+      "Rent: 40 (25%), 1 of 3",
+    );
+    expect(
+      name({
+        series: "Team A",
+        x: "Speed",
+        y: "-20",
+        state: "cannot be drawn",
+        index: 1,
+        count: 5,
+      }),
+    ).toBe("Team A, Speed: -20, cannot be drawn, 2 of 5");
+    expect(
+      name({ x: "Refunds", y: "-20", state: "cannot be drawn", share: "0%", index: 2, count: 4 }),
+    ).toBe("Refunds: -20, cannot be drawn (0%), 3 of 4");
+  });
+
+  it("lets a translation reorder the parts of a mark", () => {
+    const reordered = {
+      ...DEFAULT_LABELS,
+      mark: ({ x, y, state }: { x: string; y?: string; state?: string }) =>
+        `${state ? `${state}: ` : ""}${y} @ ${x}`,
+    };
+    expect(reordered.mark({ x: "Speed", y: "-20", state: "n/a" })).toBe("n/a: -20 @ Speed");
+  });
+
   it("labels a series with its point count", () => {
     expect(DEFAULT_LABELS.series("Pass", 1, n)).toBe("Pass, 1 point");
     expect(DEFAULT_LABELS.series("Pass", 1500, n)).toBe("Pass, 1,500 points");

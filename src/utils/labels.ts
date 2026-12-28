@@ -8,8 +8,12 @@ export type MarkLabelParts = {
   series?: string;
   /** Category, axis or position, already formatted. */
   x: string;
-  /** Value, already formatted; omitted for marks with no value (e.g. map markers). */
+  /** The formatted value, or `labels.noData` for a missing one; omitted for marks with no value (e.g. map markers). */
   y?: string;
+  /** `labels.cannotDraw`, when the mark has a real value the chart cannot draw. */
+  state?: string;
+  /** A donut segment's share of the whole, already formatted ("25%"); omitted elsewhere. */
+  share?: string;
   /** Zero-based position within the series. */
   index: number;
   /** Number of marks in the series. */
@@ -160,8 +164,8 @@ export const DEFAULT_LABELS: ChartLabels = {
   referenceNote: (caption, lines) =>
     `${caption}, with ${lines.length === 1 ? "a reference line" : "reference lines"} (${lines.join("; ")})`,
   series: (name, count, n) => `${name}, ${points(count, n)}`,
-  mark: ({ series, x, y, index, count }, n) =>
-    `${series ? `${series}, ` : ""}${x}${y === undefined ? "" : `: ${y}`}, ${n(index + 1)} of ${n(count)}`,
+  mark: ({ series, x, y, state, share, index, count }, n) =>
+    `${series ? `${series}, ` : ""}${x}${y === undefined ? "" : `: ${y}`}${state ? `, ${state}` : ""}${share ? ` (${share})` : ""}, ${n(index + 1)} of ${n(count)}`,
   chartNames: CHART_NAMES,
   summary: (
     {

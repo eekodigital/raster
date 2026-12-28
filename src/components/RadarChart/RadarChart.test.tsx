@@ -432,6 +432,18 @@ describe("RadarChart negative values (#226)", () => {
     expect(summaryText(r)).toBe("Radar chart. No data. 1 point cannot be drawn.");
   });
 
+  it("gives a custom mark the real value and the state as separate parts", () => {
+    const r = serverRender(
+      <RadarChart
+        title="T"
+        axes={["a", "b", "c"]}
+        series={[{ name: "s", data: [5, -1, null] }]}
+        labels={{ mark: ({ x, y, state }) => `${x} | ${y} | ${state ?? "-"}` }}
+      />,
+    );
+    expect(markNames(r)).toEqual(["a | 5 | -", "b | -1 | cannot be drawn", "c | No data | -"]);
+  });
+
   it("translates cannot be drawn with labels.cannotDraw", () => {
     const r = serverRender(
       <RadarChart
