@@ -98,14 +98,16 @@ export function RadarChart({
   const radius = Math.max(size / 2 - margin, 0);
   // One value per axis: extra values have no axis to sit on; a missing one is null and isn't drawn.
   const given = series.map((s) =>
-    normalise(s.data as Maybe[], count, `RadarChart series "${s.name}"`),
+    normalise(s.data as Maybe[], count, `RadarChart series "${s.name}"`, "axes"),
   );
   // A negative value is invalid: it is treated as missing (nothing drawn) but keeps its real
   // value, which its name and the table give with "cannot be drawn". `data` is what is drawn.
   const data = given.map((row, si) =>
     row.map((v, i) => {
       if (v === null || v >= 0) return v;
-      warnDev(`RadarChart: negative value for ${series[si].name}, ${axes[i]} cannot be drawn.`);
+      warnDev(
+        `RadarChart: "${series[si].name}", "${axes[i]}" is ${v}; the scale starts at 0, so it is not drawn.`,
+      );
       return null;
     }),
   );
@@ -116,7 +118,7 @@ export function RadarChart({
   const auto = Math.max(...present, 1);
   const validMax = maxProp !== undefined && Number.isFinite(maxProp) && maxProp > 0;
   if (maxProp !== undefined && !validMax)
-    warnDev(`RadarChart: max must be a number above 0; using ${auto}.`);
+    warnDev(`RadarChart: max is ${maxProp}; it must be a number above 0, so ${auto} is used.`);
   const maxVal = validMax ? maxProp : auto;
 
   const cellOf = (si: number, i: number) =>

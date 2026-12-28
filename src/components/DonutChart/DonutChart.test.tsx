@@ -255,7 +255,7 @@ describe("DonutChart negative and zero values (#226)", () => {
     warned((warn) => {
       segments([10, -5, 20]);
       expect(warn).toHaveBeenCalledWith(
-        "[raster] DonutChart: negative value for d1 cannot be drawn.",
+        '[raster] DonutChart: "d1" is -5; a donut cannot draw a negative value, so it is not drawn.',
       );
       expect(warn).toHaveBeenCalledTimes(1);
     });

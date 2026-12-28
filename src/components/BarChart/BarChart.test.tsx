@@ -850,7 +850,9 @@ describe("BarChart missing values (#186)", () => {
         ["a", "1"],
         ["b", "2"],
       ]);
-      expect(warn).toHaveBeenCalledWith(expect.stringContaining("the extra 2 are ignored"));
+      expect(warn).toHaveBeenCalledWith(
+        '[raster] BarChart series "N" has 4 values for 2 categories: the extra 2 are ignored.',
+      );
     } finally {
       warn.mockRestore();
     }

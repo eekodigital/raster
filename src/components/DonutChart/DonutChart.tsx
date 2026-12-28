@@ -72,7 +72,10 @@ export function DonutChart({
   const data = given;
   const negative = data.map((d) => isPresent(d.value) && d.value < 0);
   data.forEach((d, i) => {
-    if (negative[i]) warnDev(`DonutChart: negative value for ${d.label} cannot be drawn.`);
+    if (negative[i])
+      warnDev(
+        `DonutChart: "${d.label}" is ${d.value}; a donut cannot draw a negative value, so it is not drawn.`,
+      );
   });
   // A missing value takes no share: shares are of the present total.
   const values = data.map((d, i) => (isPresent(d.value) && !negative[i] ? d.value : null));

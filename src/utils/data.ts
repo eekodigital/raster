@@ -12,14 +12,22 @@ export function warnDev(message: string): void {
 /**
  * A series as exactly `count` values: a missing value is `null`, a short
  * series is padded with `null`, and values beyond `count` (no category to sit
- * in) are ignored, with a development warning naming `what`.
+ * in) are ignored, with a development warning naming `what`. `places` is the
+ * chart's word for them: "categories" for line and bar, "axes" for radar.
  */
-export function normalise(data: readonly Maybe[] | undefined, count: number, what = "series") {
+export function normalise(
+  data: readonly Maybe[] | undefined,
+  count: number,
+  what = "series",
+  places = "categories",
+) {
   const values = data ?? [];
-  if (values.length > count)
+  if (values.length > count) {
+    const extra = values.length - count;
     warnDev(
-      `${what} has ${values.length} values for ${count} categories: the extra ${values.length - count} are ignored.`,
+      `${what} has ${values.length} values for ${count} ${places}: the extra ${extra} ${extra === 1 ? "is" : "are"} ignored.`,
     );
+  }
   return Array.from({ length: count }, (_, i): number | null =>
     isPresent(values[i]) ? values[i] : null,
   );

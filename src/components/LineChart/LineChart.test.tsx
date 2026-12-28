@@ -1793,7 +1793,9 @@ describe("LineChart missing values (#186)", () => {
     expect(insidePlot(root)).toEqual([]);
     expect(markNames(root)).toEqual(["s, a: 1, 1 of 3", "s, b: 2, 2 of 3", "s, c: 3, 3 of 3"]);
     expect(summaryText(root)).toBe("Line chart, 3 points. a to c. Values from 1 to 3.");
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining("the extra 2 are ignored"));
+    expect(warn).toHaveBeenCalledWith(
+      '[raster] LineChart series "s" has 5 values for 3 categories: the extra 2 are ignored.',
+    );
     warn.mockRestore();
   });
 

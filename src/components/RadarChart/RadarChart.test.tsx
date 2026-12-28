@@ -255,7 +255,9 @@ describe("RadarChart missing values (#186)", () => {
         );
       const root = draw(0);
       expect(sound(root)).toEqual([]);
-      expect(warn).toHaveBeenCalledWith(expect.stringContaining("RadarChart: max must be"));
+      expect(warn).toHaveBeenCalledWith(
+        "[raster] RadarChart: max is 0; it must be a number above 0, so 5 is used.",
+      );
       expect(root.innerHTML).toBe(draw().innerHTML);
     } finally {
       warn.mockRestore();
@@ -348,7 +350,9 @@ describe("RadarChart missing values (#186)", () => {
       <RadarChart title="T" axes={["a", "b"]} series={[{ name: "s", data: [1, 2, 3, 4] }]} />,
     );
     expect(markNames(root)).toHaveLength(2);
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining("the extra 2 are ignored"));
+    expect(warn).toHaveBeenCalledWith(
+      '[raster] RadarChart series "s" has 4 values for 2 axes: the extra 2 are ignored.',
+    );
     warn.mockRestore();
   });
 });
@@ -430,6 +434,27 @@ describe("RadarChart negative values (#226)", () => {
     );
     expect(r.querySelector(".raster-chart__no-data")?.textContent).toBe("1 point cannot be drawn.");
     expect(summaryText(r)).toBe("Radar chart. No data for 1 point. 1 point cannot be drawn.");
+  });
+
+  it("warns with the series, axis and value of a negative value, with an ASCII hyphen", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      serverRender(
+        <RadarChart
+          title="T"
+          axes={["Speed", "Power"]}
+          series={[{ name: "Team A", data: [-20, 5, 7] }]}
+        />,
+      );
+      expect(warn).toHaveBeenCalledWith(
+        '[raster] RadarChart: "Team A", "Speed" is -20; the scale starts at 0, so it is not drawn.',
+      );
+      expect(warn).toHaveBeenCalledWith(
+        '[raster] RadarChart series "Team A" has 3 values for 2 axes: the extra 1 is ignored.',
+      );
+    } finally {
+      warn.mockRestore();
+    }
   });
 
   it("gives a custom mark the real value and the state as separate parts", () => {
