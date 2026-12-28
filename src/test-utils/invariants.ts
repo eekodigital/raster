@@ -499,8 +499,8 @@ export function summaryAgrees(
   {
     format,
     noData = "No data",
-    outOfRange = 0,
-  }: { format: (v: number) => string; noData?: string; outOfRange?: number },
+    cannotDraw = 0,
+  }: { format: (v: number) => string; noData?: string; cannotDraw?: number },
 ): string[] {
   const summary = summaryText(root);
   const present = values.filter((v): v is number => v !== null);
@@ -509,10 +509,10 @@ export function summaryAgrees(
     if (!summary.includes(noData))
       out.push(`I7: with no data the summary "${summary}" doesn't say "${noData}"`);
     if (
-      outOfRange &&
-      !summary.includes(`${outOfRange} ${outOfRange === 1 ? "value" : "values"} out of range`)
+      cannotDraw &&
+      !summary.includes(`${cannotDraw} ${cannotDraw === 1 ? "value" : "values"} cannot be drawn`)
     )
-      out.push(`I7: summary "${summary}" doesn't say ${outOfRange} out of range`);
+      out.push(`I7: summary "${summary}" doesn't say ${cannotDraw} cannot be drawn`);
     // A sparkline has no plot of its own: its summary is what says it.
     const plot = root.querySelector(".raster-chart__plot")?.textContent ?? noData;
     if (!plot.includes(noData)) out.push(`I7: with no data the plot doesn't say "${noData}"`);
@@ -522,9 +522,9 @@ export function summaryAgrees(
   if (!summary.includes(count)) out.push(`I7: summary "${summary}" doesn't say "${count}"`);
   const range = `Values from ${format(Math.min(...present))} to ${format(Math.max(...present))}.`;
   if (!summary.includes(range)) out.push(`I7: summary "${summary}" doesn't say "${range}"`);
-  const missing = values.length - present.length - outOfRange;
-  if (outOfRange) {
-    const said = `${outOfRange} ${outOfRange === 1 ? "value" : "values"} out of range`;
+  const missing = values.length - present.length - cannotDraw;
+  if (cannotDraw) {
+    const said = `${cannotDraw} ${cannotDraw === 1 ? "value" : "values"} cannot be drawn`;
     if (!summary.includes(said)) out.push(`I7: summary "${summary}" doesn't say "${said}"`);
   }
   if (missing) {

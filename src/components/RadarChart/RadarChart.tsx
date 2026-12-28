@@ -22,7 +22,7 @@ export type RadarSeries = {
    * One value per axis. A missing value (`null`, `undefined`, `NaN` or
    * `±Infinity`) breaks the outline at its axis, draws no point and reads
    * "No data"; values beyond the axes are ignored. A negative value is invalid:
-   * it is treated like a missing one, but reads its real value and "out of range",
+   * it is treated like a missing one, but reads its real value and "cannot be drawn",
    * with a warning in development.
    */
   data: (number | null)[];
@@ -101,17 +101,17 @@ export function RadarChart({
     normalise(s.data as Maybe[], count, `RadarChart series "${s.name}"`),
   );
   // A negative value is invalid: it is treated as missing (nothing drawn) but keeps its real
-  // value, which its name and the table give with "out of range". `data` is what is drawn.
+  // value, which its name and the table give with "cannot be drawn". `data` is what is drawn.
   const data = given.map((row, si) =>
     row.map((v, i) => {
       if (v === null || v >= 0) return v;
-      warnDev(`RadarChart: negative value for ${series[si].name}, ${axes[i]} is out of range.`);
+      warnDev(`RadarChart: negative value for ${series[si].name}, ${axes[i]} cannot be drawn.`);
       return null;
     }),
   );
   const hidden = (si: number, i: number) => given[si][i] !== null && data[si][i] === null;
   const present = presentOf(data.flat());
-  const outOfRange = presentOf(given.flat()).length - present.length;
+  const cannotDraw = presentOf(given.flat()).length - present.length;
   // The scale runs from the centre (0) to `max`; a `max` that can't be a scale is ignored.
   const auto = Math.max(...present, 1);
   const validMax = maxProp !== undefined && Number.isFinite(maxProp) && maxProp > 0;
@@ -121,7 +121,7 @@ export function RadarChart({
 
   const cellOf = (si: number, i: number) =>
     hidden(si, i)
-      ? `${format(given[si][i]!)}, ${labels.outOfRange}`
+      ? `${format(given[si][i]!)}, ${labels.cannotDraw}`
       : data[si][i] === null
         ? labels.noData
         : format(data[si][i]!);
@@ -149,8 +149,8 @@ export function RadarChart({
     type: "radar",
     series: series.length,
     points: present.length,
-    missing: data.flat().length - present.length - outOfRange,
-    outOfRange,
+    missing: data.flat().length - present.length - cannotDraw,
+    cannotDraw,
     x: count ? [axes[0], axes[count - 1]] : undefined,
     y: range ? [format(range[0]), format(range[1])] : undefined,
   });

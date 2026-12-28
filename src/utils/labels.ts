@@ -29,8 +29,8 @@ export type SummaryParts = (
   points: number;
   /** How many values are missing; said in the summary when there are any. */
   missing?: number;
-  /** How many values are out of range, so draw nothing (a negative donut or radar value); said in the summary when there are any. */
-  outOfRange?: number;
+  /** How many values cannot be drawn (a negative donut or radar value), so draw nothing; said in the summary when there are any. */
+  cannotDraw?: number;
   /** First and last category, or the x range, formatted. */
   x?: [string, string];
   /** Smallest and largest value, formatted. */
@@ -69,8 +69,8 @@ export type ChartLabels = {
   selectionCleared: string;
   /** A value that is missing (`null`, `undefined`, `NaN`, `±Infinity`) or a map region without one: in marks, the data table, the summary and the plot. */
   noData: string;
-  /** Follows the real value of a mark that isn't drawn because it is out of range (a negative donut or radar value): "-20, out of range". */
-  outOfRange: string;
+  /** Follows the real value of a mark that isn't drawn because the chart cannot draw it (a negative donut or radar value): "-20, cannot be drawn". */
+  cannotDraw: string;
   /** Map: names of the region and marker groups, and the table's Type column. */
   regions: string;
   markers: string;
@@ -128,7 +128,7 @@ export const DEFAULT_LABELS: ChartLabels = {
   selected: "selected",
   selectionCleared: "Selection cleared",
   noData: "No data",
-  outOfRange: "out of range",
+  cannotDraw: "cannot be drawn",
   regions: "Regions",
   markers: "Markers",
   region: "Region",
@@ -158,7 +158,7 @@ export const DEFAULT_LABELS: ChartLabels = {
       series,
       points: count,
       missing = 0,
-      outOfRange = 0,
+      cannotDraw = 0,
       noData,
       x,
       y,
@@ -180,7 +180,8 @@ export const DEFAULT_LABELS: ChartLabels = {
       yAxis && `Value axis from ${yAxis[0]} to ${yAxis[1]}.`,
       count > 0 && first !== undefined && `First ${first}, last ${last}.`,
       count > 0 && missing > 0 && `${n(missing)} ${missing === 1 ? "value" : "values"} missing.`,
-      outOfRange > 0 && `${n(outOfRange)} ${outOfRange === 1 ? "value" : "values"} out of range.`,
+      cannotDraw > 0 &&
+        `${n(cannotDraw)} ${cannotDraw === 1 ? "value" : "values"} cannot be drawn.`,
       ...references.map((r) => `${r}.`),
     ]
       .filter(Boolean)

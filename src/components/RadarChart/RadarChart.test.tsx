@@ -355,7 +355,7 @@ describe("RadarChart missing values (#186)", () => {
 
 describe("RadarChart negative values (#226)", () => {
   // A negative value is invalid: it is treated like a missing one (no point, outline broken,
-  // a stop reading "No data") but says its real value and "out of range".
+  // a stop reading "No data") but says its real value and "cannot be drawn".
   const root = () =>
     serverRender(
       <RadarChart title="T" axes={["a", "b", "c"]} series={[{ name: "s", data: [50, -40, 30] }]} />,
@@ -373,15 +373,15 @@ describe("RadarChart negative values (#226)", () => {
     expect(sound(r)).toEqual([]);
   });
 
-  it("names it with its real value and out of range, in the name and the table", () => {
+  it("names it with its real value and cannot be drawn, in the name and the table", () => {
     const r = root();
-    expect(markNames(r)[1]).toBe("s, b: -40, out of range, 2 of 3");
-    expect(tableRows(r)[1]).toEqual(["b", "-40, out of range"]);
+    expect(markNames(r)[1]).toBe("s, b: -40, cannot be drawn, 2 of 3");
+    expect(tableRows(r)[1]).toEqual(["b", "-40, cannot be drawn"]);
   });
 
   it("says how many values aren't shown in the summary, apart from missing ones", () => {
     expect(summaryText(root())).toBe(
-      "Radar chart, 2 points. a to c. Values from 30 to 50. 1 value out of range.",
+      "Radar chart, 2 points. a to c. Values from 30 to 50. 1 value cannot be drawn.",
     );
     const both = serverRender(
       <RadarChart
@@ -390,7 +390,7 @@ describe("RadarChart negative values (#226)", () => {
         series={[{ name: "s", data: [5, null, -1, -2] }]}
       />,
     );
-    expect(summaryText(both)).toContain("1 value missing. 2 values out of range.");
+    expect(summaryText(both)).toContain("1 value missing. 2 values cannot be drawn.");
   });
 
   it("leaves a negative value out of the automatic max", () => {
@@ -418,7 +418,7 @@ describe("RadarChart negative values (#226)", () => {
       />,
     );
     press(screen.getByRole("button", { name: /a: 5, 1 of 3$/ }), "ArrowRight");
-    expect(focusedName()).toBe("s, b: -40, out of range, 2 of 3");
+    expect(focusedName()).toBe("s, b: -40, cannot be drawn, 2 of 3");
     press(document.activeElement!, "Enter");
     expect(onMarkClick).not.toHaveBeenCalled();
     expect(onSelect).toHaveBeenCalledWith({ series: 0, point: 1 });
@@ -429,16 +429,16 @@ describe("RadarChart negative values (#226)", () => {
       <RadarChart title="T" axes={["a", "b"]} series={[{ name: "s", data: [-1, null] }]} />,
     );
     expect(r.querySelector(".raster-chart__no-data")?.textContent).toBe("No data");
-    expect(summaryText(r)).toBe("Radar chart. No data. 1 value out of range.");
+    expect(summaryText(r)).toBe("Radar chart. No data. 1 value cannot be drawn.");
   });
 
-  it("translates out of range with labels.outOfRange", () => {
+  it("translates cannot be drawn with labels.cannotDraw", () => {
     const r = serverRender(
       <RadarChart
         title="T"
         axes={["a", "b"]}
         series={[{ name: "s", data: [5, -1] }]}
-        labels={{ outOfRange: "nicht angezeigt" }}
+        labels={{ cannotDraw: "nicht angezeigt" }}
       />,
     );
     expect(markNames(r)[1]).toBe("s, b: -1, nicht angezeigt, 2 of 2");
