@@ -32,7 +32,7 @@ jobs:
       # Creates a "Version Packages" PR when changesets exist.
       # When that PR merges, has-changesets will be false — time to publish.
       - id: changesets
-        uses: changesets/action@v2.1.2
+        uses: changesets/action@v2.2.0
         with:
           pr-title: "chore: version package"
           # Format what `changeset version` writes (CHANGELOG.md doesn't match
