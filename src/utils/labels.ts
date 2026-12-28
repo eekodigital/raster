@@ -29,11 +29,14 @@ export type SummaryParts = (
   | { type?: undefined; name: string }
 ) & {
   series: number;
-  /** Total number of marks with a value: missing values aren't counted. */
+  /**
+   * The points drawn, in the chart's full view. A missing value and a value that cannot be drawn
+   * aren't points (`missing` and `cannotDraw` count them); a donut's zero is one.
+   */
   points: number;
-  /** How many values are missing; said in the summary when there are any. */
+  /** How many points have no data (missing); said in the summary when there are any. */
   missing?: number;
-  /** How many values cannot be drawn (a negative donut or radar value); said in the summary when there are any. */
+  /** How many points cannot be drawn (a negative donut or radar value); said in the summary when there are any. */
   cannotDraw?: number;
   /** First and last category, or the x range, formatted. */
   x?: [string, string];
@@ -186,17 +189,19 @@ export const DEFAULT_LABELS: ChartLabels = {
     labels = DEFAULT_LABELS,
   ) =>
     [
-      count === 0
+      // Only a chart whose every point is missing (or that has none) says a bare "No data".
+      // Points that exist but cannot be drawn are counted below, and are not "no data".
+      count === 0 && cannotDraw === 0
         ? `${[name, series > 1 && `${n(series)} series`].filter(Boolean).join(", ")}. ${noData}.`
-        : `${[name, series > 1 && `${n(series)} series`, points(count, n)]
+        : `${[name, series > 1 && `${n(series)} series`, count > 0 && points(count, n)]
             .filter(Boolean)
             .join(", ")}.`,
+      missing > 0 && (count > 0 || cannotDraw > 0) && labels.noDataCount(missing, n),
+      cannotDraw > 0 && labels.cannotDrawCount(cannotDraw, n),
       count > 0 && x && `${x[0]} to ${x[1]}.`,
       count > 0 && y && `Values from ${y[0]} to ${y[1]}.`,
       yAxis && `Value axis from ${yAxis[0]} to ${yAxis[1]}.`,
       count > 0 && first !== undefined && `First ${first}, last ${last}.`,
-      count > 0 && missing > 0 && labels.noDataCount(missing, n),
-      cannotDraw > 0 && labels.cannotDrawCount(cannotDraw, n),
       ...references.map((r) => `${r}.`),
     ]
       .filter(Boolean)

@@ -343,7 +343,7 @@ export function RadarChart({
           textAnchor="middle"
           className="raster-chart__tick raster-chart__no-data"
         >
-          {labels.noData}
+          {cannotDraw > 0 ? labels.cannotDrawCount(cannotDraw, n) : labels.noData}
         </text>
       )}
     </SvgChartFrame>

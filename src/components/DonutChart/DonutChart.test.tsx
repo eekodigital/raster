@@ -171,7 +171,7 @@ describe("DonutChart missing values (#186)", () => {
     const root = segments([30, m, 10]);
     expect(markNames(root)).toEqual(["d0: 30 (75%), 1 of 2", "d2: 10 (25%), 2 of 2"]);
     expect(summaryText(root)).toBe(
-      "Donut chart, 2 points. Values from 10 to 30. No data for 1 point.",
+      "Donut chart, 2 points. No data for 1 point. Values from 10 to 30.",
     );
     expect(sound(root)).toEqual([]);
   });
@@ -206,7 +206,7 @@ describe("DonutChart negative and zero values (#226)", () => {
       expect(shares(root)).toEqual([33, 67]);
       expect(markNames(root)).toEqual(["d0: 10 (33%), 1 of 2", "d2: 20 (67%), 2 of 2"]);
       expect(summaryText(root)).toBe(
-        "Donut chart, 2 points. Values from 10 to 20. 1 point cannot be drawn.",
+        "Donut chart, 2 points. 1 point cannot be drawn. Values from 10 to 20.",
       );
       expect(sound(root)).toEqual([]);
     });
@@ -268,12 +268,14 @@ describe("DonutChart negative and zero values (#226)", () => {
     });
   });
 
-  it("says No data when only negative values were passed", () => {
+  it("says what cannot be drawn, not No data, when only negative values were passed", () => {
     warned(() => {
       const root = segments([-1, -2]);
-      expect(summaryText(root)).toBe("Donut chart. No data. 2 points cannot be drawn.");
+      expect(summaryText(root)).toBe("Donut chart. 2 points cannot be drawn.");
       expect(markNames(root)).toEqual([]);
-      expect(root.querySelector(".raster-chart__no-data")?.textContent).toBe("No data");
+      expect(root.querySelector(".raster-chart__no-data")?.textContent).toBe(
+        "2 points cannot be drawn.",
+      );
     });
   });
 
@@ -288,10 +290,10 @@ describe("DonutChart negative and zero values (#226)", () => {
     });
   });
 
-  it("counts the same set of segments in the names and the summary", () => {
+  it("counts a zero as a point drawn, though it has no stop", () => {
     const root = segments([3, 0, 2]);
     expect(markNames(root)).toEqual(["d0: 3 (60%), 1 of 2", "d2: 2 (40%), 2 of 2"]);
-    expect(summaryText(root)).toContain("2 points");
+    expect(summaryText(root)).toBe("Donut chart, 3 points. Values from 0 to 3.");
   });
 
   it("draws no arc for a zero segment, and it can't take focus", () => {
@@ -301,11 +303,11 @@ describe("DonutChart negative and zero values (#226)", () => {
     expect(tableRows(root)[1]).toEqual(["d1", "0", "0%"]);
   });
 
-  it("shows No data when every value is zero", () => {
+  it("counts every point when every value is zero, and does not say No data", () => {
     const root = segments([0, 0]);
-    expect(summaryText(root)).toBe("Donut chart. No data.");
+    expect(summaryText(root)).toBe("Donut chart, 2 points. Values from 0 to 0.");
     expect(root.querySelectorAll(".raster-donut__segment")).toHaveLength(0);
-    expect(root.querySelector(".raster-chart__no-data")?.textContent).toBe("No data");
+    expect(root.querySelector(".raster-chart__no-data")).toBeNull();
     expect(sound(root)).toEqual([]);
   });
 

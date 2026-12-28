@@ -31,7 +31,6 @@ import {
   serverRender,
   sound,
   summaryAgrees,
-  summaryText,
   tableAgrees,
   tableRows,
   ticksSound,
@@ -345,21 +344,17 @@ function donutChecks(root: HTMLElement, f: ValuesFixture): Checks {
             ? [`I6: table row ${i + 1} gives "${row[1]}" for a negative value`]
             : [],
       ),
-    // The summary counts the segments the names count (a value of exactly 0 is in neither).
+    // The summary counts the points drawn: a zero is one (it has no stop), a missing or negative value is not.
     summary: () => {
       const drawn = markNames(root).length;
-      const said = summaryText(root);
       // Only a value of exactly 0 has no segment; a tiny positive value is real data.
       const want = values.filter((v) => v !== null && v > 0).length;
       if (drawn !== want) return [`I7: ${drawn} segments drawn for ${want} positive values`];
-      const cannotDrawSaid = `${cannotDraw} ${cannotDraw === 1 ? "point" : "points"} cannot be drawn`;
-      if (cannotDraw && !said.includes(cannotDrawSaid))
-        return [`I7: summary "${said}" doesn't say "${cannotDrawSaid}"`];
-      return drawn
-        ? said.includes(`${drawn} ${drawn === 1 ? "point" : "points"}`)
-          ? []
-          : [`I7: summary "${said}" doesn't count the ${drawn} drawn segments`]
-        : summaryAgrees(root, [], { format, cannotDraw });
+      return summaryAgrees(
+        root,
+        values.map((v) => (v !== null && v < 0 ? null : v)),
+        { format, cannotDraw },
+      );
     },
     tabs: () => oneTabStop(root),
   };

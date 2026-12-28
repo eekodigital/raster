@@ -649,7 +649,7 @@ describe("BarChart missing values (#186)", () => {
     // Decision D1: the keyboard stops on it, and its name says "No data".
     expect(markNames(root)).toEqual(["a: 5, 1 of 2", "b: No data, 2 of 2"]);
     expect(summaryText(root)).toBe(
-      "Bar chart, 1 point. a to b. Values from 5 to 5. No data for 1 point.",
+      "Bar chart, 1 point. No data for 1 point. a to b. Values from 5 to 5.",
     );
   });
 

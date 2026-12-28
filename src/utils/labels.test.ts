@@ -30,9 +30,52 @@ describe("labels", () => {
     expect(summarize({ ...base, missing: 1, cannotDraw: 3 }, DEFAULT_LABELS, n)).toBe(
       "Donut chart, 2 points. No data for 1 point. 3 points cannot be drawn.",
     );
-    expect(summarize({ ...base, points: 0, cannotDraw: 2 }, DEFAULT_LABELS, n)).toBe(
-      "Donut chart. No data. 2 points cannot be drawn.",
+  });
+
+  it("puts the state sentences second, before where the chart runs and its values", () => {
+    expect(
+      summarize(
+        {
+          type: "line",
+          series: 2,
+          points: 21,
+          missing: 2,
+          cannotDraw: 1,
+          x: ["1 January", "31 December"],
+          y: ["−40", "412"],
+        },
+        DEFAULT_LABELS,
+        n,
+      ),
+    ).toBe(
+      "Line chart, 2 series, 21 points. No data for 2 points. 1 point cannot be drawn. 1 January to 31 December. Values from −40 to 412.",
     );
+  });
+
+  it("says a bare No data only when every point is missing", () => {
+    const base = { type: "bar", series: 1, points: 0 } as const;
+    expect(summarize({ ...base, missing: 3 }, DEFAULT_LABELS, n)).toBe("Bar chart. No data.");
+    expect(summarize(base, DEFAULT_LABELS, n)).toBe("Bar chart. No data.");
+  });
+
+  it("never says No data for points that exist but cannot be drawn", () => {
+    const base = { type: "donut", series: 1, points: 0 } as const;
+    expect(summarize({ ...base, cannotDraw: 2 }, DEFAULT_LABELS, n)).toBe(
+      "Donut chart. 2 points cannot be drawn.",
+    );
+    expect(summarize({ ...base, missing: 1, cannotDraw: 2 }, DEFAULT_LABELS, n)).toBe(
+      "Donut chart. No data for 1 point. 2 points cannot be drawn.",
+    );
+  });
+
+  it("leaves out the values sentences when none is drawn", () => {
+    expect(
+      summarize(
+        { type: "donut", series: 1, points: 0, cannotDraw: 1, x: ["a", "b"], y: ["1", "2"] },
+        DEFAULT_LABELS,
+        n,
+      ),
+    ).toBe("Donut chart. 1 point cannot be drawn.");
   });
 
   it("uses an author's own count sentences in the summary", () => {

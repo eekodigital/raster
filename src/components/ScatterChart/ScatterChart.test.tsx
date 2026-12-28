@@ -279,7 +279,7 @@ describe("ScatterChart missing values (#186)", () => {
 
   eachMissing("counts it as missing in the summary", undefined, (m) => {
     expect(summaryText(draw(m))).toBe(
-      "Scatter chart, 2 points. 0 to 2. Values from 7 to 12. No data for 1 point.",
+      "Scatter chart, 2 points. No data for 1 point. 0 to 2. Values from 7 to 12.",
     );
   });
 

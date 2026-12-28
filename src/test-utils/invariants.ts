@@ -506,16 +506,19 @@ export function summaryAgrees(
   const present = values.filter((v): v is number => v !== null);
   const out: string[] = [];
   if (!present.length) {
-    if (!summary.includes(noData))
+    // Points that exist but cannot be drawn are not "no data": only a chart with nothing at all says it.
+    const cannotDrawSaid = `${cannotDraw} ${cannotDraw === 1 ? "point" : "points"} cannot be drawn.`;
+    if (cannotDraw) {
+      if (!summary.includes(cannotDrawSaid))
+        out.push(`I7: summary "${summary}" doesn't say "${cannotDrawSaid}"`);
+      if (summary.includes(`${noData}.`))
+        out.push(`I7: summary "${summary}" says "${noData}" for points that exist`);
+    } else if (!summary.includes(noData))
       out.push(`I7: with no data the summary "${summary}" doesn't say "${noData}"`);
-    if (
-      cannotDraw &&
-      !summary.includes(`${cannotDraw} ${cannotDraw === 1 ? "point" : "points"} cannot be drawn`)
-    )
-      out.push(`I7: summary "${summary}" doesn't say ${cannotDraw} cannot be drawn`);
     // A sparkline has no plot of its own: its summary is what says it.
-    const plot = root.querySelector(".raster-chart__plot")?.textContent ?? noData;
-    if (!plot.includes(noData)) out.push(`I7: with no data the plot doesn't say "${noData}"`);
+    const said = cannotDraw ? cannotDrawSaid : noData;
+    const plot = root.querySelector(".raster-chart__plot")?.textContent ?? said;
+    if (!plot.includes(said)) out.push(`I7: with nothing drawn the plot doesn't say "${said}"`);
     return out;
   }
   const count = `${present.length} ${present.length === 1 ? "point" : "points"}`;

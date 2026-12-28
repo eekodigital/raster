@@ -106,13 +106,15 @@ export function DonutChart({
     onActivate: activate,
   });
 
-  const range = domain(visible.map((i) => values[i]));
+  // The points drawn: a zero is a value, so it counts, though it has no ring stop.
+  const cannotDraw = negative.filter(Boolean).length;
+  const range = domain(present);
   const summary = describe({
     type: "donut",
     series: 1,
-    points: visible.length,
-    missing: data.length - present.length - negative.filter(Boolean).length,
-    cannotDraw: negative.filter(Boolean).length,
+    points: present.length,
+    missing: data.length - present.length - cannotDraw,
+    cannotDraw,
     y: range ? [format(range[0]), format(range[1])] : undefined,
   });
 
@@ -196,7 +198,7 @@ export function DonutChart({
         );
       })}
 
-      {visible.length === 0 && (
+      {present.length === 0 && (
         <text
           x={cx}
           y={cx}
@@ -204,7 +206,7 @@ export function DonutChart({
           textAnchor="middle"
           className="raster-chart__tick raster-chart__no-data"
         >
-          {labels.noData}
+          {cannotDraw > 0 ? labels.cannotDrawCount(cannotDraw, n) : labels.noData}
         </text>
       )}
 
