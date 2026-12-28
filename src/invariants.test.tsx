@@ -340,8 +340,8 @@ function donutChecks(root: HTMLElement, f: ValuesFixture): Checks {
           ? [`I6: table row ${i + 1} gives "${row[1]}" for a missing value`]
           : values[i] !== null &&
               values[i]! < 0 &&
-              row[1] !== `${format(values[i]!)}, cannot be drawn`
-            ? [`I6: table row ${i + 1} gives "${row[1]}" for a negative value`]
+              (row[1] !== format(values[i]!) || row[2] !== "cannot be drawn")
+            ? [`I6: table row ${i + 1} gives "${row[1]}", "${row[2]}" for a negative value`]
             : [],
       ),
     // The summary counts the points drawn: a zero is one (it has no stop), a missing or negative value is not.

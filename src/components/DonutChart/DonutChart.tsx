@@ -81,12 +81,9 @@ export function DonutChart({
   const angles = pieAngles(values.map((v) => v ?? 0));
   const percent = new Intl.NumberFormat(labels.locale, { style: "percent" }).format;
   const pct = (v: number) => percent(total > 0 ? v / total : 0);
+  // The value cell gives the real value whenever there is one; the share cell says the state.
   const cellOf = (i: number) =>
-    negative[i]
-      ? `${format(data[i].value!)}, ${labels.cannotDraw}`
-      : values[i] === null
-        ? labels.noData
-        : format(values[i]!);
+    negative[i] ? format(data[i].value!) : values[i] === null ? labels.noData : format(values[i]!);
   // A value of exactly 0 has no segment: it isn't drawn, focusable or counted in the names or the
   // summary. A tiny positive value is real data and keeps its true (hairline) angle.
   const visible = data.map((_, i) => i).filter((i) => values[i] !== null && values[i]! > 0);

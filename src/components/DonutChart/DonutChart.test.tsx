@@ -223,12 +223,12 @@ describe("DonutChart negative and zero values (#226)", () => {
     expect(markNames(root)).toEqual(["Rent | 40 | 100%"]);
   });
 
-  it("keeps it in the table with its real value and cannot be drawn", () => {
+  it("keeps it in the table: the value cell has its real value, the share cell says cannot be drawn", () => {
     warned(() => {
       const root = segments([10, -5, 20]);
       expect(tableRows(root)).toEqual([
         ["d0", "10", "33%"],
-        ["d1", "-5, cannot be drawn", "cannot be drawn"],
+        ["d1", "-5", "cannot be drawn"],
         ["d2", "20", "67%"],
       ]);
     });
