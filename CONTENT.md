@@ -20,29 +20,29 @@ Label keys in `src/utils/labels.ts` are public API: authors override them to tra
 
 Every value a chart is given is in exactly one of these states. Examples use the default English labels. U+2212 (−) is the display minus; development warnings keep the ASCII hyphen-minus, as they're read in a console and copied.
 
-| State                                                                         | Term                        | Label key                                      | Mark name                                              | Visible text                                                                                  | Summary                                      | Development warning               |
-| ----------------------------------------------------------------------------- | --------------------------- | ---------------------------------------------- | ------------------------------------------------------ | --------------------------------------------------------------------------------------------- | -------------------------------------------- | --------------------------------- |
-| Shown                                                                         | none: the value             | none (`formatValue`)                           | `Mar: 40, 3 of 12`                                     | the mark; the value where the chart shows values (gauges, ticks)                              | counted in points; in "Values from"          | none                              |
-| Negative, where the chart can show it (bar, line, scatter, sparkline)         | none: the value with −      | none                                           | `Mar: −40, 3 of 12`                                    | the mark, below the zero line                                                                 | in "Values from −40 to 90"                   | none                              |
-| Zero                                                                          | none: `0`                   | none                                           | `Fees: 0 (0%), 2 of 4`                                 | nothing on a donut; a bar of no length                                                        | counted in points; in "Values from"          | none                              |
-| Missing (`null`, `undefined`, `NaN`, `±Infinity`; a map region with no datum) | **No data**                 | `noData`                                       | `Mar: No data, 3 of 12`                                | "No data" in the bar's slot, the line's gap, a map's legend; centred when nothing has a value | `No data for 2 points.`                      | none: missing data is valid input |
-| Cannot be drawn (outside what the chart can draw)                             | **cannot be drawn**         | `cannotDraw` (the 4.2 branch has `outOfRange`) | `Team A, Speed: −20, cannot be drawn, 2 of 5`          | nothing drawn; the radar outline breaks at its axis                                           | `1 point cannot be drawn.`                   | yes, with the value               |
-| Pinned (a gauge value outside `min` to `max`)                                 | none: the real value        | none                                           | n/a: the meter's `aria-valuetext` gives the real value | the arc or bar full (or empty); the value text gives the real value                           | n/a                                          | yes                               |
-| Loading or failed to load (an empty array before data arrives)                | none: not a chart state     | none                                           | none                                                   | the author's own, outside the chart (open question 7)                                         | n/a                                          | none                              |
-| Out of view (5.0 zoom)                                                        | none per value              | a new key for the window (5.0)                 | not in the keyboard order                              | outside the plot                                                                              | the window: `Showing 1 January to 31 March.` | none                              |
-| Too small to see (a hairline donut segment)                                   | none: the value, precisely  | none                                           | `Fees: 2 (0.4%), 3 of 4`                               | drawn at its true size                                                                        | as shown                                     | none                              |
-| Rounded                                                                       | none: enough precision      | none                                           | never `0` or `100%` unless it is                       | as the name                                                                                   | as the name                                  | none                              |
-| Not applicable (a map marker with no `value`)                                 | none: the value is left out | none                                           | `Markers, Leeds, 2 of 4`                               | the marker                                                                                    | n/a                                          | none                              |
-| Beyond the categories or axes (extra values)                                  | none: they have no position | none                                           | none                                                   | none                                                                                          | not counted                                  | yes                               |
-| Selected                                                                      | **selected**                | `selected`, `selectionCleared`                 | `Mar: 40, 3 of 12, selected` (dense charts)            | the mark's selected style                                                                     | n/a                                          | none                              |
+| State                                                                         | Term                        | Label key                                      | Mark name                                              | Visible text                                                                                  | Summary                                            | Development warning               |
+| ----------------------------------------------------------------------------- | --------------------------- | ---------------------------------------------- | ------------------------------------------------------ | --------------------------------------------------------------------------------------------- | -------------------------------------------------- | --------------------------------- |
+| Shown                                                                         | none: the value             | none (`formatValue`)                           | `Mar: 40, 3 of 12`                                     | the mark; the value where the chart shows values (gauges, ticks)                              | counted in points; in "Values from"                | none                              |
+| Negative, where the chart can show it (bar, line, scatter, sparkline)         | none: the value with −      | none                                           | `Mar: −40, 3 of 12`                                    | the mark, below the zero line                                                                 | in "Values from −40 to 90"                         | none                              |
+| Zero                                                                          | none: `0`                   | none                                           | `Fees: 0 (0%), 2 of 4`                                 | nothing on a donut; a bar of no length                                                        | counted in points; in "Values from"                | none                              |
+| Missing (`null`, `undefined`, `NaN`, `±Infinity`; a map region with no datum) | **No data**                 | `noData`                                       | `Mar: No data, 3 of 12`                                | "No data" in the bar's slot, the line's gap, a map's legend; centred when nothing has a value | `No data for 2 points.` (not counted in points)    | none: missing data is valid input |
+| Cannot be drawn (outside what the chart can draw)                             | **cannot be drawn**         | `cannotDraw` (the 4.2 branch has `outOfRange`) | `Team A, Speed: −20, cannot be drawn, 2 of 5`          | nothing drawn; the radar outline breaks at its axis                                           | `1 point cannot be drawn.` (not counted in points) | yes, with the value               |
+| Pinned (a gauge value outside `min` to `max`)                                 | none: the real value        | none                                           | n/a: the meter's `aria-valuetext` gives the real value | the arc or bar full (or empty); the value text gives the real value                           | n/a                                                | yes                               |
+| Loading or failed to load (an empty array before data arrives)                | none: not a chart state     | none                                           | none                                                   | the author's own, outside the chart (decision 7)                                              | n/a                                                | none                              |
+| Out of view (5.0 zoom)                                                        | none per value              | a new key for the window (5.0)                 | not in the keyboard order                              | outside the plot                                                                              | the window: `Showing 1 January to 31 March.`       | none                              |
+| Too small to see (a hairline donut segment)                                   | none: the value, precisely  | none                                           | `Fees: 2 (0.4%), 3 of 4`                               | drawn at its true size                                                                        | as shown                                           | none                              |
+| Rounded                                                                       | none: enough precision      | none                                           | never `0` or `100%` unless it is                       | as the name                                                                                   | as the name                                        | none                              |
+| Not applicable (a map marker with no `value`)                                 | none: the value is left out | none                                           | `Markers, Leeds, 2 of 4`                               | the marker                                                                                    | n/a                                                | none                              |
+| Beyond the categories or axes (extra values)                                  | none: they have no position | none                                           | none                                                   | none                                                                                          | not counted                                        | yes                               |
+| Selected                                                                      | **selected**                | `selected`, `selectionCleared`                 | `Mar: 40, 3 of 12, selected` (dense charts)            | the mark's selected style                                                                     | n/a                                                | none                              |
 
 Notes on the states:
 
 - **Missing** matches the GOV.UK advice to write "no data" rather than "N/A" in tables. The UK Analysis Function's shorthand `[x]` ("not available") is the same state; Raster has no use for its other symbols (`[c]` confidential, `[u]` low reliability, `[p]` provisional, `[e]` estimated), which describe the data's provenance, not its drawing. If Raster ever marks them, each needs its own term and key.
-- **Cannot be drawn** is one state with several causes: a negative value on a donut (a share can't be negative) or radar (the centre is 0), and, if open question 1 is agreed, a radar value above an author's `max`. The reader needs the same thing in each case: the value, and that the picture leaves it out.
+- **Cannot be drawn** is one state with several causes: a negative value on a donut (a share can't be negative) or radar (the centre is 0), and a radar value above an author's `max` (decision 1). The reader needs the same thing in each case: the value, and that the picture leaves it out.
 - **Pinned** differs from "cannot be drawn" because the value is drawn, at the end of the scale, and its text gives the real value. WAI-ARIA requires `aria-valuenow` to stay between `aria-valuemin` and `aria-valuemax`, and the HTML `meter` element clamps in the same way, so the real value can only go in `aria-valuetext`.
 - **Out of view** is not a property of a value but of the window, so it has no per-value term. The window is described once, in the summary or a status message.
-- **Loading** is not a state of a value. An empty array before a fetch resolves would read "No data", which is false, so the chart must not be rendered in that state (open question 7).
+- **Loading** is not a state of a value. An empty array before a fetch resolves would read "No data", which is false, so the chart must not be rendered in that state: the docs tell authors to render it once data has arrived and to show their own loading or error state (decision 7).
 - **Zero** is a true zero. The Analysis Function reserves `0` for a true zero and gives `[low]` to "a low figure but not a real zero"; Raster's equivalent is to give enough digits that a non-zero value never reads 0.
 
 ### The term for values a chart cannot draw
@@ -85,23 +85,25 @@ The tooltip shows the name as it is. A name never ends with a full stop.
 
 ### Series group names
 
-`Sales, 12 points`, where the count matches the `of 12` in each mark's name.
+`Sales, 10 points`. The count is the points drawn, the same as the summary's, so the two agree. It can be lower than the `of 12` in the series' mark names, which count every keyboard stop, missing-value stops included (decision 2).
 
 ### Summary
 
 Sentences in this order, each left out when it has nothing to say:
 
-1. What it is: `Line chart, 2 series, 24 points.`
+1. What it is: `Line chart, 2 series, 21 points.` The count is the points drawn in the chart's full view.
 2. States: `No data for 2 points.` then `1 point cannot be drawn.` They come second because they qualify the count and the values that follow, and listeners who stop early still hear them.
 3. Where it runs: `1 January to 31 December.` on a time axis; the author's own category labels otherwise (`Jan to Dec`).
-4. Values: `Values from −40 to 412.` (the values drawn)
+4. Values: `Values from −40 to 412.` Only the values drawn (decision 6): the state sentence flags the rest, and each name gives its own value.
 5. A value axis that leaves out 0, and every radar's: `Value axis from 300 to 420.`, `Value axis from 0 to 100.`
 6. Sparkline only: `First 12, last 18.`
 7. Reference lines: `Target: 90.`
 
-Example: `Line chart, 2 series, 24 points. No data for 2 points. 1 point cannot be drawn. 1 January to 31 December. Values from −40 to 412.`
+Example: `Line chart, 2 series, 21 points. No data for 2 points. 1 point cannot be drawn. 1 January to 31 December. Values from −40 to 412.`
 
-`points` counts every position, one noun throughout, so the state sentences say how many of them have no data or cannot be drawn (open question 2). The bare `No data.` is only for when every point is missing: `Bar chart, 12 points. No data.` Otherwise it's the counts. When points exist but none can be drawn, the summary must not say "No data": `Donut chart, 2 points. 2 points cannot be drawn.` The default `summary` leaves out its values sentences on "none drawn", not on `count === 0`. This also stops a donut's zero being silent: it is counted in the points.
+`points` counts the points drawn in the chart's full view, one noun throughout (decision 2). Points off screen only because of zoom still count. Points never drawn (missing, cannot be drawn) are not counted; their own state sentence covers them: `Bar chart, 10 points. No data for 2 points.` A bare `No data.` is only for when nothing is drawn because every point is missing: `Bar chart. No data.` When points exist but none can be drawn, the summary must not say "No data": `Donut chart. 2 points cannot be drawn.` The default `summary` leaves out its values sentences on "none drawn", not on `count === 0`. A zero is a value, so it is drawn and counted, which also stops a donut's zero being silent (it has no ring stop, though; see the legend).
+
+The summary says how much is drawn; the place in a mark's name (`4 of 12`) says where you are, and counts every keyboard stop, missing-value stops included. The two numbers need not match: drawn points plus the state counts add up to the stops.
 
 Each state sentence is its own label function, in 4.2: `noDataCount(count, n)` gives `No data for 2 points.` and `cannotDrawCount(count, n)` gives `1 point cannot be drawn.` The default `summary` joins them, the visible note in 5.0 reuses them, and so does the centred plot text. Summary parts carry counts, not term strings, so the parts have no field that shares a name with a label key. An author who rewords a term in English must also reword its count sentence; that's the cost of the sentences being whole, and it's what lets translators build them with `Intl.PluralRules`. Translations replace `summary` as a whole.
 
@@ -117,13 +119,15 @@ Ranges use "to", never a dash, as GOV.UK asks (except in tables): `1 January to 
 
 ### Legend (5.0)
 
-The donut legend becomes the visible list of its items, each with its value and share, or its state. It covers all three items with no segment (zero, missing, cannot be drawn): `Rent 40 (25%)`, `Fees 0 (0%)`, `Refunds −20, cannot be drawn`, `Other No data`. A map legend has a `No data` swatch beside the colour scale (#196, no-data regions look like the lowest values).
+The donut legend becomes the visible list of its items, each with its value and share, or its state. Items with no segment get no ring stop, as there is no angle, so the list covers all three (zero, missing, cannot be drawn) (decision 3): `Rent 40 (25%)`, `Fees 0 (0%)`, `Refunds −20, cannot be drawn`, `Other No data`. A map legend has a `No data` swatch beside the colour scale (#196, no-data regions look like the lowest values).
 
 ### Gauges
 
 `aria-valuetext` gives the real value, also when it is pinned. A gauge with a finite value outside the scale clamps `aria-valuenow` to `min` or `max` and puts the real value in `aria-valuetext`.
 
-A gauge with no usable value (missing or non-finite) is not a meter. It is `role="img"` named `{title}: No data`, with `No data` as its visible text and an empty track. WAI-ARIA says not to set `aria-valuenow` when the value is unknown, yet a meter requires it, so the only valid answer is not to be a meter. Whether `aria-valuetext` also says the scale is open question 5.
+A gauge with no usable value (missing or non-finite) is not a meter. It is `role="img"` named `{title}: No data`, with `No data` as its visible text and an empty track. WAI-ARIA says not to set `aria-valuenow` when the value is unknown, yet a meter requires it, so the only valid answer is not to be a meter.
+
+Both gauges say their value against the scale, visibly and in `aria-valuetext`: `60 of 100`, or `45 on a scale of 20 to 100` when `min` isn't 0 (decision 5). They come from a new label function, so translators can reorder them. The LinearGauge's default visible text changes from `60 / 100`, so a changeset records it as a visible change. A pinned gauge gives its real value in the same form: `120 of 100`.
 
 ## Numbers
 
@@ -145,14 +149,14 @@ A gauge with no usable value (missing or non-finite) is not a meter. It is `role
 | What the table carries today                          | Where it goes in 5.0                                                                                                                        |
 | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | Every value, including missing ones                   | A keyboard stop per position, named as above. Line, bar and radar have this already.                                                        |
-| Donut items with no segment (missing, zero, negative) | The donut legend as a value list: no ring stops, as there is no angle (open question 3).                                                    |
+| Donut items with no segment (missing, zero, negative) | The donut legend as a value list: no ring stops, as there is no angle (decision 3).                                                         |
 | Scatter points missing a coordinate                   | A point missing one coordinate keeps its label and the coordinate it has, so it needs a stop or a list entry, not only the summary's count. |
 | Map regions without data                              | Their stops (already); a distinct fill with a non-colour cue and a `No data` legend swatch (#196, later 4.x).                               |
 | Map markers without a value                           | The name without a value (already).                                                                                                         |
 | Column headers (axis titles, units)                   | Names and summary (#198).                                                                                                                   |
 | Reference lines                                       | The summary (already).                                                                                                                      |
 
-Sighted readers also lose the table. Missing values on line and bar charts are labelled in the plot; donut and scatter states are only in the hidden summary. Open question 4 proposes a visible note; the donut legend already covers donut states.
+Sighted readers also lose the table. Missing values on line and bar charts are labelled in the plot; donut and scatter states are only in the hidden summary. In 5.0, when any value is missing or cannot be drawn, the same count sentences appear as visible text under the chart, and nothing when all is well (decision 4); the donut legend already covers donut states.
 
 ## Development warnings
 
@@ -177,6 +181,10 @@ Examples:
 - Examples use U+2212 once #232 lands.
 - Don't describe a state with a synonym ("not shown", "invalid", "N/A", "out of range"): use its term, or describe the picture plainly ("draws nothing").
 - The accessibility guide's label table describes each key by every place it appears.
+- The donut page says a donut is for parts of a whole that are all present and positive.
+- Every chart page tells authors to render the chart only once data has arrived, with their own loading or error state.
+- The stacked chart pages say that a missing value is counted as 0 in a stack, as a known exception to principle 8.
+- `points` and the series group count are documented as the points drawn.
 
 ## Current behaviour
 
@@ -199,7 +207,7 @@ The audit this strategy came from, on the 4.2 branch (`fix/data-correctness`). "
 | Tiny                                      | all                | true size                                                     | `0` (#231); donut share `0%`                                                       | reads as zero                                                                                  |
 | Negative                                  | all displays       | correct                                                       | hyphen-minus (#232); a tiny negative reads `-0`                                    | can be misread as positive                                                                     |
 | Absent period on a time axis              | line               | line breaks                                                   | nothing: no gap label, no stop, no count                                           | **yes**                                                                                        |
-| Missing in a stack                        | line, bar          | counted as 0: line layers above dip, a bar's stack is shorter | that series' name says No data                                                     | the picture suggests a fall in the total                                                       |
+| Missing in a stack                        | line, bar          | counted as 0: line layers above dip, a bar's stack is shorter | that series' name says No data                                                     | the picture suggests a fall in the total (a known exception in 4.2; fixed in 5.0)              |
 | Reference line off the plot or not finite | line, bar, scatter | not drawn                                                     | not in the summary                                                                 | **yes**, and no warning                                                                        |
 | Extra values                              | line, bar, radar   | ignored                                                       | warning (radar's says "categories")                                                | to readers, rightly                                                                            |
 | Map data with no matching region          | map                | ignored, but its value stretches the legend                   | nothing                                                                            | yes, and no warning                                                                            |
@@ -208,7 +216,7 @@ The audit this strategy came from, on the 4.2 branch (`fix/data-correctness`). "
 Other inconsistencies:
 
 - The summary says "N values missing." while names say "No data": two terms for one state.
-- In 4.2 the summary's `points` counts present values only, while series group names and each name's `of N` count every position. "Points" means two things. In 4.1, `SummaryParts.points` was documented as "Total number of marks", so counting every position (open question 2) restores 4.1's meaning; leaving it would change a public field's meaning for `describeChart` callers.
+- In 4.2 the summary's `points` counts present values only, while series group names and each name's `of N` count every position. Decision 2 keeps the drawn count for `points` and series group names, and `of N` counts every stop on purpose. In 4.1, `SummaryParts.points` was documented as "Total number of marks"; its JSDoc and the docs must now say "drawn", as the meaning has changed for `describeChart` callers.
 - With every donut value negative, the summary says `Donut chart. No data. 2 values out of range.` and the plot says "No data", though there is data.
 - The summary leaves out the missing count when nothing has a value.
 - The radial `Gauge` never says its scale: `aria-valuetext` is the value alone, and the meter's children are presentational, so the reader can't tell 60 of 100 from 60 of 1,000.
@@ -234,7 +242,8 @@ Every string Raster generates. V: visible; N: accessible name; T: tooltip (alway
 | `categoryColumn` … `yColumn` (13 headers)             | `Category`, `Value`, `Percentage`, `Period`, `Date`, …                                  | Tb                                              | per chart                      |
 | `referenceLine`                                       | `{label}: {value}`                                                                      | V, S                                            | line, bar, scatter             |
 | `referenceNote`                                       | `{caption}, with a reference line ({lines})`                                            | Tb caption                                      | line, bar, scatter             |
-| `series`                                              | `{name}, {n} points`                                                                    | N (series groups)                               | line, bar, radar, scatter, map |
+| `series`                                              | `{name}, {n} points` (`n` is the points drawn)                                          | N (series groups)                               | line, bar, radar, scatter, map |
+| `gaugeValue` (new in 4.2; name to settle)             | `{value} of {max}`, `{value} on a scale of {min} to {max}` (a label function)           | V, N (`aria-valuetext`)                         | gauges                         |
 | `mark`                                                | composed from `MarkLabelParts`: `{series}, {x}: {y}[, {state}][ ({share})], {i} of {n}` | N, T                                            | all framed charts              |
 | `chartNames`                                          | `Line chart`, `Bar chart`, … `Map`, `Sparkline`                                         | S                                               | all                            |
 | `summary`                                             | see Summary above                                                                       | S                                               | all but gauges                 |
@@ -243,19 +252,19 @@ Every string Raster generates. V: visible; N: accessible name; T: tooltip (alway
 
 ### Strings composed in components
 
-| String                                                                   | Where       | Source                                                      |
-| ------------------------------------------------------------------------ | ----------- | ----------------------------------------------------------- |
-| `{value}, out of range` on the branch; in 4.2 the `state` part of a mark | N, Tb       | DonutChart (table), RadarChart (name and table)             |
-| `{value} ({share})` on the branch; in 4.2 the `share` part               | N, Tb       | DonutChart; share from `Intl.NumberFormat` percent          |
-| `{label} ({x})` (`x` of a mark)                                          | N           | ScatterChart, points with a label                           |
-| `{title}: {summary}`                                                     | N (sr-only) | Sparkline                                                   |
-| `{value} / {max}` (open question 5 proposes `{value} of {max}`)          | V           | LinearGauge default `formatLabel`                           |
-| `{value}` and `aria-valuetext`                                           | V, N        | Gauge, LinearGauge                                          |
-| Slider named `{series}`, value text `{mark}[, selected]`                 | N           | LineChart dense overlay                                     |
-| `{mark}, selected`                                                       | live region | LineChart (dense)                                           |
-| Legend item labels                                                       | V           | series names; donut item labels (all items, with no values) |
-| Map legend ends                                                          | V           | formatted min and max                                       |
-| Tick labels, axis titles                                                 | V           | `formatValue`, `xLabel`, `yLabel`                           |
+| String                                                                                                   | Where       | Source                                                      |
+| -------------------------------------------------------------------------------------------------------- | ----------- | ----------------------------------------------------------- |
+| `{value}, out of range` on the branch; in 4.2 the `state` part of a mark                                 | N, Tb       | DonutChart (table), RadarChart (name and table)             |
+| `{value} ({share})` on the branch; in 4.2 the `share` part                                               | N, Tb       | DonutChart; share from `Intl.NumberFormat` percent          |
+| `{label} ({x})` (`x` of a mark)                                                                          | N           | ScatterChart, points with a label                           |
+| `{title}: {summary}`                                                                                     | N (sr-only) | Sparkline                                                   |
+| `{value} / {max}` on the branch; in 4.2 `{value} of {max}` (decision 5)                                  | V           | LinearGauge default `formatLabel`                           |
+| `{value}` and `aria-valuetext`; in 4.2 both `{value} of {max}` or `{value} on a scale of {min} to {max}` | V, N        | Gauge, LinearGauge                                          |
+| Slider named `{series}`, value text `{mark}[, selected]`                                                 | N           | LineChart dense overlay                                     |
+| `{mark}, selected`                                                                                       | live region | LineChart (dense)                                           |
+| Legend item labels                                                                                       | V           | series names; donut item labels (all items, with no values) |
+| Map legend ends                                                                                          | V           | formatted min and max                                       |
+| Tick labels, axis titles                                                                                 | V           | `formatValue`, `xLabel`, `yLabel`                           |
 
 ### Development warnings
 
@@ -277,15 +286,19 @@ These touch label keys, `SummaryParts` and `MarkLabelParts` fields or strings th
 1. Rename the `outOfRange` key to `cannotDraw`, default `cannot be drawn`; rename `SummaryParts.outOfRange` to the count `cannotDraw`. Update the JSDoc, the changeset, the radar and donut pages and the accessibility guide's label table (#226, negative donut and radar values).
 2. State sentences as label functions, `noDataCount(count, n)` and `cannotDrawCount(count, n)`, built with `Intl.PluralRules`. `summary` joins them. `SummaryParts` gains the counts `missing` and `cannotDraw` and no term strings; `ResolvedSummaryParts` gets none. These replace "values missing" and "values out of range" (#186, missing values).
 3. Mark names composed from parts: `MarkLabelParts` gains `state` and `share`, `y` holds only the value or `noData`, and `mark` composes them. The default output doesn't change.
-4. Summary: the state sentences move to second place, after "what it is"; `points` counts every position (open question 2); the bare `No data.` only when every point is missing; the gate is "none drawn", not `count === 0`; the counts are given also when nothing has a value. The centred plot text when nothing can be drawn is the sentence (`2 points cannot be drawn`); remove the `toLocaleUpperCase` capitalising.
+4. Summary: the state sentences move to second place, after "what it is"; `points` counts the points drawn in the chart's full view (zoom doesn't reduce it; missing and cannot-be-drawn points aren't counted), and its JSDoc and the docs say "drawn" (the 4.1 JSDoc said "Total number of marks"); the bare `No data.` only when every point is missing; the gate is "none drawn", not `count === 0`; the counts are given also when nothing has a value. The centred plot text when nothing can be drawn is the sentence (`2 points cannot be drawn`); remove the `toLocaleUpperCase` capitalising.
 5. Donut table: the value cell gives the real value (`−20`) and the share cell says `cannot be drawn`, rather than the term twice.
 6. `noData` JSDoc and the accessibility guide's table: it now covers every chart, not only map regions.
 7. Development warnings reworded to the style above, with the value; radar's extra-values warning says "axes".
 8. #232 (negatives use a hyphen) and #231 (very small values read as 0), already in the 4.2 milestone, to the rules under Numbers, including no `−0` and the percentage rule. Include the Narrator pass; if it fails, apply the minus fallback (names keep the hyphen-minus).
-9. #222 (gauges give invalid ARIA): a gauge with no usable value is `role="img"` named `{title}: No data`, not a meter; a finite value out of scale clamps `aria-valuenow` with the real value in `aria-valuetext`. Gauges' `labels` widens from `locale` to also take `noData`.
-10. Radar values above an author's `max`, if open question 1 is agreed: cannot be drawn, with the name, the warning and `Value axis from 0 to 100.` on every radar. Record it in the changeset as a behaviour change: values drawn today disappear.
+9. #222 (gauges give invalid ARIA): a gauge with no usable value is `role="img"` named `{title}: No data`, not a meter; a finite value out of scale clamps `aria-valuenow` with the real value in `aria-valuetext`. Both gauges say `60 of 100` visibly and in `aria-valuetext`, and `45 on a scale of 20 to 100` when `min` isn't 0, from a new label function (decision 5). The LinearGauge default visible text changes from `60 / 100`: the changeset flags it. Gauges' `labels` widens from `locale` to also take `noData` and the new function.
+10. Radar values above an author's `max` cannot be drawn (decision 1): draws nothing, named with the real value and "cannot be drawn", with the warning; every radar's summary says `Value axis from 0 to {max}.` The changeset flags it as a behaviour change: values drawn today disappear.
 11. Map: a `NaN` region value reads as missing (not `NaN`), and the summary gives the count of regions with no data. Both are small.
 12. Unplaced reference lines (off the plot or not finite): a development warning.
+13. Series group names count the points drawn, as the summary does (`Sales, 10 points`), while mark names keep `of N` over every stop (decision 2).
+14. Docs: a donut is for parts of a whole that are all present and positive; authors shouldn't use one for data that has missing, zero or negative parts (decision 3). The donut page says so.
+15. Docs: render a chart only once its data has arrived, and show your own loading or error state; an empty array reads "No data", which is false while loading (decision 7).
+16. Docs: a stacked series with a missing value is counted as 0, so the layers above appear to fall. Say so honestly as a known exception to principle 8; the name does say "No data" (decision 8).
 
 ### Later in 4.x
 
@@ -294,29 +307,28 @@ Not obviously small, or needing a new string or design:
 1. #196 (no-data map regions look like the lowest values): a distinct no-data fill with a non-colour cue such as hatching, and a legend swatch. Also warn for map data with no matching region, and add GeoChart to the invariant matrix.
 2. Absent periods on a time axis: give each a position with no value, so it reads "No data" like any missing value, gets a gap label and is counted.
 3. Unplaced reference lines disclosed in the summary.
-4. Stacked series with a missing value (open question 8).
 
 ### 5.0
 
-1. Disclosure without the table, as in the table above: the donut legend as a value list; scatter points missing a coordinate, which keep their label and present coordinate and so need a stop or list entry; visible state notes (open question 4).
+1. Disclosure without the table, as in the table above: the donut legend as a value list; scatter points missing a coordinate, which keep their label and present coordinate and so need a stop or list entry; a visible note under the chart, with the same count sentences, when any value is missing or cannot be drawn and nothing when all is well (decision 4); donut legend as a value list with no ring stops for items with no segment (decision 3).
 2. #200 (zoom): the summary or a status message gives the window (`Showing 1 January to 31 March.`), under a new key; never "range" in reader-facing text. With zoom, reference lines outside the window are still listed in the summary.
 3. #198 (axis titles and units missing from names and summary), #208 (summary extremes and change), #176 (summary mentions values below zero, as `3 values below zero.`): new summary sentences slot into the order above, after "Values from".
-4. Gauge `aria-valuetext` with the scale (open question 5), under a new label key.
+4. Stacked series with a missing value: designed with the stacked chart in phase two, so the layers no longer fall (decision 8). Until then it's a documented exception.
 5. The map marker's blank table cell goes with the table; no change before then.
 6. Verbosity of names: the series name leads every mark's name though the group label already announces it, and the part that changes comes last. `mark` is shipped, so 4.2 can't change this; consider putting the changing part first, or dropping the series where the group says it.
 
-## Open questions
+## Decisions
 
-These are for the maintainer; each has a recommendation, none is decided.
+Recorded 28 December 2026, from the maintainer's answers to the eight open questions.
 
-1. **Radar values above an author's `max`.** Today they're drawn past the outer ring. Recommendation: treat them as cannot be drawn (no point, the outline breaks, the real value in the name, a warning), as for negatives. Reuse the existing value-axis sentence, `Value axis from 0 to 100.`, on every radar rather than a new "Scale from…". Pinning them to the ring would draw them at the wrong value on a chart with no visible numbers. No new key, so it can land in 4.2, recorded in the changeset as a behaviour change.
-2. **What the summary's `points` counts.** Recommendation: every position, one noun throughout, with the state sentences saying how many have no data or cannot be drawn: `24 points. … No data for 2 points. 1 point cannot be drawn.` This keeps 4.1's meaning of the field. Donut and scatter count only drawn marks in `of N` today, so they'd disagree until question 3 is settled.
-3. **Donut items with no segment.** Recommendation: no ring stop for them. Missing and negative items have no angle, so there is nothing on the ring to focus. The 5.0 legend as a value list covers all three states (zero, missing, cannot be drawn). Don't rush a zero stop into 4.2: the table still discloses it, and the summary counts it (question 2).
-4. **A visible note of states.** Recommendation: in 5.0, show the state sentences (`No data for 2 points. 1 point cannot be drawn.`), reusing the same label functions, under the chart when there are any, so sighted readers learn what the hidden summary says. Donuts have the legend list already; scatter has the most to gain. The W3C complex-images tutorial and the Analysis Function both prefer descriptions shown to everyone.
-5. **Gauges' `aria-valuetext`, and the visible text.** Recommendation: `60 of 100` when `min` is 0, and `45 on a scale of 20 to 100` otherwise, from a new label function. The radial gauge shows no scale at all today. Change the LinearGauge default `formatLabel` from `60 / 100` to `60 of 100`, so the visible and spoken text agree (principle 6).
-6. **The summary's range with values that cannot be drawn.** Recommendation: keep "Values from" to the values drawn, as today, since it describes the picture; the state sentence flags the rest, and each name gives its value. The alternative is to include them, which tells the reader the true extremes in the summary.
-7. **Loading and failed states.** An empty array before a fetch resolves would read "No data", which is false. Recommendation, the opinionated minimal one: a documented rule that authors don't render the chart until data arrives, and show their own loading or error state. No loading prop and no new term.
-8. **Stacked series with a missing value.** The missing value is counted as 0, so the layers above appear to fall. Recommendation: record it as a known exception to principle 8 in the docs for 4.2 (the name does say No data), and fix it in a later 4.x once the drawing is decided, as it needs a design choice.
+1. **Radar values above an author's `max` cannot be drawn.** A chart with no visible numbers must not draw a value at the wrong place; the real value is in the name, and `Value axis from 0 to {max}.` is on every radar. 4.2, a behaviour change in the changeset.
+2. **The summary's `points` counts the points drawn in the chart's full view.** The summary says how much is drawn and the place (`4 of 12`) says where you are; drawn plus state counts add up to the stops. Zoom doesn't reduce it; missing and cannot-be-drawn points aren't counted, and their state sentences cover them.
+3. **Donut items with no segment get no ring stop.** There is no angle to focus. The 5.0 legend becomes a value list covering zero, missing and cannot be drawn; in 4.2 the summary counts and the table cover them. Donuts are for parts of a whole that are all present and positive, and the docs say so.
+4. **A visible note of states, in 5.0.** When any value is missing or cannot be drawn, the same count sentences appear under the chart, so sighted readers learn what the hidden summary says; nothing when all is well.
+5. **Both gauges say `60 of 100`, visibly and in `aria-valuetext`.** Visible and spoken text agree (principle 6); `45 on a scale of 20 to 100` when `min` isn't 0. The LinearGauge default changes from `60 / 100`. 4.2, with #222.
+6. **"Values from X to Y" covers only the values drawn.** It describes the picture; the state sentence flags the rest and each name gives its value.
+7. **Loading and failed states are not a chart feature.** Authors render the chart once data has arrived and show their own loading or error state; no loading prop, no new term. Docs in 4.2.
+8. **Stacked series with a missing value stay counted as 0 in 4.2.** The docs say so honestly; the real fix needs a design choice, so it's designed with the stacked chart in 5.0 phase two.
 
 ## Sources
 
