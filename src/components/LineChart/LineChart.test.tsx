@@ -1513,7 +1513,7 @@ describe("LineChart missing values (#186)", () => {
 
   eachMissing("leaves it out of the summary", undefined, (m) => {
     expect(summaryText(abc(m))).toBe(
-      "Line chart, 2 points. a to c. Values from 1 to 3. 1 value missing.",
+      "Line chart, 2 points. a to c. Values from 1 to 3. No data for 1 point.",
     );
   });
 

@@ -29,7 +29,7 @@ export type SummaryParts = (
   points: number;
   /** How many values are missing; said in the summary when there are any. */
   missing?: number;
-  /** How many values cannot be drawn (a negative donut or radar value), so draw nothing; said in the summary when there are any. */
+  /** How many values cannot be drawn (a negative donut or radar value); said in the summary when there are any. */
   cannotDraw?: number;
   /** First and last category, or the x range, formatted. */
   x?: [string, string];
@@ -71,6 +71,14 @@ export type ChartLabels = {
   noData: string;
   /** Follows the real value of a mark that isn't drawn because the chart cannot draw it (a negative donut or radar value): "-20, cannot be drawn". */
   cannotDraw: string;
+  /**
+   * The sentence for `count` missing points, in the summary: "No data for 2 points."
+   * Wording a term in English means rewording its sentence too; translations build
+   * theirs with `Intl.PluralRules`.
+   */
+  noDataCount: (count: number, n: NumberFormat) => string;
+  /** The sentence for `count` points that cannot be drawn: "1 point cannot be drawn." */
+  cannotDrawCount: (count: number, n: NumberFormat) => string;
   /** Map: names of the region and marker groups, and the table's Type column. */
   regions: string;
   markers: string;
@@ -103,7 +111,7 @@ export type ChartLabels = {
    * The text summary. `name` is already worked out (from `chartNames`, or the
    * name a wrapped chart gives), so translations word it once, in `chartNames`.
    */
-  summary: (parts: ResolvedSummaryParts, n: NumberFormat) => string;
+  summary: (parts: ResolvedSummaryParts, n: NumberFormat, labels: ChartLabels) => string;
 };
 
 const CHART_NAMES: Record<ChartType, string> = {
@@ -116,8 +124,9 @@ const CHART_NAMES: Record<ChartType, string> = {
   sparkline: "Sparkline",
 };
 
+const englishPlurals = new Intl.PluralRules("en");
 const points = (count: number, n: NumberFormat) =>
-  `${n(count)} ${count === 1 ? "point" : "points"}`;
+  `${n(count)} ${englishPlurals.select(count) === "one" ? "point" : "points"}`;
 
 export const DEFAULT_LABELS: ChartLabels = {
   locale: "en",
@@ -129,6 +138,8 @@ export const DEFAULT_LABELS: ChartLabels = {
   selectionCleared: "Selection cleared",
   noData: "No data",
   cannotDraw: "cannot be drawn",
+  noDataCount: (count, n) => `No data for ${points(count, n)}.`,
+  cannotDrawCount: (count, n) => `${points(count, n)} cannot be drawn.`,
   regions: "Regions",
   markers: "Markers",
   region: "Region",
@@ -168,6 +179,7 @@ export const DEFAULT_LABELS: ChartLabels = {
       references = [],
     },
     n,
+    labels = DEFAULT_LABELS,
   ) =>
     [
       count === 0
@@ -179,9 +191,8 @@ export const DEFAULT_LABELS: ChartLabels = {
       count > 0 && y && `Values from ${y[0]} to ${y[1]}.`,
       yAxis && `Value axis from ${yAxis[0]} to ${yAxis[1]}.`,
       count > 0 && first !== undefined && `First ${first}, last ${last}.`,
-      count > 0 && missing > 0 && `${n(missing)} ${missing === 1 ? "value" : "values"} missing.`,
-      cannotDraw > 0 &&
-        `${n(cannotDraw)} ${cannotDraw === 1 ? "value" : "values"} cannot be drawn.`,
+      count > 0 && missing > 0 && labels.noDataCount(missing, n),
+      cannotDraw > 0 && labels.cannotDrawCount(cannotDraw, n),
       ...references.map((r) => `${r}.`),
     ]
       .filter(Boolean)
@@ -215,7 +226,7 @@ export function resolveLabels(overrides?: ChartLabelOverrides): ChartLabels {
 /** A chart's summary in `labels`' words, with its name worked out. */
 export function summarize(parts: SummaryParts, labels: ChartLabels, n: NumberFormat): string {
   const name = parts.name ?? (parts.type && labels.chartNames[parts.type]) ?? labels.chart;
-  return labels.summary({ ...parts, name, noData: labels.noData }, n);
+  return labels.summary({ ...parts, name, noData: labels.noData }, n, labels);
 }
 
 /**

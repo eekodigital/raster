@@ -323,7 +323,7 @@ describe("RadarChart missing values (#186)", () => {
 
   it("summarises present values and says how many are missing", () => {
     expect(summaryText(draw(NaN))).toBe(
-      "Radar chart, 2 points. a to c. Values from 5 to 8. 1 value missing.",
+      "Radar chart, 2 points. a to c. Values from 5 to 8. No data for 1 point.",
     );
   });
 
@@ -381,7 +381,7 @@ describe("RadarChart negative values (#226)", () => {
 
   it("says how many values aren't shown in the summary, apart from missing ones", () => {
     expect(summaryText(root())).toBe(
-      "Radar chart, 2 points. a to c. Values from 30 to 50. 1 value cannot be drawn.",
+      "Radar chart, 2 points. a to c. Values from 30 to 50. 1 point cannot be drawn.",
     );
     const both = serverRender(
       <RadarChart
@@ -390,7 +390,7 @@ describe("RadarChart negative values (#226)", () => {
         series={[{ name: "s", data: [5, null, -1, -2] }]}
       />,
     );
-    expect(summaryText(both)).toContain("1 value missing. 2 values cannot be drawn.");
+    expect(summaryText(both)).toContain("No data for 1 point. 2 points cannot be drawn.");
   });
 
   it("leaves a negative value out of the automatic max", () => {
@@ -429,7 +429,7 @@ describe("RadarChart negative values (#226)", () => {
       <RadarChart title="T" axes={["a", "b"]} series={[{ name: "s", data: [-1, null] }]} />,
     );
     expect(r.querySelector(".raster-chart__no-data")?.textContent).toBe("No data");
-    expect(summaryText(r)).toBe("Radar chart. No data. 1 value cannot be drawn.");
+    expect(summaryText(r)).toBe("Radar chart. No data. 1 point cannot be drawn.");
   });
 
   it("translates cannot be drawn with labels.cannotDraw", () => {

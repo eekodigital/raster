@@ -73,7 +73,7 @@ describe("Sparkline missing values (#186)", () => {
     expect(summary).toContain("3 points");
     expect(summary).toContain("Values from 1 to 4.");
     expect(summary).toContain("First 1, last 4.");
-    expect(summary).toContain("1 value missing.");
+    expect(summary).toContain("No data for 1 point.");
   });
 
   eachMissing("breaks the line at it, and draws a point left on its own", undefined, (m) => {

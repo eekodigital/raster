@@ -352,7 +352,7 @@ function donutChecks(root: HTMLElement, f: ValuesFixture): Checks {
       // Only a value of exactly 0 has no segment; a tiny positive value is real data.
       const want = values.filter((v) => v !== null && v > 0).length;
       if (drawn !== want) return [`I7: ${drawn} segments drawn for ${want} positive values`];
-      const cannotDrawSaid = `${cannotDraw} ${cannotDraw === 1 ? "value" : "values"} cannot be drawn`;
+      const cannotDrawSaid = `${cannotDraw} ${cannotDraw === 1 ? "point" : "points"} cannot be drawn`;
       if (cannotDraw && !said.includes(cannotDrawSaid))
         return [`I7: summary "${said}" doesn't say "${cannotDrawSaid}"`];
       return drawn

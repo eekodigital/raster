@@ -510,7 +510,7 @@ export function summaryAgrees(
       out.push(`I7: with no data the summary "${summary}" doesn't say "${noData}"`);
     if (
       cannotDraw &&
-      !summary.includes(`${cannotDraw} ${cannotDraw === 1 ? "value" : "values"} cannot be drawn`)
+      !summary.includes(`${cannotDraw} ${cannotDraw === 1 ? "point" : "points"} cannot be drawn`)
     )
       out.push(`I7: summary "${summary}" doesn't say ${cannotDraw} cannot be drawn`);
     // A sparkline has no plot of its own: its summary is what says it.
@@ -524,11 +524,11 @@ export function summaryAgrees(
   if (!summary.includes(range)) out.push(`I7: summary "${summary}" doesn't say "${range}"`);
   const missing = values.length - present.length - cannotDraw;
   if (cannotDraw) {
-    const said = `${cannotDraw} ${cannotDraw === 1 ? "value" : "values"} cannot be drawn`;
+    const said = `${cannotDraw} ${cannotDraw === 1 ? "point" : "points"} cannot be drawn`;
     if (!summary.includes(said)) out.push(`I7: summary "${summary}" doesn't say "${said}"`);
   }
   if (missing) {
-    const said = `${missing} ${missing === 1 ? "value" : "values"} missing`;
+    const said = `No data for ${missing} ${missing === 1 ? "point" : "points"}`;
     if (!summary.includes(said)) out.push(`I7: summary "${summary}" doesn't say "${said}"`);
   }
   return out;
