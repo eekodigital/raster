@@ -139,7 +139,7 @@ describe("Gauge value text", () => {
   it("pins a value below the scale at min", () => {
     render(<Gauge value={-5} min={0} max={100} title="Under" size={100} />);
     expect(meter().getAttribute("aria-valuenow")).toBe("0");
-    expect(meter().getAttribute("aria-valuetext")).toBe("-5 of 100");
+    expect(meter().getAttribute("aria-valuetext")).toBe("−5 of 100");
   });
 });
 

@@ -1,5 +1,7 @@
-/** Formats a number for display. */
-export type NumberFormat = (value: number) => string;
+import { numberFormatter } from "./number-format.js";
+import type { NumberFormat } from "./number-format.js";
+export type { NumberFormat } from "./number-format.js";
+export { numberFormatter } from "./number-format.js";
 
 export type ChartType = "line" | "bar" | "donut" | "scatter" | "radar" | "map" | "sparkline";
 
@@ -12,7 +14,7 @@ export type MarkLabelParts = {
   value?: string;
   /**
    * The value with its state and share composed in English, as 4.1 passed it: "40 (25%)" for a
-   * donut segment, "-20, cannot be drawn" for a value the chart cannot draw, "No data" for a
+   * donut segment, "−20, cannot be drawn" for a value the chart cannot draw, "No data" for a
    * missing one. Kept so a 4.1 custom `mark` still conveys everything.
    * @deprecated Compose `value`, `state` and `share` instead. Removed in 5.0.
    */
@@ -107,7 +109,7 @@ export type ChartLabels = {
   noData: string;
   /** DonutChart only: centred in the empty ring when every value is 0 (and none cannot be drawn): "All values are 0". */
   allZero: string;
-  /** Follows the real value of a mark that isn't drawn because the chart cannot draw it (a negative donut or radar value, or a radar value above an author-set `max`): "-20, cannot be drawn". */
+  /** Follows the real value of a mark that isn't drawn because the chart cannot draw it (a negative donut or radar value, or a radar value above an author-set `max`): "−20, cannot be drawn". */
   cannotDraw: string;
   /**
    * The sentence for `count` missing points, without its full stop (the summary adds it, and
@@ -286,16 +288,4 @@ export function summarize(parts: SummaryParts, labels: ChartLabels, n: NumberFor
 export function describeChart(parts: SummaryParts, labels?: ChartLabelOverrides): string {
   const resolved = resolveLabels(labels);
   return summarize(parts, resolved, numberFormatter(resolved.locale));
-}
-
-const formatters = new Map<string, NumberFormat>();
-
-/** Cached `Intl.NumberFormat(locale).format`. */
-export function numberFormatter(locale: string): NumberFormat {
-  let f = formatters.get(locale);
-  if (!f) {
-    f = new Intl.NumberFormat(locale).format;
-    formatters.set(locale, f);
-  }
-  return f;
 }

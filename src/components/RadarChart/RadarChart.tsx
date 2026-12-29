@@ -80,7 +80,10 @@ export function RadarChart({
   labels: labelOverrides,
   ...frame
 }: RadarChartProps) {
-  const { plotRef, labels, n, format, tooltip, describe } = useChart(labelOverrides, formatValue);
+  const { plotRef, labels, n, format, tableFormat, tooltip, describe } = useChart(
+    labelOverrides,
+    formatValue,
+  );
   const selection = useSelection<RadarPointIndex>(selectedIndex, onSelect, labels);
   const interactive = !!(onMarkClick || onSelect || selectedIndex !== undefined);
 
@@ -135,10 +138,10 @@ export function RadarChart({
 
   const cellOf = (si: number, i: number) =>
     hidden(si, i)
-      ? `${format(given[si][i]!)}, ${labels.cannotDraw}`
+      ? `${tableFormat(given[si][i]!)}, ${labels.cannotDraw}`
       : data[si][i] === null
         ? labels.noData
-        : format(data[si][i]!);
+        : tableFormat(data[si][i]!);
 
   const activate = interactive
     ? (si: number, pi: number) => {

@@ -1,5 +1,6 @@
 import { useRef } from "react";
-import { numberFormatter, resolveLabels, summarize } from "../../utils/labels.js";
+import { numberFormatter, plainNumberFormatter, tickFormatter } from "../../utils/number-format.js";
+import { resolveLabels, summarize } from "../../utils/labels.js";
 import type { ChartLabelOverrides, NumberFormat, SummaryParts } from "../../utils/labels.js";
 import type { useRovingFocus } from "../../utils/use-roving-focus.js";
 import { useChartTooltip } from "../ChartTooltip/ChartTooltip.js";
@@ -27,7 +28,19 @@ export function useChart(
   const tooltip = useChartTooltip();
   /** The chart's summary, in `labels`' words. */
   const describe = (parts: SummaryParts) => summarize(parts, labels, n);
-  return { plotRef, labels, n, format: formatValue ?? n, tooltip, describe };
+  return {
+    plotRef,
+    labels,
+    n,
+    /** Displayed and named values: U+2212 for a negative. */
+    format: formatValue ?? n,
+    /** The data table's values, with the hyphen-minus, so a paste into a spreadsheet gives numbers. */
+    tableFormat: formatValue ?? plainNumberFormatter(labels.locale),
+    /** A fitted axis's tick labels: as many decimals as the ticks' step needs. */
+    tickFormat: (ticks: number[]) => formatValue ?? tickFormatter(labels.locale, ticks),
+    tooltip,
+    describe,
+  };
 }
 
 type MarkOptions = {

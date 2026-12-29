@@ -525,8 +525,8 @@ describe("BarChart negative values (#185)", () => {
     const lines = root.querySelectorAll(".raster-chart__reference-line");
     expect(lines).toHaveLength(1);
     expect(at(lines[0], "y1", "y")).toBeCloseTo(valueAxis(root)!.posOf(-5), 0);
-    expect(summaryText(root)).toContain("Floor: -5");
-    expect(root.querySelector("caption")?.textContent).toContain("Floor: -5");
+    expect(summaryText(root)).toContain("Floor: −5");
+    expect(root.querySelector("caption")?.textContent).toContain("Floor: −5");
   });
 
   it("keeps category labels clear of negative bars", () => {
@@ -613,9 +613,9 @@ describe("BarChart negative values (#185)", () => {
 
   it("names, tabulates and summarises negative values as they are", () => {
     const root = draw();
-    expect(markNames(root)[1]).toBe("Q2: -40, 2 of 3");
+    expect(markNames(root)[1]).toBe("Q2: −40, 2 of 3");
     expect(tableRows(root)[1]).toEqual(["Q2", "-40"]);
-    expect(summaryText(root)).toBe("Bar chart, 3 points. Q1 to Q3. Values from -40 to 50.");
+    expect(summaryText(root)).toBe("Bar chart, 3 points. Q1 to Q3. Values from −40 to 50.");
   });
 });
 

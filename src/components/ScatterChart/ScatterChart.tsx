@@ -116,7 +116,10 @@ export function ScatterChart({
   referenceLines = [],
   ...frame
 }: ScatterChartProps) {
-  const { plotRef, labels, n, format, tooltip, describe } = useChart(labelOverrides, formatValue);
+  const { plotRef, labels, n, format, tableFormat, tickFormat, tooltip, describe } = useChart(
+    labelOverrides,
+    formatValue,
+  );
   const selection = useSelection<ScatterPointIndex>(selectedIndex, onSelect, labels);
   const interactive = !!(onMarkClick || onSelect || selectedIndex !== undefined);
 
@@ -150,7 +153,8 @@ export function ScatterChart({
     ...extent([dataYMin, dataYMax, ...referenceValues(referenceLines, "y")]),
   );
   const yTicks = ticks(yMin, yMax, 5);
-  const left = valueAxisMargin(yTicks.map(format), yLabel);
+  const tickText = tickFormat(yTicks);
+  const left = valueAxisMargin(yTicks.map(tickText), yLabel);
 
   const size = plotSize(useContainerWidth(plotRef, 720), { height, aspectRatio }, 240);
   const plotWidth = size.width - left - MARGIN.right;
@@ -162,18 +166,20 @@ export function ScatterChart({
     : linearScale([xMin, xMax], [0, plotWidth]);
   const yScale = linearScale([yMin, yMax], [plotHeight, 0]);
   const xTicks = xAxis ? [] : ticks(xMin, xMax, 5);
+  const fxTick = formatX ?? (xAxis ? fx : tickFormat(xTicks));
+  const fxTable = formatX ?? (xAxis ? fx : tableFormat);
   // Custom x labels (e.g. dates) can be wider than numbers: thin by their
   // estimated width (7 px a character, plus a gap).
   const xTickSkip = labelSkip(
     xTicks.length,
     plotWidth,
-    formatX ? Math.max(40, ...xTicks.map((t) => fx(t).length * 7 + 12)) : 40,
+    formatX ? Math.max(40, ...xTicks.map((t) => fxTick(t).length * 7 + 12)) : 40,
   );
   const xLabels: XTick[] = xAxis
     ? xAxis.ticks(plotWidth, labels.locale)
     : xTicks
         .filter((_, i) => i % xTickSkip === 0)
-        .map((t) => ({ x: xScale(t), text: fx(t), anchor: "middle" }));
+        .map((t) => ({ x: xScale(t), text: fxTick(t), anchor: "middle" }));
   const xGrid = xAxis ? xLabels.map((t) => t.x) : xTicks.map(xScale);
 
   const showHGrid = grid === "horizontal" || grid === "both";
@@ -257,8 +263,8 @@ export function ScatterChart({
             cells: [
               ...(series.length > 1 ? [s.name] : []),
               ...(hasPointLabels ? [p.label ?? ""] : []),
-              isPresent(p.x) ? fx(p.x) : labels.noData,
-              isPresent(p.y) ? format(p.y) : labels.noData,
+              isPresent(p.x) ? fxTable(p.x) : labels.noData,
+              isPresent(p.y) ? tableFormat(p.y) : labels.noData,
             ],
           })),
         ),
@@ -269,7 +275,7 @@ export function ScatterChart({
           <g key={`y-${tick}`} transform={`translate(0, ${yScale(tick)})`}>
             {showHGrid && <line x1={0} x2={plotWidth} className="raster-chart__grid" />}
             <text x={-8} dy="0.35em" textAnchor="end" className="raster-chart__tick">
-              {format(tick)}
+              {tickText(tick)}
             </text>
           </g>
         ))}

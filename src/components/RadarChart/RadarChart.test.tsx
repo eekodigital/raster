@@ -379,7 +379,7 @@ describe("RadarChart negative values (#226)", () => {
 
   it("names it with its real value and cannot be drawn, in the name and the table", () => {
     const r = root();
-    expect(markNames(r)[1]).toBe("s, b: -40, cannot be drawn, 2 of 3");
+    expect(markNames(r)[1]).toBe("s, b: −40, cannot be drawn, 2 of 3");
     expect(tableRows(r)[1]).toEqual(["b", "-40, cannot be drawn"]);
   });
 
@@ -422,7 +422,7 @@ describe("RadarChart negative values (#226)", () => {
       />,
     );
     press(screen.getByRole("button", { name: /a: 5, 1 of 3$/ }), "ArrowRight");
-    expect(focusedName()).toBe("s, b: -40, cannot be drawn, 2 of 3");
+    expect(focusedName()).toBe("s, b: −40, cannot be drawn, 2 of 3");
     press(document.activeElement!, "Enter");
     expect(onMarkClick).not.toHaveBeenCalled();
     expect(onSelect).toHaveBeenCalledWith({ series: 0, point: 1 });
@@ -468,7 +468,7 @@ describe("RadarChart negative values (#226)", () => {
     );
     expect(markNames(r)).toEqual([
       "a | 5 | 5 | -",
-      "b | -1, cannot be drawn | -1 | cannot be drawn",
+      "b | −1, cannot be drawn | −1 | cannot be drawn",
       "c | No data | No data | -",
     ]);
   });
@@ -482,7 +482,7 @@ describe("RadarChart negative values (#226)", () => {
         labels={{ cannotDraw: "nicht angezeigt" }}
       />,
     );
-    expect(markNames(r)[1]).toBe("s, b: -1, nicht angezeigt, 2 of 2");
+    expect(markNames(r)[1]).toBe("s, b: −1, nicht angezeigt, 2 of 2");
   });
 });
 
@@ -501,7 +501,7 @@ describe("RadarChart series group names", () => {
         />,
       );
       expect(groupNames(root)).toEqual(["s, 2 points"]);
-      expect(markNames(root)[2]).toBe("s, c: -2, cannot be drawn, 3 of 4");
+      expect(markNames(root)[2]).toBe("s, c: −2, cannot be drawn, 3 of 4");
     } finally {
       warn.mockRestore();
     }

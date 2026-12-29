@@ -13,6 +13,7 @@ import { BarChart } from "./components/BarChart/BarChart.js";
 import type { BarChartProps } from "./components/BarChart/BarChart.js";
 import { DonutChart } from "./components/DonutChart/DonutChart.js";
 import { GeoChart } from "./components/GeoChart/GeoChart.js";
+import { numberFormatter, plainNumberFormatter } from "./utils/number-format.js";
 import { Gauge } from "./components/Gauge/Gauge.js";
 import { LinearGauge } from "./components/LinearGauge/LinearGauge.js";
 import { LineChart } from "./components/LineChart/LineChart.js";
@@ -44,9 +45,11 @@ import {
   ticksSound,
 } from "./test-utils/invariants.js";
 
-const format = new Intl.NumberFormat("en").format;
+// Names, ticks and the summary use U+2212 for a negative; the data table keeps the hyphen-minus.
+const format = numberFormatter("en");
+const tableFormat = plainNumberFormatter("en");
 const NO_DATA = "No data";
-const cell = (v: number | null) => (v === null ? NO_DATA : format(v));
+const cell = (v: number | null) => (v === null ? NO_DATA : tableFormat(v));
 
 /** A fixture's values over its categories: missing as `null`, extras dropped (decision D3). */
 const over = (f: ValuesFixture): (number | null)[] =>
@@ -137,7 +140,9 @@ function categoryChecks(
         root,
         categories.map((c, i) => [
           c,
-          ...rows.map((r) => (negative(r[i]) ? `${format(r[i])}, cannot be drawn` : cell(r[i]))),
+          ...rows.map((r) =>
+            negative(r[i]) ? `${tableFormat(r[i])}, cannot be drawn` : cell(r[i]),
+          ),
         ]),
       ),
     ...(names && {
@@ -379,7 +384,7 @@ function donutChecks(root: HTMLElement, f: ValuesFixture): Checks {
           ? [`I6: table row ${i + 1} gives "${row[1]}" for a missing value`]
           : values[i] !== null &&
               values[i]! < 0 &&
-              (row[1] !== format(values[i]!) || row[2] !== "cannot be drawn")
+              (row[1] !== tableFormat(values[i]!) || row[2] !== "cannot be drawn")
             ? [`I6: table row ${i + 1} gives "${row[1]}", "${row[2]}" for a negative value`]
             : [],
       ),
@@ -401,8 +406,6 @@ function donutChecks(root: HTMLElement, f: ValuesFixture): Checks {
 
 // The issues behind the known failures.
 const SCATTER_TICKS = "#227 (ScatterChart with one point has one tick per axis)";
-const TINY_TICKS =
-  "not filed: the default format writes values under 0.0005 as 0, so a fitted axis on tiny values labels every tick 0";
 
 /**
  * Known failures: [issue, modes, fixtures]. Each listed case runs as one
@@ -413,7 +416,6 @@ const TINY_TICKS =
 const KNOWN: [string, string[], string[]][] = [
   [SCATTER_TICKS, ["ScatterChart missing y"], ["allZero", "flat", "single"]],
   [SCATTER_TICKS, ["ScatterChart missing x"], ["single"]],
-  [TINY_TICKS, ["LineChart fitted", "ScatterChart missing y"], ["tiny"]],
 ];
 
 const knownIssue = (mode: string, fixture: string) =>
@@ -487,8 +489,10 @@ describe.each(Object.entries(GAUGES))("gauges › %s", (_, g: GaugeFixture) => {
         );
     }
     // The real value is always in the text.
-    if (!el.getAttribute("aria-valuetext")?.startsWith(String(g.value)))
-      out.push(`aria-valuetext "${el.getAttribute("aria-valuetext")}" doesn't give ${g.value}`);
+    if (!el.getAttribute("aria-valuetext")?.startsWith(format(g.value)))
+      out.push(
+        `aria-valuetext "${el.getAttribute("aria-valuetext")}" doesn't give ${format(g.value)}`,
+      );
     return out;
   };
   const cases: [string, (g: GaugeFixture) => ReactElement][] = [

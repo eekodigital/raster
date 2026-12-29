@@ -98,7 +98,7 @@ describe("LinearGauge value text", () => {
   it("pins a value below the scale at min", () => {
     render(<LinearGauge value={-5} max={100} title="Under" />);
     expect(meter().getAttribute("aria-valuenow")).toBe("0");
-    expect(meter().getAttribute("aria-valuetext")).toBe("-5 of 100");
+    expect(meter().getAttribute("aria-valuetext")).toBe("−5 of 100");
   });
 });
 

@@ -211,7 +211,10 @@ export function GeoChart({
   labels: labelOverrides,
   ...frame
 }: GeoChartProps) {
-  const { plotRef, labels, n, format, tooltip, describe } = useChart(labelOverrides, formatValue);
+  const { plotRef, labels, n, format, tableFormat, tooltip, describe } = useChart(
+    labelOverrides,
+    formatValue,
+  );
   const selection = useSelection<GeoSelection>(selectedIndex, onSelect, labels);
   const selectable = !!onSelect || selectedIndex !== undefined;
 
@@ -324,13 +327,13 @@ export function GeoChart({
   });
 
   // A region is "No data" only when the map has data to lack; plain shapes have no value to name.
-  const regionValue = (datum: GeoRegionDatum | undefined) => {
+  const regionValue = (datum: GeoRegionDatum | undefined, fmt = format) => {
     const v = valueOf(datum);
-    return v !== undefined ? format(v) : data.length > 0 ? labels.noData : undefined;
+    return v !== undefined ? fmt(v) : data.length > 0 ? labels.noData : undefined;
   };
   // A marker's value is optional (not applicable: left out); a non-finite one is missing.
-  const markerValue = (value: number | undefined) =>
-    value === undefined ? undefined : Number.isFinite(value) ? format(value) : labels.noData;
+  const markerValue = (value: number | undefined, fmt = format) =>
+    value === undefined ? undefined : Number.isFinite(value) ? fmt(value) : labels.noData;
 
   const mark = (
     row: number,
@@ -388,11 +391,11 @@ export function GeoChart({
         rows: [
           ...regions.map((r) => ({
             key: `r-${r.id}`,
-            cells: [r.name, labels.region, regionValue(r.datum) ?? ""],
+            cells: [r.name, labels.region, regionValue(r.datum, tableFormat) ?? ""],
           })),
           ...markers.map((m, i) => ({
             key: `m-${i}`,
-            cells: [m.label, labels.marker, markerValue(m.value) ?? ""],
+            cells: [m.label, labels.marker, markerValue(m.value, tableFormat) ?? ""],
           })),
         ],
       }}

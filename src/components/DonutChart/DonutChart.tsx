@@ -1,3 +1,4 @@
+import { shareFormatter } from "../../utils/number-format.js";
 import { pieAngles, strokeArcPath, sum } from "../../utils/chart-math.js";
 import { cn } from "../../utils/cn.js";
 import { domain, isPresent, presentOf, warnDev } from "../../utils/data.js";
@@ -57,7 +58,10 @@ export function DonutChart({
   className,
   ...frame
 }: DonutChartProps) {
-  const { plotRef, labels, n, format, tooltip, describe } = useChart(labelOverrides, formatValue);
+  const { plotRef, labels, n, format, tableFormat, tooltip, describe } = useChart(
+    labelOverrides,
+    formatValue,
+  );
   const selection = useSelection<number>(selectedIndex, onSelect, labels);
   const interactive = !!(onMarkClick || onSelect || selectedIndex !== undefined);
   const measured = useContainerWidth(plotRef, 160);
@@ -82,11 +86,15 @@ export function DonutChart({
   const present = presentOf(values);
   const total = sum(present);
   const angles = pieAngles(values.map((v) => v ?? 0));
-  const percent = new Intl.NumberFormat(labels.locale, { style: "percent" }).format;
+  const percent = shareFormatter(labels.locale);
   const pct = (v: number) => percent(total > 0 ? v / total : 0);
   // The value cell gives the real value whenever there is one; the share cell says the state.
   const cellOf = (i: number) =>
-    negative[i] ? format(data[i].value!) : values[i] === null ? labels.noData : format(values[i]!);
+    negative[i]
+      ? tableFormat(data[i].value!)
+      : values[i] === null
+        ? labels.noData
+        : tableFormat(values[i]!);
   // A value of exactly 0 has no segment: it isn't drawn or focusable, so the names' "of N" leaves it
   // out, but the summary counts it as a point. A tiny positive value is real data and keeps its true (hairline) angle.
   const visible = data.map((_, i) => i).filter((i) => values[i] !== null && values[i]! > 0);

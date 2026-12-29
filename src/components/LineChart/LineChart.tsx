@@ -167,7 +167,10 @@ export function LineChart({
   referenceLines = [],
   ...frame
 }: LineChartProps) {
-  const { plotRef, labels, n, format, tooltip, describe } = useChart(labelOverrides, formatValue);
+  const { plotRef, labels, n, format, tableFormat, tickFormat, tooltip, describe } = useChart(
+    labelOverrides,
+    formatValue,
+  );
   const selection = useSelection<LinePointIndex>(selectedIndex, onSelect, labels);
   const interactive = !!(onMarkClick || onSelect || selectedIndex !== undefined);
   const longest = Math.max(0, ...series.map((s) => s.data.length));
@@ -202,7 +205,8 @@ export function LineChart({
     ? fitExtent(reach, 4)
     : niceExtent(Math.min(0, lo), Math.max(1, hi), 4);
   const yTicks = ticks(yMin, yMax, 4);
-  const left = valueAxisMargin(yTicks.map(format), yLabel);
+  const tickText = tickFormat(yTicks);
+  const left = valueAxisMargin(yTicks.map(tickText), yLabel);
 
   const size = plotSize(useContainerWidth(plotRef, 720), { height: heightProp, aspectRatio }, 200);
   const plotWidth = size.width - left - MARGIN.right;
@@ -372,7 +376,7 @@ export function LineChart({
           key: i,
           cells: [
             label,
-            ...values.map((row) => (row[i] === null ? labels.noData : format(row[i]!))),
+            ...values.map((row) => (row[i] === null ? labels.noData : tableFormat(row[i]!))),
           ],
         })),
       }}
@@ -393,7 +397,7 @@ export function LineChart({
               />
             )}
             <text x={-8} dy="0.35em" textAnchor="end" className="raster-chart__tick">
-              {format(tick)}
+              {tickText(tick)}
             </text>
           </g>
         ))}

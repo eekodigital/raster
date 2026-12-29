@@ -119,7 +119,10 @@ export function BarChart({
   referenceLines = [],
   ...frame
 }: BarChartProps) {
-  const { plotRef, labels, n, format, tooltip, describe } = useChart(labelOverrides, formatValue);
+  const { plotRef, labels, n, format, tableFormat, tickFormat, tooltip, describe } = useChart(
+    labelOverrides,
+    formatValue,
+  );
   const selection = useSelection<BarPointIndex>(selectedIndex, onSelect, labels);
   const interactive = !!(onMarkClick || onSelect || selectedIndex !== undefined);
 
@@ -165,7 +168,8 @@ export function BarChart({
   // a limit past which they're cut with an ellipsis.
   const longest = Math.max(0, ...categories.map((c) => c.length)) * TICK_CHAR;
   // Vertical bars: the left margin fits the value axis's labels.
-  const valueLeft = valueAxisMargin(valueTicks.map(format), yLabel);
+  const tickText = tickFormat(valueTicks);
+  const valueLeft = valueAxisMargin(valueTicks.map(tickText), yLabel);
   const rotateLabels =
     !isHorizontal && count > 1 && longest + 8 > (width - valueLeft - MARGIN_V.right) / count;
   const labelRoom = isHorizontal
@@ -410,7 +414,7 @@ export function BarChart({
             label,
             ...rows.map((_, si) => {
               const v = cell(si, i);
-              return v === null ? labels.noData : format(v);
+              return v === null ? labels.noData : tableFormat(v);
             }),
           ],
         })),
@@ -426,7 +430,7 @@ export function BarChart({
                   <line x1={x} x2={x} y1={0} y2={plotHeight} className="raster-chart__grid" />
                 )}
                 <text x={x} y={plotHeight + 16} textAnchor="middle" className="raster-chart__tick">
-                  {format(tick)}
+                  {tickText(tick)}
                 </text>
               </g>
             );
@@ -437,7 +441,7 @@ export function BarChart({
                 <line x1={0} x2={plotWidth} className="raster-chart__grid" />
               )}
               <text x={-8} dy="0.35em" textAnchor="end" className="raster-chart__tick">
-                {format(tick)}
+                {tickText(tick)}
               </text>
             </g>
           );
