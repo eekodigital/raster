@@ -295,7 +295,7 @@ export function LineChart({
   const pointLabel = (si: number, pi: number) =>
     labels.mark(
       markParts({
-        series: series[si].name,
+        series: series.length > 1 ? series[si].name : undefined,
         x: names[pi] ?? "",
         value: values[si][pi] === null ? labels.noData : format(values[si][pi]!),
         index: pi,

@@ -313,7 +313,7 @@ export function BarChart({
       const v = cell(si, i);
       const markName = labels.mark(
         markParts({
-          series: multi ? row.name : undefined,
+          series: rows.length > 1 ? row.name : undefined,
           x: label,
           value: v === null ? labels.noData : format(v),
           index: i,

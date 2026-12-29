@@ -54,8 +54,8 @@ describe("LineChart structure", () => {
 
   it("labels static marks as images: {series}, {x}: {y}, n of m", () => {
     render(<LineChart series={SERIES} categories={CATEGORIES} title="Progress" />);
-    screen.getByRole("img", { name: "Assessed, Week 1: 10, 1 of 5" });
-    screen.getByRole("img", { name: "Assessed, Week 5: 86, 5 of 5" });
+    screen.getByRole("img", { name: "Week 1: 10, 1 of 5" });
+    screen.getByRole("img", { name: "Week 5: 86, 5 of 5" });
     expect(screen.queryAllByRole("button", { name: /Assessed/ })).toHaveLength(0);
   });
 
@@ -64,7 +64,7 @@ describe("LineChart structure", () => {
     render(
       <LineChart series={SERIES} categories={CATEGORIES} title="Progress" onSelect={onSelect} />,
     );
-    const mark = screen.getByRole("button", { name: "Assessed, Week 3: 40, 3 of 5" });
+    const mark = screen.getByRole("button", { name: "Week 3: 40, 3 of 5" });
     expect(mark.getAttribute("aria-pressed")).toBe("false");
     fireEvent.click(mark);
     expect(mark.getAttribute("aria-pressed")).toBe("true");
@@ -79,7 +79,7 @@ describe("LineChart structure", () => {
     render(
       <LineChart series={SERIES} categories={CATEGORIES} title="Click" onMarkClick={onClick} />,
     );
-    fireEvent.click(screen.getByRole("button", { name: "Assessed, Week 3: 40, 3 of 5" }));
+    fireEvent.click(screen.getByRole("button", { name: "Week 3: 40, 3 of 5" }));
     expect(onClick).toHaveBeenCalledWith({
       index: { series: 0, point: 2 },
       value: 40,
@@ -119,7 +119,7 @@ describe("LineChart structure", () => {
     const mark = screen.getByRole("img", { name: /Week 2/ });
     fireEvent.mouseEnter(mark);
     const tip = container.querySelector(".raster-tooltip")!;
-    expect(tip.textContent).toBe("Assessed, Week 2: 25, 2 of 5");
+    expect(tip.textContent).toBe("Week 2: 25, 2 of 5");
     expect(tip.getAttribute("aria-hidden")).toBe("true");
     fireEvent.mouseLeave(mark);
   });
@@ -149,7 +149,7 @@ describe("LineChart structure", () => {
         title="V"
       />,
     );
-    screen.getByRole("img", { name: "Views, A: 1,200, 1 of 2" });
+    screen.getByRole("img", { name: "A: 1,200, 1 of 2" });
   });
 
   it("takes generated strings and the locale from labels", () => {
@@ -164,11 +164,11 @@ describe("LineChart structure", () => {
           showTable: "Tabelle anzeigen",
           tableCaption: (t) => `Daten für ${t}`,
           mark: ({ series, x, y, index, count }) =>
-            `${series}, ${x}: ${y}, ${index + 1} von ${count}`,
+            `${series ? `${series}, ` : ""}${x}: ${y}, ${index + 1} von ${count}`,
         }}
       />,
     );
-    screen.getByRole("img", { name: "Aufrufe, A: 1.200, 1 von 2" });
+    screen.getByRole("img", { name: "A: 1.200, 1 von 2" });
     fireEvent.click(screen.getByText("Tabelle anzeigen", { selector: "summary" }));
     screen.getByRole("table", { name: "Daten für V" });
   });
@@ -433,7 +433,7 @@ describe("LineChart drawing", () => {
         "2026-09-29",
       ]);
       // A point whose tick is hidden still has its x value.
-      screen.getByRole("img", { name: "Visitors, 2026-09-02: 10, 2 of 30" });
+      screen.getByRole("img", { name: "2026-09-02: 10, 2 of 30" });
       const rows = tableText(openTable());
       expect(rows[2]).toEqual(["2026-09-02", "10"]);
     });
@@ -449,7 +449,7 @@ describe("LineChart drawing", () => {
         />,
       );
       expect(ticksOf(container).map(([t]) => t)).toEqual(["01", "11", "21"]);
-      screen.getByRole("img", { name: "Visitors, 2026-09-11: 100, 11 of 30" });
+      screen.getByRole("img", { name: "2026-09-11: 100, 11 of 30" });
     });
 
     it("anchors only the true first and last categories to the plot edges", () => {
@@ -494,7 +494,7 @@ describe("LineChart drawing", () => {
     const { container } = render(
       <LineChart series={[{ name: "One", data: [3] }]} categories={["Only"]} title="One" />,
     );
-    screen.getByRole("img", { name: "One, Only: 3, 1 of 1" });
+    screen.getByRole("img", { name: "Only: 3, 1 of 1" });
     const { container: empty } = render(<LineChart series={[]} categories={[]} title="Empty" />);
     expect(empty.querySelector("svg")).toBeTruthy();
     expect(container).toBeTruthy();
@@ -537,7 +537,7 @@ describe("LineChart with a time axis", () => {
 
   it("names points, the summary and the table with formatted dates", () => {
     render(<LineChart series={VIEWS} xAxis={timeAxis(DATES)} title="Views" labels={GB} />);
-    screen.getByRole("img", { name: "Views, 2 October 2026: 20, 2 of 3" });
+    screen.getByRole("img", { name: "2 October 2026: 20, 2 of 3" });
     const figure = screen.getByRole("figure", { name: "Views" });
     expect(document.getElementById(figure.getAttribute("aria-describedby")!)?.textContent).toBe(
       "Line chart, 3 points. 1 October 2026 to 4 October 2026. Values from 10 to 30.",
@@ -648,13 +648,13 @@ describe("LineChart with a time axis", () => {
         labels={GB}
       />,
     );
-    expect(tabStops(container)).toEqual(["Views, 1 October 2026: 10, 1 of 3"]);
+    expect(tabStops(container)).toEqual(["1 October 2026: 10, 1 of 3"]);
     press(screen.getByRole("img", { name: /1 of 3/ }), "ArrowRight");
-    expect(focusedName()).toBe("Views, 2 October 2026: 20, 2 of 3");
+    expect(focusedName()).toBe("2 October 2026: 20, 2 of 3");
     press(document.activeElement!, "ArrowRight");
-    expect(focusedName()).toBe("Views, 4 October 2026: 30, 3 of 3");
+    expect(focusedName()).toBe("4 October 2026: 30, 3 of 3");
     press(document.activeElement!, "Home");
-    expect(focusedName()).toBe("Views, 1 October 2026: 10, 1 of 3");
+    expect(focusedName()).toBe("1 October 2026: 10, 1 of 3");
   });
 
   it("server-renders the summary, table, names and one tab stop", () => {
@@ -667,7 +667,7 @@ describe("LineChart with a time axis", () => {
       />,
     );
     expect(html).toContain("1 October 2026 to 4 October 2026. Values from 10 to 30.");
-    expect(html).toContain('aria-label="Views, 4 October 2026: 30, 3 of 3"');
+    expect(html).toContain('aria-label="4 October 2026: 30, 3 of 3"');
     expect(html).toContain('<th scope="row">2 October 2026</th>');
     expect(html.match(/tabindex="0"/g)).toHaveLength(1);
   });
@@ -724,7 +724,7 @@ describe("LineChart dense mode", () => {
     expect(plot.querySelectorAll("input, [tabindex]")).toHaveLength(1);
     expect(slider().value).toBe("0");
     expect(slider().max).toBe("299");
-    expect(valueText()).toBe("Views, Day 1: 100, 1 of 300");
+    expect(valueText()).toBe("Day 1: 100, 1 of 300");
   });
 
   it("moves with the keyboard: arrows, Home/End, PageUp/PageDown, and ↑/↓ between series", () => {
@@ -752,7 +752,7 @@ describe("LineChart dense mode", () => {
   it("follows value changes from assistive technology (e.g. iOS swipes)", () => {
     render(<LineChart series={[big(300)]} categories={days(300)} title="V" />);
     fireEvent.change(slider(), { target: { value: "4" } });
-    expect(valueText()).toBe("Views, Day 5: 104, 5 of 300");
+    expect(valueText()).toBe("Day 5: 104, 5 of 300");
   });
 
   it("shows a marker and tooltip on focus, and hides them on blur", () => {
@@ -794,17 +794,17 @@ describe("LineChart dense mode", () => {
       value: 101,
       datum: undefined,
     });
-    expect(valueText()).toBe("Views, Day 2: 101, 2 of 300, selected");
+    expect(valueText()).toBe("Day 2: 101, 2 of 300, selected");
     expect(container.querySelector(".raster-line__marker[data-selected]")).toBeTruthy();
     fireEvent.keyDown(slider(), { key: "Escape" });
-    expect(valueText()).toBe("Views, Day 2: 101, 2 of 300");
+    expect(valueText()).toBe("Day 2: 101, 2 of 300");
     expect(screen.getByRole("status").textContent).toBe("Selection cleared");
   });
 
   it("ignores Enter when static", () => {
     render(<LineChart series={[big(300)]} categories={days(300)} title="V" />);
     fireEvent.keyDown(slider(), { key: "Enter" });
-    expect(valueText()).toBe("Views, Day 1: 100, 1 of 300");
+    expect(valueText()).toBe("Day 1: 100, 1 of 300");
   });
 
   it("tracks the nearest point under the pointer, and selects it on click", () => {
@@ -840,7 +840,7 @@ describe("LineChart dense mode", () => {
     const hit = container.querySelector(".raster-line__hit")!;
     fireEvent.focus(slider());
     fireEvent.pointerMove(hit, { clientX: 33 + 341, clientY: 20 });
-    expect(valueText()).toBe("Views, Day 1: 100, 1 of 300");
+    expect(valueText()).toBe("Day 1: 100, 1 of 300");
     // The focused point and the hovered point both show.
     expect(container.querySelectorAll(".raster-line__marker")).toHaveLength(2);
     fireEvent.blur(slider());
@@ -862,7 +862,7 @@ describe("LineChart dense mode", () => {
   it("announces selection changes in the live region", () => {
     render(<LineChart series={[big(300)]} categories={days(300)} title="V" onSelect={() => {}} />);
     fireEvent.keyDown(slider(), { key: "Enter" });
-    expect(screen.getByRole("status").textContent).toBe("Views, Day 1: 100, 1 of 300, selected");
+    expect(screen.getByRole("status").textContent).toBe("Day 1: 100, 1 of 300, selected");
     fireEvent.keyDown(slider(), { key: " " });
     expect(screen.getByRole("status").textContent).toBe("Selection cleared");
   });
@@ -914,7 +914,7 @@ describe("LineChart dense mode", () => {
     expect(svg.length).toBeLessThan(20_000);
     expect(html.match(/<input/g)).toHaveLength(1);
     expect(html).not.toMatch(/tabindex="0"/);
-    expect(html).toContain('aria-valuetext="Views, Day 1: 100, 1 of 1,000"');
+    expect(html).toContain('aria-valuetext="Day 1: 100, 1 of 1,000"');
     expect(html).toContain("Line chart, 1,000 points.");
     expect(html.match(/<tr>/g)).toHaveLength(1001);
   });
@@ -1217,7 +1217,7 @@ describe("LineChart yRange option", () => {
 
   it("names marks by their real value and says where a fitted axis starts", () => {
     draw({ yRange: "data" });
-    screen.getByRole("img", { name: /^Price, a: 10000/ });
+    screen.getByRole("img", { name: /^a: 10000/ });
     const figure = screen.getByRole("figure");
     expect(document.getElementById(figure.getAttribute("aria-describedby")!)?.textContent).toBe(
       "Line chart, 4 points. a to d. Values from 10000 to 12500. Value axis from 9000 to 13000.",
@@ -1525,12 +1525,7 @@ describe("LineChart missing values (#186)", () => {
 
   eachMissing("draws no marker for it", undefined, (m) => {
     const markers = drawnMarkers(gap(m)).map((el) => el.getAttribute("aria-label"));
-    expect(markers).toEqual([
-      "s, a: 1, 1 of 5",
-      "s, b: 2, 2 of 5",
-      "s, d: 4, 4 of 5",
-      "s, e: 5, 5 of 5",
-    ]);
+    expect(markers).toEqual(["a: 1, 1 of 5", "b: 2, 2 of 5", "d: 4, 4 of 5", "e: 5, 5 of 5"]);
   });
 
   // Decision D1: the keyboard stops on it and says "No data".
@@ -1615,7 +1610,7 @@ describe("LineChart missing values (#186)", () => {
       expect(label.getAttribute("aria-hidden")).toBe("true");
       expect(label.getAttribute("text-anchor")).toBe("middle");
       expect(label.getAttribute("class")).toContain("raster-chart__tick");
-      const [before, after] = [markerOf(root, /^s, b:/), markerOf(root, /^s, d:/)];
+      const [before, after] = [markerOf(root, /^b:/), markerOf(root, /^d:/)];
       expect(at(label, "x", "x")).toBeCloseTo((markerX(before) + markerX(after)) / 2, 0);
       // In the plot, clear of the axis labels below it.
       expect(at(label, "y", "y")).toBeLessThan(
@@ -1791,7 +1786,7 @@ describe("LineChart missing values (#186)", () => {
       />,
     );
     expect(insidePlot(root)).toEqual([]);
-    expect(markNames(root)).toEqual(["s, a: 1, 1 of 3", "s, b: 2, 2 of 3", "s, c: 3, 3 of 3"]);
+    expect(markNames(root)).toEqual(["a: 1, 1 of 3", "b: 2, 2 of 3", "c: 3, 3 of 3"]);
     expect(summaryText(root)).toBe("Line chart, 3 points. a to c. Values from 1 to 3.");
     expect(warn).toHaveBeenCalledWith(
       '[raster] LineChart series "s" has 5 values for 3 categories: the extra 2 are ignored.',
@@ -1841,7 +1836,7 @@ describe("LineChart missing values (#186)", () => {
     const texts = [...root.querySelectorAll("text.raster-chart__tick")].map((t) => t.textContent);
     expect(texts.sort()).toEqual(["No data", "a", "b"]);
     expect(root.querySelectorAll(".raster-chart__no-data")).toHaveLength(1);
-    expect(markNames(root)).toEqual(["s, a: No data, 1 of 2", "s, b: No data, 2 of 2"]);
+    expect(markNames(root)).toEqual(["a: No data, 1 of 2", "b: No data, 2 of 2"]);
     expect(sound(root)).toEqual([]);
   });
 
@@ -2030,5 +2025,42 @@ describe("LineChart duplicate series names (#227)", () => {
     } finally {
       error.mockRestore();
     }
+  });
+});
+
+describe("LineChart single series names (#175)", () => {
+  it("leaves the series out of a mark's name when there is one series, and keeps it for two", () => {
+    const one = serverRender(
+      <LineChart title="T" categories={["a", "b"]} series={[{ name: "Sales", data: [1, 2] }]} />,
+    );
+    expect(markNames(one)).toEqual(["a: 1, 1 of 2", "b: 2, 2 of 2"]);
+    const two = serverRender(
+      <LineChart
+        title="T"
+        categories={["a"]}
+        series={[
+          { name: "Sales", data: [1] },
+          { name: "Costs", data: [2] },
+        ]}
+      />,
+    );
+    expect(markNames(two)).toEqual(["Sales, a: 1, 1 of 1", "Costs, a: 2, 1 of 1"]);
+  });
+
+  it("passes no series to a custom mark label for one series", () => {
+    const mark = vi.fn(() => "m");
+    serverRender(
+      <LineChart
+        title="T"
+        categories={["a"]}
+        series={[{ name: "Sales", data: [1] }]}
+        labels={{ mark }}
+      />,
+    );
+    expect(mark).toHaveBeenCalled();
+    expect(mark.mock.calls[0]).toEqual([
+      expect.objectContaining({ series: undefined }),
+      expect.anything(),
+    ]);
   });
 });

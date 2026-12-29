@@ -362,7 +362,7 @@ export function ScatterChart({
                 {...markProps({
                   label: labels.mark(
                     markParts({
-                      series: named ? s.name : undefined,
+                      series: series.length > 1 ? s.name : undefined,
                       x: p.label ? `${p.label} (${x})` : x,
                       value: format(p.y),
                       index: item,

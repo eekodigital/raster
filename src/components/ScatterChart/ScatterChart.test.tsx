@@ -384,3 +384,12 @@ describe("ScatterChart duplicate series names (#227)", () => {
     }
   });
 });
+
+describe("ScatterChart single series names (#175)", () => {
+  it("leaves the series out of a mark's name when one named series is passed", () => {
+    const root = serverRender(
+      <ScatterChart title="T" series={[{ name: "Load", data: [{ x: 1, y: 2 }] }]} />,
+    );
+    expect(markNames(root)).toEqual(["1: 2, 1 of 1"]);
+  });
+});

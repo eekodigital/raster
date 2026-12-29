@@ -307,7 +307,7 @@ export function RadarChart({
               const mark = markProps({
                 label: labels.mark(
                   markParts({
-                    series: s.name,
+                    series: series.length > 1 ? s.name : undefined,
                     x: axes[pi],
                     value: hidden(si, pi)
                       ? format(given[si][pi]!)

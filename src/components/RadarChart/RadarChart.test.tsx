@@ -314,7 +314,7 @@ describe("RadarChart missing values (#186)", () => {
       />,
     );
     press(screen.getByRole("button", { name: /a: 5, 1 of 3$/ }), "ArrowRight");
-    expect(focusedName()).toBe("s, b: No data, 2 of 3");
+    expect(focusedName()).toBe("b: No data, 2 of 3");
     press(document.activeElement!, "Enter");
     expect(onMarkClick).not.toHaveBeenCalled();
     press(document.activeElement!, "ArrowLeft");
@@ -341,7 +341,7 @@ describe("RadarChart missing values (#186)", () => {
     expect(
       [...root.querySelectorAll("text.raster-chart__tick")].map((t) => t.textContent).sort(),
     ).toEqual(["No data", "a", "b"]);
-    expect(markNames(root)).toEqual(["s, a: No data, 1 of 2", "s, b: No data, 2 of 2"]);
+    expect(markNames(root)).toEqual(["a: No data, 1 of 2", "b: No data, 2 of 2"]);
   });
 
   it("ignores values beyond the axes and warns in development (decision D3)", () => {
@@ -379,7 +379,7 @@ describe("RadarChart negative values (#226)", () => {
 
   it("names it with its real value and cannot be drawn, in the name and the table", () => {
     const r = root();
-    expect(markNames(r)[1]).toBe("s, b: −40, cannot be drawn, 2 of 3");
+    expect(markNames(r)[1]).toBe("b: −40, cannot be drawn, 2 of 3");
     expect(tableRows(r)[1]).toEqual(["b", "-40, cannot be drawn"]);
   });
 
@@ -422,7 +422,7 @@ describe("RadarChart negative values (#226)", () => {
       />,
     );
     press(screen.getByRole("button", { name: /a: 5, 1 of 3$/ }), "ArrowRight");
-    expect(focusedName()).toBe("s, b: −40, cannot be drawn, 2 of 3");
+    expect(focusedName()).toBe("b: −40, cannot be drawn, 2 of 3");
     press(document.activeElement!, "Enter");
     expect(onMarkClick).not.toHaveBeenCalled();
     expect(onSelect).toHaveBeenCalledWith({ series: 0, point: 1 });
@@ -482,7 +482,7 @@ describe("RadarChart negative values (#226)", () => {
         labels={{ cannotDraw: "nicht angezeigt" }}
       />,
     );
-    expect(markNames(r)[1]).toBe("s, b: −1, nicht angezeigt, 2 of 2");
+    expect(markNames(r)[1]).toBe("b: −1, nicht angezeigt, 2 of 2");
   });
 });
 
@@ -501,7 +501,7 @@ describe("RadarChart series group names", () => {
         />,
       );
       expect(groupNames(root)).toEqual(["s, 2 points"]);
-      expect(markNames(root)[2]).toBe("s, c: −2, cannot be drawn, 3 of 4");
+      expect(markNames(root)[2]).toBe("c: −2, cannot be drawn, 3 of 4");
     } finally {
       warn.mockRestore();
     }
@@ -552,7 +552,7 @@ describe("RadarChart values above an author's max", () => {
 
   it("names it with its real value and cannot be drawn, in the stop and the table", () => {
     const r = draw();
-    expect(markNames(r)[1]).toBe("s, b: 14, cannot be drawn, 2 of 3");
+    expect(markNames(r)[1]).toBe("b: 14, cannot be drawn, 2 of 3");
     expect(tableRows(r)[1]).toEqual(["b", "14, cannot be drawn"]);
   });
 
@@ -612,5 +612,25 @@ describe("RadarChart values above an author's max", () => {
       <RadarChart title="T" axes={["a", "b"]} series={[{ name: "s", data: [null, null] }]} />,
     );
     expect(summaryText(r)).toBe("Radar chart. No data.");
+  });
+});
+
+describe("RadarChart single series names (#175)", () => {
+  it("leaves the series out of a mark's name when there is one series, and keeps it for two", () => {
+    const one = serverRender(
+      <RadarChart title="T" axes={["a", "b", "c"]} series={[{ name: "Sales", data: [1, 2, 3] }]} />,
+    );
+    expect(markNames(one)[0]).toBe("a: 1, 1 of 3");
+    const two = serverRender(
+      <RadarChart
+        title="T"
+        axes={["a", "b", "c"]}
+        series={[
+          { name: "Sales", data: [1, 2, 3] },
+          { name: "Costs", data: [3, 2, 1] },
+        ]}
+      />,
+    );
+    expect(markNames(two)[0]).toBe("Sales, a: 1, 1 of 3");
   });
 });

@@ -983,3 +983,23 @@ describe("BarChart duplicate names (#227)", () => {
     expect(new Set(names).size).toBe(3);
   });
 });
+
+describe("BarChart single series names (#175)", () => {
+  it("leaves the series out of a mark's name when there is one series, and keeps it for two", () => {
+    const one = serverRender(
+      <BarChart title="T" categories={["a", "b"]} series={[{ name: "Sales", data: [1, 2] }]} />,
+    );
+    expect(markNames(one)).toEqual(["a: 1, 1 of 2", "b: 2, 2 of 2"]);
+    const two = serverRender(
+      <BarChart
+        title="T"
+        categories={["a"]}
+        series={[
+          { name: "Sales", data: [1] },
+          { name: "Costs", data: [2] },
+        ]}
+      />,
+    );
+    expect(markNames(two)).toEqual(["Sales, a: 1, 1 of 1", "Costs, a: 2, 1 of 1"]);
+  });
+});
