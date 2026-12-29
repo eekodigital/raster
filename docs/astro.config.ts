@@ -1,4 +1,5 @@
 import react from "@astrojs/react";
+import sitemap from "@astrojs/sitemap";
 import starlight from "@astrojs/starlight";
 import { defineConfig } from "astro/config";
 
@@ -48,5 +49,8 @@ export default defineConfig({
       ],
     }),
     react(),
+    // Starlight adds its own sitemap unless one is registered; this one leaves out the end-to-end
+    // fixture pages (src/pages/e2e), which are not docs.
+    sitemap({ filter: (page) => !new URL(page).pathname.startsWith("/e2e/") }),
   ],
 });
