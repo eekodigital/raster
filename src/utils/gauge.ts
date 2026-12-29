@@ -1,4 +1,5 @@
 import { clamp } from "./chart-math.js";
+import { warnDev } from "./data.js";
 import { numberFormatter, resolveLabels } from "./labels.js";
 import type { ChartLabelOverrides } from "./labels.js";
 
@@ -6,11 +7,13 @@ import type { ChartLabelOverrides } from "./labels.js";
 export type GaugeLabels = Pick<ChartLabelOverrides, "locale" | "noData" | "gaugeValue">;
 
 /**
- * What a gauge shows, worked out from its props. A value that isn't a finite
- * number, or a scale that isn't (`min` below `max`), is no usable value: the
- * gauge is then not a meter, and `valueText` and `text` are `labels.noData`.
+ * What a gauge shows, worked out from its props. `who` names it in development warnings
+ * (`Gauge: "Score"`). A value that isn't a finite number is missing: the gauge is then not a
+ * meter, and says `labels.noData`. A scale that isn't one (`min` not below `max`) is an author
+ * error: it isn't a meter either, but the value is real, so it is still named and shown.
  */
 export function gaugeState(
+  who: string,
   value: number,
   min: number,
   max: number,
@@ -19,20 +22,24 @@ export function gaugeState(
 ) {
   const labels = resolveLabels(overrides);
   const n = numberFormatter(labels.locale);
-  const usable =
-    typeof value === "number" &&
-    Number.isFinite(value) &&
-    Number.isFinite(min) &&
-    Number.isFinite(max) &&
-    min < max;
+  const hasValue = typeof value === "number" && Number.isFinite(value);
+  const scaled = Number.isFinite(min) && Number.isFinite(max) && min < max;
+  const usable = hasValue && scaled;
   const format = formatValue ?? n;
+  if (hasValue && !scaled)
+    warnDev(
+      `${who} has min ${min} and max ${max}; min must be below max, so it is not drawn as a meter.`,
+    );
+  else if (usable && (value < min || value > max))
+    warnDev(
+      `${who} is ${value}; the scale is ${min} to ${max}, so it is drawn pinned at ${value < min ? min : max}.`,
+    );
   return {
     usable,
-    noData: labels.noData,
     /** The value held to the scale, for `aria-valuenow` and the drawing. */
     pinned: usable ? clamp(value, min, max) : 0,
-    /** The visible text: the formatted real value ("60"), also when pinned, or `noData`. */
-    valueText: usable ? format(value) : labels.noData,
+    /** The visible text, and the name of a gauge that isn't a meter: the formatted real value ("60"), also when pinned, or `noData` when there is none. */
+    valueText: hasValue ? format(value) : labels.noData,
     /** The spoken text for `aria-valuetext` ("60 of 100"), or `noData`. */
     text: usable
       ? labels.gaugeValue(

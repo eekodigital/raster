@@ -18,7 +18,8 @@ import { LinearGaugeDemo } from "../../../components/LinearGaugeDemo.tsx";
 
 - `role="meter"` with `aria-valuemin`, `aria-valuemax`, `aria-valuenow` and `aria-valuetext`. `aria-valuetext` says the value against the scale: "60 of 100", or "45 on a scale of 20 to 100" when `min` isn't 0 (`labels.gaugeValue`; `formatValue` formats the numbers). The visible text is the value alone ("60"); the fill shows the scale.
 - A finite value outside `min` to `max` is drawn pinned at the end. `aria-valuenow` is held to the scale, and the real value is in `aria-valuetext` ("120 of 100") and the visible text ("120").
-- With no usable value (`null`, `NaN`, `±Infinity`, or `min` not below `max`) the gauge is not a meter, because a meter must have a value. It is an image named "Title: No data" (`labels.noData`), with "No data" shown and an empty track. Show your own loading or error state until the value has arrived, rather than a gauge with no value.
+- With no value (`null`, `NaN`, `±Infinity`) the gauge is not a meter, because a meter must have a value. It is an image named "Title: No data" (`labels.noData`), with "No data" shown and an empty track. Show your own loading or error state until the value has arrived, rather than a gauge with no value.
+- A `min` that is not below `max` is an author error, not missing data. The gauge is not a meter (no valid scale), draws an empty track, and keeps the real value: it is an image named "Title: 60", with "60" shown. Development builds warn, and also when the value is outside `min` to `max`.
 - Named by the visible `title` through `aria-labelledby`.
 - Fills its container's width; the grow animation stops under `prefers-reduced-motion`.
 

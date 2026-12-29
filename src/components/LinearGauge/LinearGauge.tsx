@@ -7,8 +7,9 @@ import { fraction } from "../../utils/chart-math.js";
 
 export type LinearGaugeProps = {
   /**
-   * A finite number. Anything else (`null`, `NaN`, `±Infinity`), or a `min` that isn't below `max`,
-   * is no usable value: the gauge is then an image named "{title}: No data", not a meter.
+   * A finite number. Anything else (`null`, `NaN`, `±Infinity`) is missing: the gauge is then an
+   * image named "{title}: No data", not a meter. A `min` that isn't below `max` is an author error:
+   * an image named with the real value ("{title}: 60"), with a warning in development.
    * A finite value outside `min` to `max` is drawn pinned at the end; `aria-valuenow` is held to the
    * scale, and the real value is in `aria-valuetext`.
    */
@@ -41,7 +42,8 @@ export function LinearGauge({
   className,
 }: LinearGaugeProps) {
   const labelId = useId();
-  const { usable, pinned, text, valueText, noData } = gaugeState(
+  const { usable, pinned, text, valueText } = gaugeState(
+    `LinearGauge: "${title}"`,
     value,
     min,
     max,
@@ -59,7 +61,7 @@ export function LinearGauge({
         "aria-valuemax": max,
         "aria-valuetext": text,
       }
-    : { role: "img", "aria-label": `${title}: ${noData}` };
+    : { role: "img", "aria-label": `${title}: ${valueText}` };
   return (
     <div className={cn("raster-linear-gauge", className)} {...aria}>
       <div className="raster-linear-gauge__header">

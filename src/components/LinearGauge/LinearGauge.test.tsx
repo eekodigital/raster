@@ -1,5 +1,5 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { axe } from "../../test-utils/axe.js";
 import { LinearGauge } from "./LinearGauge.js";
 
@@ -121,10 +121,44 @@ describe("LinearGauge with no usable value", () => {
     expect(container.innerHTML).not.toMatch(/NaN|Infinity|undefined/);
   });
 
-  it("is also not a meter when min is at or above max", () => {
-    render(<LinearGauge value={50} min={100} max={100} title="Score" />);
-    expect(screen.queryByRole("meter")).toBeNull();
-    expect(screen.getByRole("img", { name: "Score: No data" })).toBeTruthy();
+  it("is also not a meter when min is at or above max, but says the real value, not No data", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const { container } = render(<LinearGauge value={60} min={100} max={100} title="Score" />);
+      expect(screen.queryByRole("meter")).toBeNull();
+      expect(screen.getByRole("img", { name: "Score: 60" }).hasAttribute("aria-valuenow")).toBe(
+        false,
+      );
+      expect(screen.getByText("60")).toBeTruthy();
+      expect(screen.queryByText("No data")).toBeNull();
+      expect(container.querySelector(".raster-gauge__fill, .raster-linear-gauge__fill")).toBeNull();
+      expect(warn).toHaveBeenCalledWith(
+        '[raster] LinearGauge: "Score" has min 100 and max 100; min must be below max, so it is not drawn as a meter.',
+      );
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it("warns in development when the value is outside min to max, and says what it does", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const { rerender } = render(<LinearGauge value={120} max={100} title="Score" />);
+      expect(warn).toHaveBeenCalledWith(
+        '[raster] LinearGauge: "Score" is 120; the scale is 0 to 100, so it is drawn pinned at 100.',
+      );
+      warn.mockClear();
+      rerender(<LinearGauge value={-5} min={0} max={100} title="Score" />);
+      expect(warn).toHaveBeenCalledWith(
+        '[raster] LinearGauge: "Score" is -5; the scale is 0 to 100, so it is drawn pinned at 0.',
+      );
+      warn.mockClear();
+      rerender(<LinearGauge value={100} max={100} title="Score" />);
+      rerender(<LinearGauge value={NaN} max={100} title="Score" />);
+      expect(warn).not.toHaveBeenCalled();
+    } finally {
+      warn.mockRestore();
+    }
   });
 
   it("shows No data even when formatLabel is given", () => {

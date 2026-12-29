@@ -441,20 +441,26 @@ describe.each(Object.entries(MODES))("%s", (modeName, mode) => {
 });
 
 describe.each(Object.entries(GAUGES))("gauges › %s", (_, g: GaugeFixture) => {
-  const invalid = !Number.isFinite(g.value) || (g.min ?? 0) >= g.max;
+  const noValue = !Number.isFinite(g.value);
+  const invalid = noValue || (g.min ?? 0) >= g.max;
   const meter = (root: HTMLElement) => {
     const out = sound(root);
-    // Decision D7 and CONTENT.md: a non-finite value, or min ≥ max, is not a
-    // meter. It is an image named "{title}: No data", with an empty track.
+    // Decision D7 and CONTENT.md: a non-finite value, or min ≥ max, is not a meter. It is an
+    // image with an empty track. A missing value is named "{title}: No data"; a finite value on
+    // a scale that isn't one is an author error, so it is named with its real value.
     if (invalid) {
+      const said = noValue ? NO_DATA : String(g.value);
       if (root.querySelector("[role=meter]")) out.push("a gauge with no usable value is a meter");
       const img = root.querySelector("[role=img]:not(svg *)");
-      if (img?.getAttribute("aria-label") !== `G: ${NO_DATA}`)
-        out.push(`no-data gauge is named "${img?.getAttribute("aria-label")}"`);
-      if (img?.hasAttribute("aria-valuenow")) out.push("no-data gauge has aria-valuenow");
-      if (!root.textContent?.includes(NO_DATA)) out.push(`no visible "${NO_DATA}"`);
+      if (img?.getAttribute("aria-label") !== `G: ${said}`)
+        out.push(`gauge with no usable value is named "${img?.getAttribute("aria-label")}"`);
+      if (img?.hasAttribute("aria-valuenow"))
+        out.push("gauge with no usable value has aria-valuenow");
+      if (!root.textContent?.includes(said)) out.push(`no visible "${said}"`);
+      if (!noValue && root.textContent?.includes(NO_DATA))
+        out.push(`a real value reads "${NO_DATA}"`);
       if (root.querySelector(".raster-gauge__fill, .raster-linear-gauge__fill"))
-        out.push("no-data gauge draws a fill");
+        out.push("gauge with no usable value draws a fill");
       return out;
     }
     const el = root.querySelector("[role=meter]")!;
