@@ -3,13 +3,15 @@
  * and summary come from here, so they agree.
  *
  * - A negative is written with the minus sign U+2212, by swapping the `minusSign` part of
- *   `Intl.NumberFormat.formatToParts` (not a string replace: some locales already write U+2212, or
- *   put a bidi mark beside the sign, and those stay as they are).
+ *   `Intl.NumberFormat.formatToParts` (not a string replace: some locales put a bidi mark
+ *   beside the sign, and that stays where it is). A locale that already writes U+2212 (sv, nb, fa)
+ *   gets the same sign.
  * - Never `-0`: a zero is `0`.
  * - A value that isn't zero never reads as 0: it keeps up to three decimals,
  *   and only when that would round it to zero does it get two significant figures.
  *
- * `plainNumberFormatter` is the same with the ASCII hyphen-minus, for text other software reads.
+ * `plainNumberFormatter` is the same with the ASCII hyphen-minus, for text other software reads:
+ * it rewrites the sign of every locale, including those that write U+2212 themselves.
  */
 
 /** Formats a number for display. */
