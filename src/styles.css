@@ -462,7 +462,9 @@
 }
 
 .raster-bar__bar {
-  transition: opacity 0.15s ease;
+  transition:
+    opacity 0.15s ease,
+    filter 0.15s ease;
   transform-box: fill-box;
   transform-origin: bottom;
   animation: raster-bar-grow-up 0.4s ease both;
@@ -482,8 +484,11 @@
   transform-origin: right;
 }
 
+/* Hovering outlines a mark in the text colour, rather than fading it: a faded mark falls
+   below 3:1 against the surface (WCAG 1.4.11). */
 .raster-bar__bar:hover {
-  opacity: 0.8;
+  filter: drop-shadow(0 0 1px var(--raster-text, currentColor))
+    drop-shadow(0 0 1px var(--raster-text, currentColor));
 }
 
 .raster-bar__bar:focus {
@@ -529,11 +534,13 @@
   animation: raster-donut-draw var(--donut-duration, 0.3s) linear var(--donut-delay, 0s) forwards;
   transition:
     opacity 0.15s ease,
-    stroke-width 0.15s ease;
+    stroke-width 0.15s ease,
+    filter 0.15s ease;
 }
 
 .raster-donut__segment:hover {
-  opacity: 0.8;
+  filter: drop-shadow(0 0 1px var(--raster-text, currentColor))
+    drop-shadow(0 0 1px var(--raster-text, currentColor));
 }
 
 .raster-donut__segment:focus {
@@ -725,20 +732,21 @@
 .raster-geo__region {
   stroke: var(--raster-surface, light-dark(#ffffff, #121212));
   stroke-width: 0.5;
-  transition: fill-opacity 0.15s ease;
+  transition: filter 0.15s ease;
   cursor: default;
 }
 
 .raster-geo__marker {
   stroke: var(--raster-surface, light-dark(#ffffff, #121212));
   stroke-width: 1;
-  transition: fill-opacity 0.15s ease;
+  transition: filter 0.15s ease;
   cursor: default;
 }
 
 .raster-geo__region:hover,
 .raster-geo__marker:hover {
-  fill-opacity: 0.8;
+  filter: drop-shadow(0 0 1px var(--raster-text, currentColor))
+    drop-shadow(0 0 1px var(--raster-text, currentColor));
 }
 
 .raster-geo__region:focus,

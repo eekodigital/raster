@@ -68,6 +68,30 @@ describe("dimmed marks (#197, WCAG 1.4.11)", () => {
       });
 });
 
+describe("hovered marks (#224, WCAG 1.4.11)", () => {
+  const hovered = [
+    ["BarChart bar", ".raster-bar__bar:hover", "opacity"],
+    ["DonutChart segment", ".raster-donut__segment:hover", "opacity"],
+    ["GeoChart region", ".raster-geo__region:hover", "fill-opacity"],
+    ["GeoChart marker", ".raster-geo__marker:hover", "fill-opacity"],
+  ] as const;
+
+  for (const [name, selector, property] of hovered)
+    for (const [scheme, palette] of SCHEMES)
+      for (const surface of PALETTE_SURFACES[scheme])
+        it(`${name}, ${scheme}: hovering keeps every palette colour at 3:1 on ${surface}`, () => {
+          const alpha = Number(declared(selector, property) ?? 1);
+          expect(worst(palette, surface, alpha), `${property} ${alpha}`).toBeGreaterThanOrEqual(3);
+        });
+
+  it("shows hover with an outline in the text colour, not by fading the mark", () => {
+    for (const [, selector] of hovered)
+      expect(declared(selector, "filter"), selector).toMatch(
+        /drop-shadow\(.*var\(--raster-text, currentColor\)/,
+      );
+  });
+});
+
 describe("GeoChart colours (#196, WCAG 1.4.11)", () => {
   /** Each default step is the series colour mixed with the surface: `color-mix(..., colour N%, surface)`. */
   const share = (step: string) => Number(/ (\d+)%,/.exec(step)?.[1] ?? 100) / 100;
