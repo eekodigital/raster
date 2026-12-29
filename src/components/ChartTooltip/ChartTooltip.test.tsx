@@ -126,28 +126,112 @@ describe("useChartTooltip", () => {
     expect(hook.result.current.tooltipProps).toMatchObject({ beside: undefined, bridge: false });
   });
 
-  it("is dismissed by Escape pressed anywhere, as when only hovering", () => {
-    const { result } = shown();
-    expect(result.current.tooltipProps.visible).toBe(true);
-    act(() => {
-      fireEvent.keyDown(document.body, { key: "Escape" });
+  describe("Escape", () => {
+    /** Presses `key` on the body, with a listener on the document, as a dialog library has. */
+    function press(key: string) {
+      const heard = vi.fn();
+      document.addEventListener("keydown", heard);
+      const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
+      act(() => {
+        document.body.dispatchEvent(event);
+      });
+      document.removeEventListener("keydown", heard);
+      return { heard: heard.mock.calls.length > 0, cancelled: event.defaultPrevented };
+    }
+
+    it("dismisses a showing tooltip wherever it is pressed, and does nothing else", () => {
+      const { result } = shown();
+      expect(result.current.tooltipProps.visible).toBe(true);
+      // Not heard by the page (a dialog's own listener), and cancelled (a native dialog's close).
+      expect(press("Escape")).toEqual({ heard: false, cancelled: true });
+      expect(result.current.tooltipProps.visible).toBe(false);
     });
-    expect(result.current.tooltipProps.visible).toBe(false);
+
+    it("is beaten by nothing on the document, not even a capturing listener added first", () => {
+      const heard = vi.fn();
+      document.addEventListener("keydown", heard, true);
+      shown();
+      act(() => {
+        fireEvent.keyDown(document.body, { key: "Escape" });
+      });
+      document.removeEventListener("keydown", heard, true);
+      expect(heard).not.toHaveBeenCalled();
+    });
+
+    it("is left alone when no tooltip is showing", () => {
+      const { result } = shown();
+      act(() => result.current.hide());
+      expect(press("Escape")).toEqual({ heard: true, cancelled: false });
+      // And before one has ever been shown.
+      renderHook(() => useChartTooltip());
+      expect(press("Escape")).toEqual({ heard: true, cancelled: false });
+    });
+
+    it("leaves other keys alone while a tooltip is showing", () => {
+      const { result } = shown();
+      expect(press("a")).toEqual({ heard: true, cancelled: false });
+      expect(result.current.tooltipProps.visible).toBe(true);
+    });
   });
 
-  it("ignores other keys", () => {
-    const { result } = shown();
-    act(() => {
-      fireEvent.keyDown(document.body, { key: "a" });
-    });
-    expect(result.current.tooltipProps.visible).toBe(true);
-  });
+  describe("clean-up", () => {
+    /** How many keydown listeners are on the window and the document, net of removals. */
+    function countListeners() {
+      const spies = [window, document].flatMap((target) => [
+        [vi.spyOn(target, "addEventListener"), 1] as const,
+        [vi.spyOn(target, "removeEventListener"), -1] as const,
+      ]);
+      return () =>
+        spies.reduce(
+          (count, [spy, sign]) =>
+            count + sign * spy.mock.calls.filter(([type]) => type === "keydown").length,
+          0,
+        );
+    }
 
-  it("stops listening for Escape once it is hidden", () => {
-    const spy = vi.spyOn(document, "removeEventListener");
-    const { result } = shown();
-    act(() => result.current.hide());
-    expect(spy).toHaveBeenCalledWith("keydown", expect.any(Function));
+    afterEach(() => vi.restoreAllMocks());
+
+    it("listens for Escape only while it is showing", () => {
+      const listeners = countListeners();
+      const { result } = renderHook(() => useChartTooltip());
+      expect(listeners()).toBe(0);
+      act(() => result.current.show("x", rect(50, 60), rect(0, 0, 300, 200)));
+      expect(listeners()).toBe(1);
+      // Showing another mark's text does not add a second listener.
+      act(() => result.current.show("y", rect(80, 60), rect(0, 0, 300, 200)));
+      expect(listeners()).toBe(1);
+      act(() => result.current.hide());
+      expect(listeners()).toBe(0);
+    });
+
+    it("leaves nothing behind when unmounted while showing, with a hide pending", () => {
+      vi.useFakeTimers();
+      const listeners = countListeners();
+      const hook = renderHook(() => useChartTooltip());
+      act(() => hook.result.current.show("x", rect(50, 60), rect(0, 0, 300, 200)));
+      // The pointer has left the mark: the tooltip is still up, with its hide on a timer.
+      act(() => hook.result.current.handlers("x").onMouseLeave());
+      expect(hook.result.current.tooltipProps.visible).toBe(true);
+      expect(vi.getTimerCount()).toBe(1);
+      expect(listeners()).toBe(1);
+
+      hook.unmount();
+
+      expect(listeners()).toBe(0);
+      expect(vi.getTimerCount()).toBe(0);
+      // Escape is no longer the tooltip's: the page hears it, uncancelled.
+      const heard = vi.fn();
+      document.addEventListener("keydown", heard);
+      const event = new KeyboardEvent("keydown", {
+        key: "Escape",
+        bubbles: true,
+        cancelable: true,
+      });
+      document.body.dispatchEvent(event);
+      document.removeEventListener("keydown", heard);
+      expect(heard).toHaveBeenCalledTimes(1);
+      expect(event.defaultPrevented).toBe(false);
+    });
   });
 
   it("waits a moment after the pointer leaves the mark, so it can reach the tooltip", () => {

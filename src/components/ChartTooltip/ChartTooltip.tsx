@@ -82,13 +82,23 @@ export function useChartTooltip() {
 
   useEffect(() => cancel, [cancel]);
 
-  // Escape dismisses it wherever focus is: a hover-opened tooltip has none in the chart.
+  // Escape dismisses it wherever focus is: a hover-opened tooltip has none in the chart. While a
+  // tooltip is showing that is all the key press does, so a dialog around the chart stays open:
+  // it is heard first (on the window, capturing), cancelled (a native dialog closes on a press
+  // that isn't) and stopped. A press inside the tooltip's own chart travels on to the chart, which
+  // also clears its selection and stops it there. With no tooltip showing, the key is not touched.
   useEffect(() => {
     if (!state.visible) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && hide();
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [state.visible, hide]);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      hide();
+      e.preventDefault();
+      const chart = document.getElementById(tooltipId)?.closest(".raster-chart");
+      if (!(e.target instanceof Node && chart?.contains(e.target))) e.stopPropagation();
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [state.visible, hide, tooltipId]);
 
   /** Shows `content` by the event's target, relative to its chart container. */
   const showFor = useCallback(
