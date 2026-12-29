@@ -154,3 +154,28 @@ export const GAUGES = {
   minEqualsMax: { value: 50, min: 50, max: 50 },
   minAboveMax: { value: 50, min: 100, max: 0 },
 } satisfies Record<string, GaugeFixture>;
+
+/** A topology of `count` unit squares in a row, with ids `d0`, `d1`…: a map with one region per value. */
+export function squaresTopology(count: number) {
+  return {
+    type: "Topology" as const,
+    objects: {
+      regions: {
+        type: "GeometryCollection" as const,
+        geometries: Array.from({ length: count }, (_, i) => ({
+          type: "Polygon" as const,
+          id: `d${i}`,
+          properties: { name: `d${i}` },
+          arcs: [[i]],
+        })),
+      },
+    },
+    arcs: Array.from({ length: count }, (_, i) => [
+      [i * 2, 0],
+      [i * 2 + 1, 0],
+      [i * 2 + 1, 1],
+      [i * 2, 1],
+      [i * 2, 0],
+    ]),
+  };
+}

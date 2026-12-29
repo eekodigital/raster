@@ -27,6 +27,7 @@ export type GeoTopology = {
 
 export type GeoRegionDatum = {
   id: string;
+  /** A missing value (`null`, `NaN` or `±Infinity`) reads as "No data", like a region with no datum. */
   value: number;
   label?: string;
 };
@@ -36,7 +37,7 @@ export type GeoMarker = {
   lon: number;
   size?: number;
   label: string;
-  /** Optional quantity, shown in the mark label and the data table. */
+  /** Optional quantity, shown in the mark label and the data table. A non-finite one reads as "No data". */
   value?: number;
   color?: string;
 };
@@ -189,6 +190,9 @@ const DEFAULT_COLOR_SCALE = [
   seriesColor(0),
 ];
 
+const finiteOrUndefined = (v: number | undefined) =>
+  v !== undefined && Number.isFinite(v) ? v : undefined;
+
 export function GeoChart({
   topology,
   objectName,
@@ -266,20 +270,29 @@ export function GeoChart({
     return { f, id, datum, name: String(datum?.label ?? f.properties?.name ?? id) };
   });
 
-  const values = data.map((d) => d.value);
+  // A region's value, or undefined when it has none to show: no datum, or a missing (non-finite) value.
+  const valueOf = (datum: GeoRegionDatum | undefined) =>
+    typeof datum?.value === "number" && Number.isFinite(datum.value) ? datum.value : undefined;
+  const values = data.flatMap((d) => valueOf(d) ?? []);
   const [minVal, maxVal] = values.length ? extent(values) : [0, 1];
   const colorIdx = linearScale([minVal, maxVal], [0, colorScale.length - 1]);
-  const colorOf = (datum: GeoRegionDatum | undefined) =>
-    datum
-      ? colorScale[Math.min(Math.round(colorIdx(datum.value)), colorScale.length - 1)]
-      : colorScale[0];
+  const colorOf = (datum: GeoRegionDatum | undefined) => {
+    const v = valueOf(datum);
+    return v === undefined
+      ? colorScale[0]
+      : colorScale[Math.min(Math.round(colorIdx(v)), colorScale.length - 1)];
+  };
+  // With data, a region is a point only when it is drawn with a value; the rest have no data.
+  // Without any data the map is plain shapes, and each region is a point.
+  const drawn =
+    data.length > 0 ? regions.filter((r) => valueOf(r.datum) !== undefined).length : regions.length;
 
   const activateRegion =
     onMarkClick || selectable
       ? (i: number) => {
           const index = { region: regions[i].id };
           selection.toggle(index);
-          onMarkClick?.({ index, value: regions[i].datum?.value, datum: regions[i].datum });
+          onMarkClick?.({ index, value: valueOf(regions[i].datum), datum: regions[i].datum });
         }
       : undefined;
   const activateMarker =
@@ -287,7 +300,7 @@ export function GeoChart({
       ? (i: number) => {
           const index = { marker: i };
           selection.toggle(index);
-          onMarkClick?.({ index, value: markers[i].value, datum: markers[i] });
+          onMarkClick?.({ index, value: finiteOrUndefined(markers[i].value), datum: markers[i] });
         }
       : undefined;
 
@@ -305,9 +318,18 @@ export function GeoChart({
   const summary = describe({
     type: "map",
     series: 1,
-    points: regions.length,
+    points: drawn,
+    missing: regions.length - drawn,
     y: values.length ? [format(minVal), format(maxVal)] : undefined,
   });
+
+  const regionValue = (datum: GeoRegionDatum | undefined) => {
+    const v = valueOf(datum);
+    return v === undefined ? labels.noData : format(v);
+  };
+  // A marker's value is optional (not applicable: left out); a non-finite one is missing.
+  const markerValue = (value: number | undefined) =>
+    value === undefined ? undefined : Number.isFinite(value) ? format(value) : labels.noData;
 
   const mark = (
     row: number,
@@ -347,7 +369,7 @@ export function GeoChart({
       selection={selection}
       tooltip={tooltip}
       legend={
-        data.length > 0 && (
+        values.length > 0 && (
           <div className="raster-legend raster-geo__legend">
             {legendLabel && <span>{legendLabel}</span>}
             <span>{format(minVal)}</span>
@@ -365,16 +387,16 @@ export function GeoChart({
         rows: [
           ...regions.map((r) => ({
             key: `r-${r.id}`,
-            cells: [r.name, labels.region, r.datum ? format(r.datum.value) : labels.noData],
+            cells: [r.name, labels.region, regionValue(r.datum)],
           })),
           ...markers.map((m, i) => ({
             key: `m-${i}`,
-            cells: [m.label, labels.marker, m.value === undefined ? "" : format(m.value)],
+            cells: [m.label, labels.marker, markerValue(m.value) ?? ""],
           })),
         ],
       }}
     >
-      <g role="group" aria-label={labels.series(labels.regions, regions.length, n)}>
+      <g role="group" aria-label={labels.series(labels.regions, drawn, n)}>
         {regions.map(({ f, id, datum, name }, i) => {
           const coords: number[][][][] =
             f.geometry.type === "MultiPolygon"
@@ -390,7 +412,7 @@ export function GeoChart({
                 0,
                 i,
                 name,
-                datum ? format(datum.value) : labels.noData,
+                regionValue(datum),
                 regions.length,
                 { region: id },
                 activateRegion,
@@ -416,7 +438,7 @@ export function GeoChart({
                   1,
                   i,
                   m.label,
-                  m.value === undefined ? undefined : format(m.value),
+                  markerValue(m.value),
                   markers.length,
                   { marker: i },
                   activateMarker,

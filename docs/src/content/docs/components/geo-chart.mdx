@@ -68,11 +68,15 @@ Pass a `filter` array of feature IDs to show only specific regions:
 <GeoChart topology={world} filter={["826", "372"]} data={ukData} title="UK and Ireland" />
 ```
 
+## Missing values
+
+A region with no datum, or whose `value` is `null`, `NaN` or `±Infinity`, has no data. It is drawn in the lowest colour, named "No data" (`labels.noData`) and listed so in the table, and left out of the legend's ends. The summary counts the regions drawn with a value as points and says how many have no data ("Map, 2 points. No data for 1 point."); a map with no `data` at all is plain shapes, and every region is a point. `onMarkClick` gives no `value` for a region with no data.
+
 ## Accessibility
 
-- A `role="figure"` named by the visible `title` and described by a generated summary (chart type, series and point counts, range).
+- A `role="figure"` named by the visible `title` and described by a generated summary (chart type, the regions drawn with a value, how many regions have no data, then the range).
 - The SVG is a `role="group"` with `aria-roledescription="chart"`; no `graphics-*` roles.
-- Regions and markers are two `role="group"`s. Every region is focusable, labelled `{name}: {value}, 3 of 177`, or `{name}: No data` when it has none. Markers are labelled `Markers, {label}, 1 of 4`. With `onSelect`, `selectedIndex` or a click handler, marks are `role="button"` with `aria-pressed`; otherwise they're static `role="img"`.
+- Regions and markers are two `role="group"`s. Every region is focusable, labelled `{name}: {value}, 3 of 177`, or `{name}: No data` when it has none: no datum, or a `null`, `NaN` or `±Infinity` value. A marker's non-finite `value` reads "No data" too. Markers are labelled `Markers, {label}, 1 of 4`. With `onSelect`, `selectedIndex` or a click handler, marks are `role="button"` with `aria-pressed`; otherwise they're static `role="img"`.
 - The data table lists every region (including those with no data) and every marker.
 - Escape (inside the chart only) clears the selection and announces it in a polite live region; it doesn't close a surrounding dialog.
 - Animations stop under `prefers-reduced-motion`. In forced-colours mode marks use system colours, told apart by dash pattern and marker shape.

@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { axe } from "../../test-utils/axe.js";
+import { summaryText } from "../../test-utils/invariants.js";
 import { focusedName, openTable, press, tableText, tabStops } from "../../test-utils/chart.js";
 import { GeoChart } from "./GeoChart.js";
 
@@ -63,14 +64,14 @@ describe("GeoChart structure", () => {
     const { container } = render(<GeoChart topology={TOPOLOGY} data={DATA} title="Scores" />);
     const figure = screen.getByRole("figure", { name: "Scores" });
     expect(document.getElementById(figure.getAttribute("aria-describedby")!)?.textContent).toBe(
-      "Map, 3 points. Values from 92 to 1,500.",
+      "Map, 2 points. No data for 1 point. Values from 92 to 1,500.",
     );
     expect(container.querySelector("svg")?.getAttribute("aria-roledescription")).toBe("chart");
   });
 
   it("labels every region, including those without data", () => {
     render(<GeoChart topology={TOPOLOGY} data={DATA} title="Scores" />);
-    const regions = screen.getByRole("group", { name: "Regions, 3 points" });
+    const regions = screen.getByRole("group", { name: "Regions, 2 points" });
     expect(
       [...regions.querySelectorAll("[role=img]")].map((el) => el.getAttribute("aria-label")),
     ).toEqual(["UK: 92, 1 of 3", "France: 1,500, 2 of 3", "Fiji: No data, 3 of 3"]);
@@ -280,5 +281,76 @@ describe("GeoChart axe", () => {
     );
     openTable();
     expect(await axe(container)).toHaveNoViolations();
+  });
+});
+
+describe("GeoChart missing region values", () => {
+  const MISSING: [string, number | null][] = [
+    ["NaN", NaN],
+    ["Infinity", Infinity],
+    ["-Infinity", -Infinity],
+    ["null", null],
+  ];
+
+  it.each(MISSING)("a %s value reads as No data, like a region without a datum", (_, bad) => {
+    const data = [
+      { id: "GBR", value: 92, label: "UK" },
+      { id: "FRA", value: bad as number },
+    ];
+    const { container } = render(<GeoChart topology={TOPOLOGY} data={data} title="S" />);
+    const names = [...container.querySelectorAll("[role=img]")].map((el) =>
+      el.getAttribute("aria-label"),
+    );
+    expect(names).toContain("France: No data, 2 of 3");
+    expect(container.innerHTML).not.toMatch(/NaN|Infinity|undefined/);
+    expect(summaryText(container)).toBe(
+      "Map, 1 point. No data for 2 points. Values from 92 to 92.",
+    );
+    screen.getByRole("group", { name: "Regions, 1 point" });
+    // Drawn in the lowest colour, and out of the legend's ends.
+    expect(container.querySelector(".raster-geo__legend")?.textContent).toBe("9292");
+    const table = openTable();
+    expect(tableText(table)).toContainEqual(["France", "Region", "No data"]);
+  });
+
+  it("counts a map with no data prop as plain shapes, not missing data", () => {
+    const { container } = render(<GeoChart topology={TOPOLOGY} title="S" />);
+    expect(summaryText(container)).toBe("Map, 3 points.");
+  });
+
+  it("says No data when every region's value is missing", () => {
+    const data = [
+      { id: "GBR", value: NaN },
+      { id: "FRA", value: NaN },
+    ];
+    const { container } = render(<GeoChart topology={TOPOLOGY} data={data} title="S" />);
+    expect(summaryText(container)).toBe("Map. No data.");
+    expect(container.querySelector(".raster-geo__legend")).toBeNull();
+  });
+
+  it("reports no value to onMarkClick for a missing value", () => {
+    const onMarkClick = vi.fn();
+    render(
+      <GeoChart
+        topology={TOPOLOGY}
+        data={[{ id: "GBR", value: NaN }]}
+        title="S"
+        onMarkClick={onMarkClick}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /United Kingdom/ }));
+    expect(onMarkClick.mock.calls[0][0].value).toBeUndefined();
+  });
+
+  it("reads a marker's non-finite value as No data", () => {
+    const { container } = render(
+      <GeoChart
+        topology={TOPOLOGY}
+        markers={[{ lat: 51, lon: 0, label: "London", value: NaN }]}
+        title="S"
+      />,
+    );
+    expect(container.innerHTML).not.toMatch(/NaN/);
+    screen.getByRole("img", { name: "Markers, London: No data, 1 of 1" });
   });
 });

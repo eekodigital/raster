@@ -12,6 +12,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { BarChart } from "./components/BarChart/BarChart.js";
 import type { BarChartProps } from "./components/BarChart/BarChart.js";
 import { DonutChart } from "./components/DonutChart/DonutChart.js";
+import { GeoChart } from "./components/GeoChart/GeoChart.js";
 import { Gauge } from "./components/Gauge/Gauge.js";
 import { LinearGauge } from "./components/LinearGauge/LinearGauge.js";
 import { LineChart } from "./components/LineChart/LineChart.js";
@@ -19,7 +20,13 @@ import type { LineChartProps } from "./components/LineChart/LineChart.js";
 import { RadarChart } from "./components/RadarChart/RadarChart.js";
 import { ScatterChart } from "./components/ScatterChart/ScatterChart.js";
 import { Sparkline } from "./components/Sparkline/Sparkline.js";
-import { GAUGES, VALUE_FIXTURES, categoriesOf, isMissing } from "./test-utils/fixtures.js";
+import {
+  GAUGES,
+  VALUE_FIXTURES,
+  categoriesOf,
+  isMissing,
+  squaresTopology,
+} from "./test-utils/fixtures.js";
 import type { GaugeFixture, ValuesFixture } from "./test-utils/fixtures.js";
 import {
   drawnAsNamed,
@@ -31,6 +38,7 @@ import {
   serverRender,
   sound,
   summaryAgrees,
+  summaryText,
   tableAgrees,
   tableRows,
   ticksSound,
@@ -268,6 +276,37 @@ const MODES: Record<string, Mode> = {
       />
     ),
     checks: donutChecks,
+  },
+  // One region per value, named d0, d1…; a missing value reads "No data", like a region with no datum.
+  GeoChart: {
+    render: (f) => (
+      <GeoChart
+        title="T"
+        topology={squaresTopology(f.values.length)}
+        data={f.values.map((v, i) => ({ id: `d${i}`, value: v as number }))}
+      />
+    ),
+    checks: (root, f) => {
+      const values = over(f);
+      return {
+        sound: () => sound(root),
+        plot: () => insidePlot(root),
+        table: () =>
+          tableAgrees(
+            root,
+            values.map((v, i) => [`d${i}`, "Region", cell(v)]),
+          ),
+        names: () => namesAgree(root, values, { format, missingNamed: true }),
+        // A map has no centred text for "nothing to draw"; its summary says it.
+        summary: () =>
+          values.some((v) => v !== null)
+            ? summaryAgrees(root, values, { format })
+            : summaryText(root).includes(NO_DATA)
+              ? []
+              : [`I7: with no data the summary "${summaryText(root)}" doesn't say "${NO_DATA}"`],
+        tabs: () => oneTabStop(root),
+      };
+    },
   },
   Sparkline: {
     render: (f) => <Sparkline title="T" data={f.values as number[]} fill />,
