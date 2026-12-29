@@ -1,5 +1,5 @@
 ---
-"@eekodigital/raster": patch
+"@eekodigital/raster": minor
 ---
 
 RadarChart: a value above an author-set `max` cannot be drawn, and every radar's summary gives its scale. **This is a behaviour change: values drawn today disappear.**
