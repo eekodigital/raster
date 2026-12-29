@@ -197,6 +197,50 @@ export type AxisTick = { x: number; text: string; anchor: "start" | "middle" | "
 /** Estimated px per character of the 0.75rem tick font. */
 export const TICK_CHAR = 7;
 
+/** `words` on at most `count` lines, in order, the longest line as short as it can be. */
+function wrapWords(words: string[], count: number): string[] {
+  for (let limit = Math.max(...words.map((w) => w.length)); ; limit++) {
+    const lines: string[] = [];
+    for (const word of words) {
+      const last = lines.length - 1;
+      if (last >= 0 && lines[last].length + 1 + word.length <= limit) lines[last] += ` ${word}`;
+      else lines.push(word);
+    }
+    if (lines.length <= count) return lines;
+  }
+}
+
+/** Line height of wrapped text in the plot, in em. */
+export const LINE_HEIGHT = 1.2;
+
+/**
+ * `text` wrapped and sized to sit in the middle of a circle of `radius` px, so that it stays
+ * inside it: at the tick font's 12px on as few lines as fit, else at 11px, else at 10px. Widths
+ * are estimated, as for tick labels. When nothing fits at 10px it is given at 10px on the lines
+ * that reach least far, and runs over: any smaller would not be readable.
+ */
+export function fitInCircle(text: string, radius: number): { lines: string[]; fontSize: number } {
+  const words = text.split(" ");
+  let best: { lines: string[]; fontSize: number; reach: number } | undefined;
+  for (const fontSize of [12, 11, 10]) {
+    for (let count = 1; count <= words.length; count++) {
+      const lines = wrapWords(words, count);
+      // The corner of a line's box that is farthest from the middle of the block.
+      const reach = Math.max(
+        ...lines.map((line, i) =>
+          Math.hypot(
+            (line.length * TICK_CHAR * fontSize) / 24,
+            (Math.abs(i - (lines.length - 1) / 2) * LINE_HEIGHT + 0.5) * fontSize,
+          ),
+        ),
+      );
+      if (reach <= radius) return { lines, fontSize };
+      if (!best || reach < best.reach) best = { lines, fontSize, reach };
+    }
+  }
+  return { lines: best!.lines, fontSize: best!.fontSize };
+}
+
 /** Room for a rotated value-axis title, left of the tick labels. */
 const AXIS_TITLE_ROOM = 18;
 

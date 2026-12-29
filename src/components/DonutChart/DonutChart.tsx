@@ -1,5 +1,5 @@
 import { shareFormatter } from "../../utils/number-format.js";
-import { pieAngles, strokeArcPath, sum } from "../../utils/chart-math.js";
+import { fitInCircle, LINE_HEIGHT, pieAngles, strokeArcPath, sum } from "../../utils/chart-math.js";
 import { cn } from "../../utils/cn.js";
 import { domain, isPresent, presentOf, warnDev } from "../../utils/data.js";
 import { markParts, type NumberFormat } from "../../utils/labels.js";
@@ -29,7 +29,10 @@ export type DonutChartProps = ChartFrameOptions & {
   /** Fixed diameter in px. Omit to fill the container's width. */
   size?: number;
   thickness?: number;
-  /** Centre content (HTML). */
+  /**
+   * Centre content (HTML). When nothing is drawn, the chart's own text ("No data", "All values
+   * are 0", "2 points cannot be drawn") follows it on a line of its own.
+   */
   children?: React.ReactNode;
   showLegend?: boolean;
   /** Formats values in marks and the table. Default: `Intl.NumberFormat(labels.locale)`. */
@@ -103,6 +106,18 @@ export function DonutChart({
   // Every present value is 0: the ring is empty, which isn't the same as no data. Values that
   // cannot be drawn take precedence (their sentence is shown instead).
   const allZero = visible.length === 0 && present.length > 0 && cannotDraw === 0;
+  // Nothing drawn, so the plot says why: values that cannot be drawn, all zeros, or no value at all.
+  const state =
+    visible.length > 0
+      ? undefined
+      : cannotDraw > 0
+        ? labels.cannotDrawCount(cannotDraw, n)
+        : allZero
+          ? labels.allZero
+          : labels.noData;
+  // The room it has: the hole inside the empty ring, or the whole disc when no ring is drawn.
+  const stateRoom = allZero ? outerRadius - thickness : outerRadius;
+  const stateText = state && !children ? fitInCircle(state, stateRoom) : undefined;
 
   const activate = interactive
     ? (_: number, item: number) => {
@@ -234,26 +249,46 @@ export function DonutChart({
         />
       )}
 
-      {/* Nothing drawn, and a reason to say so: no value at all, values that cannot be drawn, or all zeros. */}
-      {visible.length === 0 && (present.length === 0 || cannotDraw > 0 || allZero) && (
+      {/* On its own, the state text is wrapped and sized to stay inside the hole (or the disc). */}
+      {stateText && (
         <text
           x={cx}
           y={cx}
-          dy="0.35em"
+          dy={stateText.lines.length > 1 ? undefined : "0.35em"}
           textAnchor="middle"
           className="raster-chart__tick raster-chart__no-data"
+          style={stateText.fontSize < 12 ? { fontSize: stateText.fontSize } : undefined}
         >
-          {cannotDraw > 0
-            ? labels.cannotDrawCount(cannotDraw, n)
-            : allZero
-              ? labels.allZero
-              : labels.noData}
+          {stateText.lines.length > 1
+            ? stateText.lines.map((line, i, all) => (
+                <tspan
+                  key={i}
+                  x={cx}
+                  dy={`${i ? LINE_HEIGHT : 0.35 - ((all.length - 1) * LINE_HEIGHT) / 2}em`}
+                >
+                  {/* The space keeps the words apart for a reader of the text. */}
+                  {i < all.length - 1 ? `${line} ` : line}
+                </tspan>
+              ))
+            : state}
         </text>
       )}
 
+      {/* With the author's centre content, the state text is not dropped (the summary is hidden
+          from a sighted reader) and is not drawn over it: it follows it, in the same column. */}
       {children && (
         <foreignObject x={0} y={0} width={size} height={size}>
-          <div className="raster-donut__centre">{children}</div>
+          <div className="raster-donut__centre">
+            {children}
+            {state && (
+              <span
+                className="raster-chart__no-data raster-donut__state"
+                style={{ maxWidth: Math.max(outerRadius - thickness, 0) * Math.SQRT2 }}
+              >
+                {state}
+              </span>
+            )}
+          </div>
         </foreignObject>
       )}
     </SvgChartFrame>

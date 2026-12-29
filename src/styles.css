@@ -600,6 +600,12 @@
   color: var(--raster-text, currentColor);
 }
 
+/* The chart's own text when nothing is drawn ("No data"), under the author's centre content. */
+.raster-donut__state {
+  font-size: 0.75rem;
+  color: var(--raster-text-subtle, var(--raster-text, currentColor));
+}
+
 /* ── ScatterChart ───────────────────────────────────────────────────────── */
 
 .raster-scatter__point {

@@ -312,6 +312,70 @@ describe("DonutChart negative and zero values (#226)", () => {
     expect(none.querySelector(".raster-donut__track")).toBeNull();
   });
 
+  describe("the state text when nothing is drawn", () => {
+    const ZEROS = [0, 0].map((value, i) => ({ label: `d${i}`, value, color: "red" }));
+    const stateText = (root: Element) => root.querySelectorAll(".raster-chart__no-data");
+
+    it("is one line of SVG text in a roomy donut", () => {
+      const root = serverRender(<DonutChart title="T" size={400} data={ZEROS} />);
+      expect(stateText(root)).toHaveLength(1);
+      expect(stateText(root)[0].tagName.toLowerCase()).toBe("text");
+      expect(stateText(root)[0].querySelector("tspan")).toBeNull();
+    });
+
+    it("wraps in a small donut, and still reads as the same sentence", () => {
+      warned(() => {
+        const root = serverRender(
+          <DonutChart title="T" size={96} data={ZEROS.map((d) => ({ ...d, value: -5 }))} />,
+        );
+        const text = stateText(root)[0];
+        expect(text.querySelectorAll("tspan").length).toBeGreaterThan(1);
+        expect(text.textContent).toBe("2 points cannot be drawn");
+        // Every line is centred on the donut's middle.
+        for (const line of text.querySelectorAll("tspan"))
+          expect(line.getAttribute("x")).toBe("48");
+      });
+    });
+
+    for (const [name, data, words, summary] of [
+      ["all zero", ZEROS, "All values are 0", "Donut chart, 2 points. Values from 0 to 0."],
+      [
+        "cannot be drawn",
+        ZEROS.map((d) => ({ ...d, value: -5 })),
+        "2 points cannot be drawn",
+        "Donut chart. 2 points cannot be drawn.",
+      ],
+      ["no data", ZEROS.map((d) => ({ ...d, value: null })), "No data", "Donut chart. No data."],
+    ] as const) {
+      it(`follows the author's centre content, in the same column, never drawn over it (${name})`, () => {
+        warned(() => {
+          const root = serverRender(
+            <DonutChart title="T" size={200} data={[...data]}>
+              <strong>Total</strong>
+            </DonutChart>,
+          );
+          // Said once in the plot: after the author's content, inside the same centred box.
+          expect(stateText(root)).toHaveLength(1);
+          const centre = root.querySelector(".raster-donut__centre")!;
+          expect([...centre.children].map((el) => el.textContent)).toEqual(["Total", words]);
+          expect(root.querySelector("svg text.raster-chart__no-data")).toBeNull();
+          // And the summary says it as it does without centre content.
+          expect(summaryText(root)).toBe(summary);
+        });
+      });
+    }
+
+    it("adds nothing to the author's centre content when there is something drawn", () => {
+      const root = serverRender(
+        <DonutChart title="T" size={200} data={[{ label: "a", value: 3, color: "red" }]}>
+          <strong>Total</strong>
+        </DonutChart>,
+      );
+      expect(stateText(root)).toHaveLength(0);
+      expect(root.querySelector(".raster-donut__centre")?.textContent).toBe("Total");
+    });
+  });
+
   it("lets the cannot-be-drawn sentence win over all values are 0", () => {
     warned(() => {
       const root = segments([0, -5]);

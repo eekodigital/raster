@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
   arcPath,
+  fitInCircle,
   categoryTicks,
   ticksFit,
   truncateLabel,
@@ -438,4 +439,44 @@ describe("fitExtent", () => {
   });
 
   // Every value inside and off the ends, at any scale: chart-math.property.test.ts.
+});
+
+describe("fitInCircle", () => {
+  const TEXTS = ["No data", "All values are 0", "2 points cannot be drawn", "Alle Werte sind 0"];
+  const RADII = [0, 10, 22, 34, 46, 60, 80, 120, 400];
+
+  it("keeps every word, in order, at any size", () => {
+    for (const text of TEXTS)
+      for (const r of RADII) expect(fitInCircle(text, r).lines.join(" "), `${r}`).toBe(text);
+  });
+
+  it("is on one line at the tick font's size when the circle is roomy", () => {
+    for (const text of TEXTS)
+      expect(fitInCircle(text, 400)).toEqual({ lines: [text], fontSize: 12 });
+  });
+
+  it("wraps before it shrinks, and never shrinks below 10px", () => {
+    for (const text of TEXTS) {
+      let last = { lines: 1, fontSize: 12 };
+      // From a roomy circle down to none: lines are only added, size only lost.
+      for (const r of [...RADII].reverse()) {
+        const { lines, fontSize } = fitInCircle(text, r);
+        expect(fontSize, `${text} in ${r}`).toBeGreaterThanOrEqual(10);
+        expect(fontSize).toBeLessThanOrEqual(last.fontSize);
+        if (fontSize === last.fontSize) expect(lines.length).toBeGreaterThanOrEqual(last.lines);
+        // It shrinks only once it is on more than one line (when it has more than one word).
+        if (fontSize < 12 && text.includes(" ")) expect(lines.length).toBeGreaterThan(1);
+        last = { lines: lines.length, fontSize };
+      }
+    }
+  });
+
+  it("splits a sentence where the lines come out even, not one word a line", () => {
+    // Three lines are needed in a 46px circle; five would be one word each.
+    expect(fitInCircle("2 points cannot be drawn", 46).lines).toHaveLength(3);
+  });
+
+  it("leaves a single word whole, however small the circle", () => {
+    expect(fitInCircle("Donnerwetter", 5)).toEqual({ lines: ["Donnerwetter"], fontSize: 10 });
+  });
 });
