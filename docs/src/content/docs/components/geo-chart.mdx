@@ -72,6 +72,8 @@ Pass a `filter` array of feature IDs to show only specific regions:
 
 A region with no datum, or whose `value` is `null`, `NaN` or `±Infinity`, has no data. It is drawn in the lowest colour, named "No data" (`labels.noData`) and listed so in the table, and left out of the legend's ends. The summary counts the regions drawn with a value as points and says how many have no data ("Map, 2 points. No data for 1 point."); a map with no `data` at all is plain shapes, and every region is a point. `onMarkClick` gives no `value` for a region with no data.
 
+Render the chart once its data has arrived, and show your own loading or error state until then: an empty array reads "No data", which is false while the data is still on its way (see [Getting started](/guides/getting-started/#render-a-chart-once-its-data-has-arrived)).
+
 ## Accessibility
 
 - A `role="figure"` named by the visible `title` and described by a generated summary (chart type, the regions drawn with a value, how many regions have no data, then the range).

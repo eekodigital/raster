@@ -166,6 +166,8 @@ A value in a series may be `null` (or `undefined`, `NaN` or `±Infinity`): it me
 
 The keyboard still stops on a missing point, announced "No data", and `onSelect` is called for it; `onMarkClick` is not, as there is no value to give it. When every value is missing, the value axis, its ticks and the gridlines are left out, the category labels stay, and one "No data" is centred in the plot. Reword it with `labels.noData`.
 
+Render the chart once its data has arrived, and show your own loading or error state until then: an empty array reads "No data", which is false while the data is still on its way (see [Getting started](/guides/getting-started/#render-a-chart-once-its-data-has-arrived)).
+
 ## Accessibility
 
 - A `role="figure"` named by the visible `title` and described by a generated summary (chart type, series and the points drawn, then how many have no data or cannot be drawn, then the range).

@@ -32,6 +32,8 @@ A donut is for parts of a whole that are all present and positive. Don't use one
 
 A value may be `null` (or `undefined`, `NaN` or `±Infinity`): it means missing, never 0. Its segment is left out, and the others' shares are of the present total. The table says "No data" for it, and the summary says how many points have no data ("No data for 1 point."). A missing value has no keyboard stop. When every value is missing, one "No data" is centred in the ring. Reword it with `labels.noData`.
 
+Render the chart once its data has arrived, and show your own loading or error state until then: an empty array reads "No data", which is false while the data is still on its way (see [Getting started](/guides/getting-started/#render-a-chart-once-its-data-has-arrived)).
+
 ## Negative and zero values
 
 A donut shows parts of a whole, so it cannot draw a negative value. It draws nothing, like a missing value: no segment and no share (shares are of the rest), no keyboard stop. It stays in the legend. The table gives its real value in the value cell (`-5`) and says "cannot be drawn" in the share cell, and the summary says "1 point cannot be drawn." Development builds warn. Callbacks still report the index in your array. Reword "cannot be drawn" with `labels.cannotDraw`, and its summary sentence with `labels.cannotDrawCount`. When every point cannot be drawn, that sentence is centred in the ring. A zero value is valid but draws no segment and takes no keyboard stop; it stays in the table, and the summary counts it as a point.

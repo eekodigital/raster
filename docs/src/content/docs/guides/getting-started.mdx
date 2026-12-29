@@ -76,6 +76,16 @@ export default defineConfig({
 });
 ```
 
+## Render a chart once its data has arrived
+
+A chart with no values says so: an empty array, or every value missing, reads "No data" in the plot, the summary and the table. While data is still loading, or after it failed to load, that would be false, and a reader of a screen reader would be told there is none. Raster has no loading or error state of its own, so render the chart only once the data has arrived, and show your own loading or error message (with `role="status"` or `role="alert"`, as suits) in its place:
+
+```tsx
+if (error) return <p role="alert">The figures could not be loaded.</p>;
+if (!data) return <p role="status">Loading the figures…</p>;
+return <BarChart title="Sales by month" data={data} />;
+```
+
 ## Fonts, colour and spacing
 
 Charts inherit `font-family` and `color` from where you render them, so they pick up your typography with no configuration. Spacing is internal. To match your colours, map your tokens onto raster's contract; see [Theming charts](/guides/theming/).

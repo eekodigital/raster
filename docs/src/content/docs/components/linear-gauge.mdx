@@ -18,7 +18,7 @@ import { LinearGaugeDemo } from "../../../components/LinearGaugeDemo.tsx";
 
 - `role="meter"` with `aria-valuemin`, `aria-valuemax`, `aria-valuenow` and `aria-valuetext`. The text and the visible value say the value against the scale: "60 of 100", or "45 on a scale of 20 to 100" when `min` isn't 0 (`labels.gaugeValue`; `formatValue` formats the numbers).
 - A finite value outside `min` to `max` is drawn pinned at the end. `aria-valuenow` is held to the scale, and the real value ("120 of 100") is in `aria-valuetext` and the visible text.
-- With no usable value (`null`, `NaN`, `±Infinity`, or `min` not below `max`) the gauge is not a meter, because a meter must have a value. It is an image named "Title: No data" (`labels.noData`), with "No data" shown and an empty track.
+- With no usable value (`null`, `NaN`, `±Infinity`, or `min` not below `max`) the gauge is not a meter, because a meter must have a value. It is an image named "Title: No data" (`labels.noData`), with "No data" shown and an empty track. Show your own loading or error state until the value has arrived, rather than a gauge with no value.
 - Named by the visible `title` through `aria-labelledby`.
 - Fills its container's width; the grow animation stops under `prefers-reduced-motion`.
 
