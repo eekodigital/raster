@@ -69,10 +69,15 @@ function svgToPng(svgString: string, width: number, height: number, scale: numbe
     img.onload = () => {
       ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
       URL.revokeObjectURL(url);
-      canvas.toBlob((pngBlob) => {
-        if (pngBlob) resolve(pngBlob);
-        else reject(new Error("Canvas toBlob failed"));
-      }, "image/png");
+      try {
+        canvas.toBlob((pngBlob) => {
+          if (pngBlob) resolve(pngBlob);
+          else reject(new Error("Canvas toBlob failed"));
+        }, "image/png");
+      } catch (error) {
+        // A canvas the browser won't read back (it throws): fail, don't wait for ever.
+        reject(error as Error);
+      }
     };
     img.onerror = () => {
       URL.revokeObjectURL(url);
@@ -93,28 +98,116 @@ function downloadBlob(blob: Blob, filename: string) {
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
-/** Where `el` sits relative to `origin`, as drawn. */
-function placed(r: DOMRect, origin: DOMRect) {
-  return { x: r.left - origin.left, y: r.top - origin.top };
+/** Something drawn around the chart, with where it is on the page. */
+type Piece = { node: SVGElement; rect: DOMRect; text?: boolean };
+
+const isEmpty = (r: DOMRect) => !r.width && !r.height;
+
+/**
+ * A text node as it is drawn: a `<text>` for each line it wraps to, with `el`'s font and colour.
+ * A character that starts lower than the middle of the line before it starts a new line.
+ */
+function textLines(el: Element, node: Node): Piece[] {
+  const range = document.createRange();
+  const lines: { text: string; rect: DOMRect }[] = [];
+  let at = 0;
+  for (const char of node.textContent ?? "") {
+    range.setStart(node, at);
+    range.setEnd(node, (at += char.length));
+    const r = range.getBoundingClientRect();
+    const line = lines[lines.length - 1];
+    if (!line || (!isEmpty(r) && r.top > line.rect.top + line.rect.height / 2)) {
+      lines.push({ text: char, rect: r });
+      continue;
+    }
+    line.text += char;
+    // A space the line break has swallowed has no box.
+    if (isEmpty(line.rect)) line.rect = r;
+    else if (!isEmpty(r)) {
+      const left = Math.min(line.rect.left, r.left);
+      const top = Math.min(line.rect.top, r.top);
+      line.rect = new DOMRect(
+        left,
+        top,
+        Math.max(line.rect.right, r.right) - left,
+        Math.max(line.rect.bottom, r.bottom) - top,
+      );
+    }
+  }
+  const computed = getComputedStyle(el);
+  return lines
+    .filter((line) => line.text.trim())
+    .map(({ text, rect }) => {
+      const node = document.createElementNS(SVG_NS, "text");
+      node.textContent = text.trim();
+      for (const prop of ["font-family", "font-size", "font-weight"]) {
+        node.setAttribute(prop, computed.getPropertyValue(prop));
+      }
+      node.setAttribute("fill", computed.getPropertyValue("color"));
+      node.setAttribute("dominant-baseline", "central");
+      return { node, rect, text: true };
+    });
 }
 
-/** A `<text>` with `el`'s font and colour, at the text's own place on the page. */
-function textAt(el: Element, textNode: Node, origin: DOMRect) {
-  const range = document.createRange();
-  range.selectNodeContents(textNode);
-  const r = range.getBoundingClientRect();
-  const text = document.createElementNS(SVG_NS, "text");
-  text.textContent = textNode.textContent;
+/** A copy of an SVG on the page (a legend swatch), with its styles inlined. */
+function svgCopy(svg: SVGElement): Piece {
+  const node = svg.cloneNode(true) as SVGElement;
+  node.setAttribute("xmlns", SVG_NS);
+  inlineComputedStyles(node, svg);
+  return { node, rect: svg.getBoundingClientRect() };
+}
+
+/**
+ * An element painted with a CSS gradient from left to right (a map legend's colour scale), as an
+ * SVG of the same size filled with the same colours. Nothing for an element with no gradient.
+ */
+function gradientCopy(el: Element): Piece[] {
   const computed = getComputedStyle(el);
-  for (const prop of ["font-family", "font-size", "font-weight"]) {
-    text.setAttribute(prop, computed.getPropertyValue(prop));
-  }
-  text.setAttribute("fill", computed.getPropertyValue("color"));
-  text.setAttribute("dominant-baseline", "central");
-  const { x, y } = placed(r, origin);
-  text.setAttribute("x", String(x));
-  text.setAttribute("y", String(y + r.height / 2));
-  return { text, rect: r };
+  // The colours, after the direction: commas inside a colour's own brackets don't separate.
+  const colours =
+    /gradient\((.*)\)/s
+      .exec(computed.backgroundImage)?.[1]
+      .split(/,(?![^(]*\))/)
+      .slice(1) ?? [];
+  if (colours.length < 2) return [];
+  const rect = el.getBoundingClientRect();
+  const node = document.createElementNS(SVG_NS, "svg");
+  node.setAttribute("width", String(rect.width));
+  node.setAttribute("height", String(rect.height));
+  const gradient = document.createElementNS(SVG_NS, "linearGradient");
+  // Unique, so two exports put in one document don't share a gradient.
+  const id = `raster-gradient-${Math.random().toString(36).slice(2)}`;
+  gradient.id = id;
+  colours.forEach((colour, i) => {
+    const stop = document.createElementNS(SVG_NS, "stop");
+    stop.setAttribute("offset", String(i / (colours.length - 1)));
+    stop.setAttribute("stop-color", colour.trim());
+    gradient.append(stop);
+  });
+  const bar = document.createElementNS(SVG_NS, "rect");
+  bar.setAttribute("width", "100%");
+  bar.setAttribute("height", "100%");
+  bar.setAttribute("rx", computed.borderTopLeftRadius);
+  bar.setAttribute("fill", `url(#${id})`);
+  node.append(gradient, bar);
+  return [{ node, rect }];
+}
+
+/**
+ * Everything drawn in `el`, in document order: its text line by line, any SVG in it (a legend
+ * swatch) and any gradient (a map legend's colour scale).
+ */
+function piecesIn(el: Element): Piece[] {
+  if (el instanceof SVGSVGElement) return [svgCopy(el)];
+  return gradientCopy(el).concat(
+    [...el.childNodes].flatMap((node) =>
+      node.nodeType === Node.TEXT_NODE
+        ? textLines(el, node)
+        : node instanceof Element
+          ? piecesIn(node)
+          : [],
+    ),
+  );
 }
 
 function prepareExportSvg(
@@ -138,49 +231,47 @@ function prepareExportSvg(
   // The title (a gauge's sits below its ring) and the legend, when the target
   // holds them: a chart of several series can't be read without them. The
   // title is left out when the chart hides it. Text is the page's own, so the
-  // wording and number formatting match.
+  // wording and number formatting match, and it is drawn line by line, as it
+  // wraps on the page.
   const title = target.matches("svg")
     ? null
     : target.querySelector(".raster-chart__title:not(.raster-sr-only), .raster-gauge__label");
   const legend = target.matches("svg") ? null : target.querySelector(".raster-legend");
-  if (!title && !legend) return { clone: chart, width: box.width, height: box.height };
+  // HTML in the chart (a gauge's value, a donut's centre) is redrawn as SVG text. A file opened
+  // by itself has no stylesheet for it, and a canvas that has drawn it can't be saved as a PNG.
+  const html = [...source.querySelectorAll("foreignObject")];
+  for (const el of chart.querySelectorAll("foreignObject")) el.remove();
 
-  const parts = [source, title, legend].filter(Boolean) as Element[];
-  const rects = parts.map((el) => el.getBoundingClientRect());
-  const origin = new DOMRect(
-    Math.min(...rects.map((r) => r.left)),
-    Math.min(...rects.map((r) => r.top)),
-    0,
-    0,
-  );
-  const width = Math.max(...rects.map((r) => r.right)) - origin.left;
-  const height = Math.max(...rects.map((r) => r.bottom)) - origin.top;
+  const pieces = [...html, title, legend].flatMap((el) => (el ? piecesIn(el) : []));
+  if (!pieces.length) return { clone: chart, width: box.width, height: box.height };
+
+  // Big enough for the chart, the title's and legend's own boxes, and every piece.
+  // (Not a box with no size: one is at the page's corner, not where its element would be.)
+  const rects = [
+    box,
+    ...[title, legend]
+      .flatMap((el) => (el ? [el.getBoundingClientRect()] : []))
+      .concat(pieces.map((p) => p.rect))
+      .filter((r) => !isEmpty(r)),
+  ];
+  const left = Math.min(...rects.map((r) => r.left));
+  const top = Math.min(...rects.map((r) => r.top));
+  const width = Math.max(...rects.map((r) => r.right)) - left;
+  const height = Math.max(...rects.map((r) => r.bottom)) - top;
 
   const root = document.createElementNS(SVG_NS, "svg");
   root.setAttribute("xmlns", SVG_NS);
   root.setAttribute("width", String(width));
   root.setAttribute("height", String(height));
   // The chart's own attributes (role, name) stay on the chart, nested.
-  const at = placed(box, origin);
-  chart.setAttribute("x", String(at.x));
-  chart.setAttribute("y", String(at.y));
+  chart.setAttribute("x", String(box.left - left));
+  chart.setAttribute("y", String(box.top - top));
   root.append(chart);
-
-  const label = title?.firstChild;
-  if (title && label) root.append(textAt(title, label, origin).text);
-  for (const item of legend?.querySelectorAll(".raster-legend__item") ?? []) {
-    const swatch = item.querySelector("svg");
-    const name = item.lastChild;
-    if (swatch) {
-      const copy = swatch.cloneNode(true) as SVGElement;
-      copy.setAttribute("xmlns", SVG_NS);
-      inlineComputedStyles(copy, swatch);
-      const p = placed(swatch.getBoundingClientRect(), origin);
-      copy.setAttribute("x", String(p.x));
-      copy.setAttribute("y", String(p.y));
-      root.append(copy);
-    }
-    if (name?.nodeType === Node.TEXT_NODE) root.append(textAt(item, name, origin).text);
+  for (const { node, rect, text } of pieces) {
+    node.setAttribute("x", String(rect.left - left));
+    // Text is placed by the middle of its line.
+    node.setAttribute("y", String(rect.top - top + (text ? rect.height / 2 : 0)));
+    root.append(node);
   }
   return { clone: root, width, height };
 }

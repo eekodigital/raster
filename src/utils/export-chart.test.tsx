@@ -113,6 +113,26 @@ describe("exportSVG and exportPNG", () => {
     vi.unstubAllGlobals();
   });
 
+  it("exportPNG rejects when the canvas cannot be read back", async () => {
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
+      drawImage: vi.fn(),
+    } as unknown as CanvasRenderingContext2D);
+    vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation(() => {
+      throw new Error("Tainted canvases may not be exported.");
+    });
+    class LoadedImage {
+      onload: (() => void) | null = null;
+      set src(_: string) {
+        queueMicrotask(() => this.onload?.());
+      }
+    }
+    vi.stubGlobal("Image", LoadedImage);
+    const target = createRef<HTMLDivElement>();
+    render(<Chart target={target} />);
+    await expect(exportPNG(target.current)).rejects.toThrow("Tainted");
+    vi.unstubAllGlobals();
+  });
+
   it("exportPNG rejects without a 2D canvas context", async () => {
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
     const target = createRef<HTMLDivElement>();
@@ -237,8 +257,64 @@ describe("what an export carries", () => {
     const ref = createRef<HTMLDivElement>();
     render(<Gauge ref={ref} value={-5} min={-10} max={10} title="Balance" />);
     const doc = await exported(ref.current);
-    expect(texts(doc)).toEqual(["Balance"]);
-    expect(doc.documentElement.textContent).toContain("−5");
+    // Its value too, as SVG text: on the page it is HTML inside the ring.
+    expect(texts(doc)).toEqual(["−5", "Balance"]);
+    expect(doc.querySelector("foreignObject")).toBeNull();
+  });
+
+  it("writes text that wraps as one <text> per line, each where its line is", async () => {
+    const ref = createRef<HTMLDivElement>();
+    render(<Gauge ref={ref} value={5} max={10} size={100} title="Share of applications decided" />);
+    // The title wraps after "of" and after "applications": 12px lines, 20px apart, 6px a letter.
+    const title = ref.current!.querySelector(".raster-gauge__label")!.firstChild!;
+    const breaks = ["Share of ".length, "Share of applications ".length];
+    vi.spyOn(Range.prototype, "getBoundingClientRect").mockImplementation(function (this: Range) {
+      if (this.startContainer !== title) return new DOMRect();
+      const line = breaks.filter((b) => this.startOffset >= b).length;
+      const start = line ? breaks[line - 1] : 0;
+      // The space a line ends on has no box.
+      if (breaks.includes(this.endOffset)) return new DOMRect();
+      return new DOMRect(10 + (this.startOffset - start) * 6, 100 + line * 20, 6, 12);
+    });
+    const doc = await exported(ref.current);
+    const lines = [...doc.documentElement.children].filter(
+      (e) => e.localName === "text" && e.textContent !== "5",
+    );
+    expect(lines.map((e) => e.textContent)).toEqual(["Share of", "applications", "decided"]);
+    // Each at its own line's left edge and middle, measured from the export's top left corner.
+    expect(lines.map((e) => [e.getAttribute("x"), e.getAttribute("y")])).toEqual([
+      ["10", "106"],
+      ["10", "126"],
+      ["10", "146"],
+    ]);
+    // And the file is big enough to hold the last and the widest of them.
+    expect(+doc.documentElement.getAttribute("height")!).toBe(152);
+    expect(+doc.documentElement.getAttribute("width")!).toBe(10 + "applications".length * 6);
+  });
+
+  it("writes a legend that is not a list of series: its words, and a gradient as a gradient", async () => {
+    const ref = createRef<HTMLDivElement>();
+    render(
+      <div ref={ref}>
+        <svg data-raster-chart="" width={100} height={50} />
+        <div className="raster-legend">
+          <span>Rainfall</span>
+          <span>0 mm</span>
+          <div style={{ backgroundImage: "linear-gradient(to right, rgb(1, 2, 3), red, blue)" }} />
+          <span>90 mm</span>
+        </div>
+      </div>,
+    );
+    const doc = await exported(ref.current);
+    expect(texts(doc)).toEqual(["Rainfall", "0 mm", "90 mm"]);
+    const stops = [...doc.querySelectorAll("linearGradient stop")];
+    expect(stops.map((s) => [s.getAttribute("offset"), s.getAttribute("stop-color")])).toEqual([
+      ["0", "rgb(1, 2, 3)"],
+      ["0.5", "red"],
+      ["1", "blue"],
+    ]);
+    const id = doc.querySelector("linearGradient")!.id;
+    expect(doc.querySelector("rect")?.getAttribute("fill")).toBe(`url(#${id})`);
   });
 
   it("is still the bare chart when the target is the SVG itself", async () => {
