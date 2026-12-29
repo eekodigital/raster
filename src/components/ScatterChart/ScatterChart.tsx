@@ -90,6 +90,12 @@ const MARGIN = { top: 8, right: 8, bottom: 40 };
  * zero), rounded out to whole ticks, so no point sits on an axis.
  */
 function padded(min: number, max: number): [number, number] {
+  // One value, or identical values, have no width: open it around the value
+  // (by half of it, or by 1 at zero) so the axis still has two distinct ticks.
+  if (min === max) {
+    const half = Math.abs(min) / 2 || 1;
+    [min, max] = [min - half, max + half];
+  }
   const pad = (max - min) * 0.04;
   return niceExtent(
     min >= 0 ? Math.max(0, min - pad) : min - pad,

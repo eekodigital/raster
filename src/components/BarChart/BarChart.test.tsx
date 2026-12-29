@@ -956,8 +956,7 @@ describe("BarChart series group names", () => {
 });
 
 describe("BarChart duplicate names (#227)", () => {
-  // #227: the series name is the React key, so React warns of a duplicate key.
-  it.fails("draws two series with the same name, with no duplicate-key warning", () => {
+  it("draws two series with the same name, with no duplicate-key warning", () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     try {
       const { container } = render(

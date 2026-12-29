@@ -343,8 +343,7 @@ describe("ScatterChart degenerate extents (#227)", () => {
     ).size,
   });
 
-  // #227: one point, or identical points, give each axis one tick.
-  it.fails("gives each axis at least two ticks for one point, and for identical points", () => {
+  it("gives each axis at least two ticks for one point, and for identical points", () => {
     for (const data of [
       [{ x: 3, y: 5 }],
       [
@@ -355,6 +354,33 @@ describe("ScatterChart degenerate extents (#227)", () => {
       const t = ticks(serverRender(<ScatterChart title="T" data={data} />));
       expect(t.x).toBeGreaterThanOrEqual(2);
       expect(t.y).toBeGreaterThanOrEqual(2);
+    }
+  });
+
+  it("opens a zero-width extent at 0 too", () => {
+    const t = ticks(serverRender(<ScatterChart title="T" data={[{ x: 0, y: 0 }]} />));
+    expect(t.x).toBeGreaterThanOrEqual(2);
+    expect(t.y).toBeGreaterThanOrEqual(2);
+  });
+});
+
+describe("ScatterChart duplicate series names (#227)", () => {
+  it("draws both series, with no duplicate-key warning", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const { container } = render(
+        <ScatterChart
+          title="D"
+          series={[
+            { name: "Sales", data: [{ x: 1, y: 2 }] },
+            { name: "Sales", data: [{ x: 3, y: 4 }] },
+          ]}
+        />,
+      );
+      expect(container.querySelectorAll("path.raster-scatter__point")).toHaveLength(2);
+      expect(error).not.toHaveBeenCalled();
+    } finally {
+      error.mockRestore();
     }
   });
 });

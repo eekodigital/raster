@@ -268,7 +268,7 @@ export function RadarChart({
 
         return (
           <g
-            key={s.name}
+            key={si}
             role="group"
             aria-label={labels.series(s.name, presentOf(row).length, n)}
             data-series={(si % 8) + 1}

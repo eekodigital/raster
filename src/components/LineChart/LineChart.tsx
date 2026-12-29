@@ -509,7 +509,7 @@ export function LineChart({
 
           return (
             <g
-              key={s.name}
+              key={si}
               role={isDense ? undefined : "group"}
               aria-label={
                 isDense ? undefined : labels.series(s.name, presentOf(values[si]).length, n)

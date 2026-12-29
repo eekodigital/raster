@@ -367,7 +367,7 @@ export function BarChart({
     });
     return multi ? (
       <g
-        key={row.name}
+        key={si}
         role="group"
         aria-label={labels.series(row.name, presentOf(values[si]).length, n)}
         data-series={(si % 8) + 1}

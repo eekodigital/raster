@@ -2018,8 +2018,7 @@ describe("LineChart series group names", () => {
 });
 
 describe("LineChart duplicate series names (#227)", () => {
-  // #227: the series name is the React key.
-  it.fails("draws both series, with no duplicate-key warning", () => {
+  it("draws both series, with no duplicate-key warning", () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     try {
       const { container } = render(

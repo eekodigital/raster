@@ -405,7 +405,6 @@ function donutChecks(root: HTMLElement, f: ValuesFixture): Checks {
 }
 
 // The issues behind the known failures.
-const SCATTER_TICKS = "#227 (ScatterChart with one point has one tick per axis)";
 
 /**
  * Known failures: [issue, modes, fixtures]. Each listed case runs as one
@@ -413,10 +412,7 @@ const SCATTER_TICKS = "#227 (ScatterChart with one point has one tick per axis)"
  * makes the whole case hold: then delete its row. A fixture a mode doesn't run
  * (short and long series on single-series charts) is skipped.
  */
-const KNOWN: [string, string[], string[]][] = [
-  [SCATTER_TICKS, ["ScatterChart missing y"], ["allZero", "flat", "single"]],
-  [SCATTER_TICKS, ["ScatterChart missing x"], ["single"]],
-];
+const KNOWN: [string, string[], string[]][] = [];
 
 const knownIssue = (mode: string, fixture: string) =>
   KNOWN.find(([, modes, fixtures]) => modes.includes(mode) && fixtures.includes(fixture))?.[0];
