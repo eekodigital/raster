@@ -432,7 +432,7 @@ describe("RadarChart negative values (#226)", () => {
     const r = serverRender(
       <RadarChart title="T" axes={["a", "b"]} series={[{ name: "s", data: [-1, null] }]} />,
     );
-    expect(r.querySelector(".raster-chart__no-data")?.textContent).toBe("1 point cannot be drawn.");
+    expect(r.querySelector(".raster-chart__no-data")?.textContent).toBe("1 point cannot be drawn");
     expect(summaryText(r)).toBe("Radar chart. No data for 1 point. 1 point cannot be drawn.");
   });
 
@@ -588,9 +588,7 @@ describe("RadarChart values above an author's max", () => {
     const r = serverRender(
       <RadarChart title="T" axes={["a", "b"]} series={[{ name: "s", data: [14, 20] }]} max={10} />,
     );
-    expect(r.querySelector(".raster-chart__no-data")?.textContent).toBe(
-      "2 points cannot be drawn.",
-    );
+    expect(r.querySelector(".raster-chart__no-data")?.textContent).toBe("2 points cannot be drawn");
     expect(summaryText(r)).toBe("Radar chart. 2 points cannot be drawn.");
   });
 

@@ -507,9 +507,9 @@ export function summaryAgrees(
   const out: string[] = [];
   if (!present.length) {
     // Points that exist but cannot be drawn are not "no data": only a chart with nothing at all says it.
-    const cannotDrawSaid = `${cannotDraw} ${cannotDraw === 1 ? "point" : "points"} cannot be drawn.`;
+    const cannotDrawSaid = `${cannotDraw} ${cannotDraw === 1 ? "point" : "points"} cannot be drawn`;
     if (cannotDraw) {
-      if (!summary.includes(cannotDrawSaid))
+      if (!summary.includes(`${cannotDrawSaid}.`))
         out.push(`I7: summary "${summary}" doesn't say "${cannotDrawSaid}"`);
       if (summary.includes(`${noData}.`))
         out.push(`I7: summary "${summary}" says "${noData}" for points that exist`);

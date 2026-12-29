@@ -274,7 +274,7 @@ describe("DonutChart negative and zero values (#226)", () => {
       expect(summaryText(root)).toBe("Donut chart. 2 points cannot be drawn.");
       expect(markNames(root)).toEqual([]);
       expect(root.querySelector(".raster-chart__no-data")?.textContent).toBe(
-        "2 points cannot be drawn.",
+        "2 points cannot be drawn",
       );
     });
   });

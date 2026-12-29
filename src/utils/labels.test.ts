@@ -15,11 +15,11 @@ describe("labels", () => {
   });
 
   it("words the state counts as sentences, plural-aware", () => {
-    expect(DEFAULT_LABELS.noDataCount(1, n)).toBe("No data for 1 point.");
-    expect(DEFAULT_LABELS.noDataCount(2, n)).toBe("No data for 2 points.");
-    expect(DEFAULT_LABELS.noDataCount(1200, n)).toBe("No data for 1,200 points.");
-    expect(DEFAULT_LABELS.cannotDrawCount(1, n)).toBe("1 point cannot be drawn.");
-    expect(DEFAULT_LABELS.cannotDrawCount(3, n)).toBe("3 points cannot be drawn.");
+    expect(DEFAULT_LABELS.noDataCount(1, n)).toBe("No data for 1 point");
+    expect(DEFAULT_LABELS.noDataCount(2, n)).toBe("No data for 2 points");
+    expect(DEFAULT_LABELS.noDataCount(1200, n)).toBe("No data for 1,200 points");
+    expect(DEFAULT_LABELS.cannotDrawCount(1, n)).toBe("1 point cannot be drawn");
+    expect(DEFAULT_LABELS.cannotDrawCount(3, n)).toBe("3 points cannot be drawn");
   });
 
   it("says how many values aren't shown, apart from the missing ones", () => {
@@ -81,8 +81,8 @@ describe("labels", () => {
   it("uses an author's own count sentences in the summary", () => {
     const labels = {
       ...DEFAULT_LABELS,
-      noDataCount: (c: number) => `Keine Daten: ${c}.`,
-      cannotDrawCount: (c: number) => `Nicht zeichenbar: ${c}.`,
+      noDataCount: (c: number) => `Keine Daten: ${c}`,
+      cannotDrawCount: (c: number) => `Nicht zeichenbar: ${c}`,
     };
     expect(
       summarize({ type: "donut", series: 1, points: 2, missing: 1, cannotDraw: 2 }, labels, n),

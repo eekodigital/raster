@@ -108,12 +108,13 @@ export type ChartLabels = {
   /** Follows the real value of a mark that isn't drawn because the chart cannot draw it (a negative donut or radar value): "-20, cannot be drawn". */
   cannotDraw: string;
   /**
-   * The sentence for `count` missing points, in the summary: "No data for 2 points."
+   * The sentence for `count` missing points, without its full stop (the summary adds it, and
+   * the plot's centred text uses it as it is): "No data for 2 points"
    * Wording a term in English means rewording its sentence too; translations build
    * theirs with `Intl.PluralRules`.
    */
   noDataCount: (count: number, n: NumberFormat) => string;
-  /** The sentence for `count` points that cannot be drawn: "1 point cannot be drawn." */
+  /** The sentence for `count` points that cannot be drawn, without its full stop: "1 point cannot be drawn". */
   cannotDrawCount: (count: number, n: NumberFormat) => string;
   /**
    * A gauge's value against its scale, visibly and in `aria-valuetext`:
@@ -179,8 +180,8 @@ export const DEFAULT_LABELS: ChartLabels = {
   selectionCleared: "Selection cleared",
   noData: "No data",
   cannotDraw: "cannot be drawn",
-  noDataCount: (count, n) => `No data for ${points(count, n)}.`,
-  cannotDrawCount: (count, n) => `${points(count, n)} cannot be drawn.`,
+  noDataCount: (count, n) => `No data for ${points(count, n)}`,
+  cannotDrawCount: (count, n) => `${points(count, n)} cannot be drawn`,
   gaugeValue: ({ value, min, max, fromZero }) =>
     fromZero ? `${value} of ${max}` : `${value} on a scale of ${min} to ${max}`,
   regions: "Regions",
@@ -232,8 +233,8 @@ export const DEFAULT_LABELS: ChartLabels = {
         : `${[name, series > 1 && `${n(series)} series`, count > 0 && points(count, n)]
             .filter(Boolean)
             .join(", ")}.`,
-      missing > 0 && (count > 0 || cannotDraw > 0) && labels.noDataCount(missing, n),
-      cannotDraw > 0 && labels.cannotDrawCount(cannotDraw, n),
+      missing > 0 && (count > 0 || cannotDraw > 0) && `${labels.noDataCount(missing, n)}.`,
+      cannotDraw > 0 && `${labels.cannotDrawCount(cannotDraw, n)}.`,
       count > 0 && x && `${x[0]} to ${x[1]}.`,
       count > 0 && y && `Values from ${y[0]} to ${y[1]}.`,
       yAxis && `Value axis from ${yAxis[0]} to ${yAxis[1]}.`,
