@@ -1,3 +1,4 @@
+import { GAUGE_LABELS } from "./gauge-labels.js";
 import { numberFormatter } from "./number-format.js";
 import type { NumberFormat } from "./number-format.js";
 export type { NumberFormat } from "./number-format.js";
@@ -175,20 +176,19 @@ const points = (count: number, n: NumberFormat) =>
   `${n(count)} ${englishPlurals.select(count) === "one" ? "point" : "points"}`;
 
 export const DEFAULT_LABELS: ChartLabels = {
-  locale: "en",
+  locale: GAUGE_LABELS.locale,
   chart: "chart",
   showTable: "Show data table",
   hideTable: "Hide data table",
   tableCaption: (title) => `Data for ${title}`,
   selected: "selected",
   selectionCleared: "Selection cleared",
-  noData: "No data",
+  noData: GAUGE_LABELS.noData,
   allZero: "All values are 0",
   cannotDraw: "cannot be drawn",
   noDataCount: (count, n) => `No data for ${points(count, n)}`,
   cannotDrawCount: (count, n) => `${points(count, n)} cannot be drawn`,
-  gaugeValue: ({ value, min, max, fromZero }) =>
-    fromZero ? `${value} of ${max}` : `${value} on a scale of ${min} to ${max}`,
+  gaugeValue: GAUGE_LABELS.gaugeValue,
   regions: "Regions",
   markers: "Markers",
   region: "Region",
