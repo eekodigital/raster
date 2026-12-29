@@ -132,7 +132,7 @@ export type ChartTooltipProps = {
   visible: boolean;
   x: number;
   y: number;
-  /** Where its top sits if there's no room above `y`. Default: stay above. */
+  /** Where its top sits if there's no room above `y`. Without one, it goes to the chart's top. */
   yBelow?: number;
   /**
    * Places it beside the mark instead of above it: its left edge at `right`, or with no room

@@ -57,8 +57,10 @@ describe("placeTooltip", () => {
     expect(box(mark(100, 100), [400, 30], ROOM).left).toBe(0);
   });
 
-  it("stays above, wherever that is, when given nowhere to go below", () => {
-    expect(placeTooltip({ x: 150, y: 10 }, 80, 30, 300, 200).top).toBe(-20);
+  it("stays above when there is room, with or without a place below", () => {
+    for (const yBelow of [undefined, 160]) {
+      expect(placeTooltip({ x: 150, y: 100, yBelow }, 80, 30, 300, 200).top).toBe(70);
+    }
   });
 
   describe("beside a mark in a stack", () => {
@@ -97,5 +99,21 @@ describe("placeTooltip", () => {
       expect(b.left).toBeLessThan(100);
       expect(b.right).toBeGreaterThan(60);
     });
+  });
+});
+
+describe("placeTooltip: never above the container's top", () => {
+  it("is clamped to 0, over the mark, when it is too tall to sit above and has nowhere below", () => {
+    const b = placeTooltip({ x: 150, y: 10 }, 80, 30, 300, 200);
+    expect(b.top).toBe(0);
+    // It now lies over the mark: no gap to cross.
+    expect(b.gap).toBeUndefined();
+  });
+
+  it("is inside the container for any mark height when it has no `yBelow`", () => {
+    for (let y = -50; y <= 250; y += 5) {
+      const { top } = placeTooltip({ x: 150, y }, 80, 30, 300, 200);
+      expect(top, `y=${y}`).toBeGreaterThanOrEqual(0);
+    }
   });
 });

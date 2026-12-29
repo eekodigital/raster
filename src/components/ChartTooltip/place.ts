@@ -28,8 +28,8 @@ const within = (start: number, size: number, room: number) =>
 /**
  * The top left of a tooltip `w` by `h` px in a container `W` by `H` px, so that it stays inside.
  *
- * Above its mark by default. With no room above, below it, but only if it fits there; otherwise
- * at the container's top, over the mark. Beside a mark (one in a stack): to its right, or its left
+ * Above its mark by default. With no room above, below it, but only if it fits there (and a
+ * `yBelow` is given); otherwise at the container's top, over the mark. Beside a mark (one in a stack): to its right, or its left
  * with no room on the right; with no room on either side, over the mark. Over the mark is safe:
  * the pointer is then already on the tooltip, which keeps it open.
  */
@@ -47,6 +47,8 @@ export function placeTooltip(
     return { left: within(beside.right, w, W), top };
   }
   const left = within(x - w / 2, w, W);
-  if (yBelow === undefined || y - h >= 0) return { left, top: y - h, gap: "bottom" };
+  if (y - h >= 0) return { left, top: y - h, gap: "bottom" };
+  // With nowhere below to go, at the top, over the mark: never above the container.
+  if (yBelow === undefined) return { left, top: 0 };
   return yBelow + h <= H ? { left, top: yBelow, gap: "top" } : { left, top: 0 };
 }
