@@ -6,7 +6,7 @@ description: Download any chart as a standalone SVG or PNG with exportSVG and ex
 import Example from "../../../components/Example.astro";
 import { ExportDemo } from "../../../components/ExportDemo.tsx";
 
-Export lives in its own entry, `@eekodigital/raster/export`, so apps that don't export don't bundle it (about 0.9 KB). Give the chart a `ref` and pass the element to `exportSVG` or `exportPNG`:
+Export lives in its own entry, `@eekodigital/raster/export`, so apps that don't export don't bundle it (about 1.9 KB). Give the chart a `ref` and pass the element to `exportSVG` or `exportPNG`:
 
 ```ts title="@eekodigital/raster/export"
 // target: the chart (its ref) or any element containing it. Filename defaults to "chart.svg".
