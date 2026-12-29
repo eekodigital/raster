@@ -158,7 +158,7 @@ Both gauges say their value against the scale in `aria-valuetext`: `60 of 100`, 
 | Every value, including missing ones                   | A keyboard stop per position, named as above. Line, bar and radar have this already.                                                        |
 | Donut items with no segment (missing, zero, negative) | The donut legend as a value list: no ring stops, as there is no angle (decision 3).                                                         |
 | Scatter points missing a coordinate                   | A point missing one coordinate keeps its label and the coordinate it has, so it needs a stop or a list entry, not only the summary's count. |
-| Map regions without data                              | Their stops (already); a distinct fill with a non-colour cue and a `No data` legend swatch (#196, later 4.x).                               |
+| Map regions without data                              | Their stops (already); a distinct fill with a non-colour cue and a `No data` legend swatch (#196, 5.0).                                     |
 | Map markers without a value                           | The name without a value (already).                                                                                                         |
 | Column headers (axis titles, units)                   | Names and summary (#198).                                                                                                                   |
 | Reference lines                                       | The summary (already).                                                                                                                      |
@@ -314,9 +314,8 @@ All sixteen are done, each with its commits (earlier commits first). They touch 
 
 Not obviously small, or needing a new string or design:
 
-1. #196 (no-data map regions look like the lowest values; GeoChart's colours and region borders are recorded as known failures in `src/state-contrast.test.ts`): a distinct no-data fill with a non-colour cue such as hatching, and a legend swatch. Also warn for map data with no matching region, and add GeoChart to the invariant matrix.
-2. Absent periods on a time axis: give each a position with no value, so it reads "No data" like any missing value, gets a gap label and is counted.
-3. Unplaced reference lines disclosed in the summary (the warning is done).
+1. Absent periods on a time axis: give each a position with no value, so it reads "No data" like any missing value, gets a gap label and is counted.
+2. Unplaced reference lines disclosed in the summary (the warning is done).
 
 ### 5.0
 
@@ -328,6 +327,7 @@ Not obviously small, or needing a new string or design:
 6. Verbosity of names: the series name leads every mark's name though the group label already announces it, and the part that changes comes last. `mark` is shipped, so 4.2 can't change this; consider putting the changing part first, or dropping the series where the group says it.
 7. Dimmed marks (#197): they fall to 1.4 to 1.6:1 against the surface, below WCAG 1.4.11's 3:1; a known failure in `src/state-contrast.test.ts` until the dimming is redesigned.
 8. Strings still joined in a component, with no label function, so a translator can't reorder them: the RadarChart table cell `{value}, {cannotDraw}` (`-20, cannot be drawn`), and the name of a gauge that isn't a meter, `{title}: {value}` (or `{title}: No data`), in Gauge and LinearGauge. None of the existing keys fits (`mark` adds a place, `referenceLine` is for reference lines), and a new public key can't be added in a 4.x minor without being settled first, so 4.2 leaves them. In 5.0 the table goes, and one label function for a titled value (`{title}: {value}`) covers the gauge names.
+9. #196 (no-data map regions look like the lowest values; GeoChart's colours and region borders are recorded as known failures in `src/state-contrast.test.ts`), with the map's redesign in phase two: a distinct no-data fill with a non-colour cue such as hatching, and a legend swatch. Also warn for map data with no matching region.
 
 ## Decisions
 
