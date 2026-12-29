@@ -3,7 +3,7 @@ title: Accessibility
 description: How raster charts are structured for assistive technology, how to navigate them by keyboard, and how to reword or translate the strings they generate.
 ---
 
-Every chart follows the same pattern, so once you know one you know them all. Accessibility is table stakes for a chart library rather than something that sets raster apart: AG Charts and MUI X also ship keyboard and screen-reader support.
+Every chart follows the same pattern, so once you know one you know them all. Accessibility is a requirement for a chart library rather than something that sets raster apart.
 
 ## Structure
 
@@ -21,20 +21,20 @@ Every chart follows the same pattern, so once you know one you know them all. Ac
 - **Marks are static images unless the chart is interactive.** Pass `onSelect`, `selectedIndex` or `onMarkClick` and marks become `role="button"` with `aria-pressed`.
 - **The tooltip is visual only.** Each mark's name already carries the same text, so the tooltip is `aria-hidden` rather than announced twice.
 - **Sparkline** is word-sized, so it has no marks or table: the drawing is hidden and a visually hidden sentence ("Weekly views: Sparkline, 8 points. Values from 10 to 86. First 10, last 86.") takes its place.
-- **Gauge and LinearGauge** are `role="meter"`, named by their visible `label`, with `aria-valuetext` from `format`.
+- **Gauge and LinearGauge** are `role="meter"`, named by their visible `title`. The visible text is the formatted value ("60") and `aria-valuetext` says it against the scale ("60 of 100"; `formatValue` formats both). A gauge with no usable value (`null`, `NaN`, `±Infinity`) or a bad scale (`min` not below `max`) is not a meter, because a meter needs a value on a scale: it is `role="img"`, named "\{title}: No data" or, for a bad scale, "\{title}: 60".
 
 ## Keyboard
 
 Each chart is one Tab stop. The last mark you visited stays the Tab stop when you come back.
 
-| Key               | Action                                                                                                       |
-| ----------------- | ------------------------------------------------------------------------------------------------------------ |
-| ← / →             | Previous / next mark in the series (↑ / ↓ for horizontal bars)                                               |
-| ↑ / ↓             | Previous / next series (stacked bars: ↑ climbs the stack)                                                    |
-| Home / End        | First / last mark in the series                                                                              |
-| PageUp / PageDown | Back / forward 10 marks                                                                                      |
-| Enter / Space     | Toggle selection of the focused mark (interactive charts)                                                    |
-| Escape            | Hide the tooltip and clear the selection. Handled inside the chart only, so a surrounding dialog stays open. |
+| Key               | Action                                                                                                                                                                                                                                                     |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ← / →             | Previous / next mark in the series (↑ / ↓ for horizontal bars)                                                                                                                                                                                             |
+| ↑ / ↓             | Previous / next series (stacked bars: ↑ climbs the stack)                                                                                                                                                                                                  |
+| Home / End        | First / last mark in the series                                                                                                                                                                                                                            |
+| PageUp / PageDown | Back / forward 10 marks                                                                                                                                                                                                                                    |
+| Enter / Space     | Toggle selection of the focused mark (interactive charts)                                                                                                                                                                                                  |
+| Escape            | Hide the tooltip and clear the selection. A tooltip that is showing (opened by hover) is dismissed wherever focus is, and the key press stops there, so a surrounding dialog stays open; with no tooltip showing, a press outside the chart is left alone. |
 
 A LineChart with more than 200 points in a series is [dense](/components/line-chart/#large-series). It has no per-point marks; its one Tab stop is a slider whose value names the current point. The keys are the same.
 
@@ -97,14 +97,35 @@ const de: ChartLabelOverrides = {
   selected: "ausgewählt",
   selectionCleared: "Auswahl aufgehoben",
   series: (name, count, n) => `${name}, ${n(count)} Punkte`,
-  mark: ({ series, x, y, index, count }, n) => {
-    const value = y ? `${x}: ${y}` : x;
+  noData: "Keine Daten",
+  cannotDraw: "nicht darstellbar",
+  // The state sentences, without their full stop. Mind your language's plural rules.
+  noDataCount: (count, n) => `Keine Daten für ${n(count)} ${count === 1 ? "Punkt" : "Punkte"}`,
+  cannotDrawCount: (count, n) =>
+    `${n(count)} ${count === 1 ? "Punkt ist" : "Punkte sind"} nicht darstellbar`,
+  // `value` is the bare value (or `noData`), `state` says a real value cannot be drawn, and
+  // `share` is a donut segment's percentage: put them in your language's order.
+  mark: ({ series, x, value, state, share, index, count }, n) => {
+    const shown =
+      value === undefined
+        ? x
+        : `${x}: ${value}${state ? `, ${state}` : ""}${share ? ` (${share})` : ""}`;
     const pos = `${n(index + 1)} von ${n(count)}`;
-    return [series, value, pos].filter(Boolean).join(", ");
+    return [series, shown, pos].filter(Boolean).join(", ");
   },
   chartNames: { line: "Liniendiagramm", bar: "Balkendiagramm" },
-  // `name` is already worked out (from chartNames, or a wrapped chart's own name).
-  summary: ({ name, points }, n) => `${name}, ${n(points)} Punkte.`,
+  // `name` is already worked out (from chartNames, or a wrapped chart's own name). `points` is the
+  // points drawn; `missing` and `cannotDraw` count the others, worded by the third argument.
+  summary: ({ name, points, missing = 0, cannotDraw = 0, noData }, n, labels) =>
+    points === 0 && cannotDraw === 0
+      ? `${name}. ${noData}.`
+      : [
+          `${name}, ${n(points)} Punkte.`,
+          missing > 0 && `${labels.noDataCount(missing, n)}.`,
+          cannotDraw > 0 && `${labels.cannotDrawCount(cannotDraw, n)}.`,
+        ]
+          .filter(Boolean)
+          .join(" "),
 };
 
 <LineChart {...props} labels={de} />;
