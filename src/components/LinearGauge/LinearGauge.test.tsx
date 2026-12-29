@@ -59,7 +59,7 @@ describe("LinearGauge", () => {
 describe("LinearGauge value text", () => {
   const meter = () => screen.getByRole("meter");
 
-  it("says the value against the scale, visibly and in aria-valuetext", () => {
+  it("shows only the value visibly, and the scale in aria-valuetext", () => {
     render(<LinearGauge value={60} max={100} title="Score" />);
     expect(meter().getAttribute("aria-valuetext")).toBe("60 of 100");
     expect(screen.getByText("60")).toBeTruthy();

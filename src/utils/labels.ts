@@ -65,13 +65,13 @@ export type SummaryParts = (
   points: number;
   /** How many points have no data (missing); said in the summary when there are any. */
   missing?: number;
-  /** How many points cannot be drawn (a negative donut or radar value); said in the summary when there are any. */
+  /** How many points cannot be drawn (a negative donut or radar value, or a radar value above an author-set `max`); said in the summary when there are any. */
   cannotDraw?: number;
   /** First and last category, or the x range, formatted. */
   x?: [string, string];
   /** Smallest and largest value, formatted. */
   y?: [string, string];
-  /** The value axis's ends, formatted, when the axis doesn't include 0. */
+  /** The value axis's ends, formatted, when the axis doesn't include 0, and on every radar ("0" to its max). */
   yAxis?: [string, string];
   first?: string;
   last?: string;
@@ -105,7 +105,7 @@ export type ChartLabels = {
   selectionCleared: string;
   /** A value that is missing (`null`, `undefined`, `NaN`, `±Infinity`) or a map region without one: in marks, the data table, the summary and the plot. */
   noData: string;
-  /** Follows the real value of a mark that isn't drawn because the chart cannot draw it (a negative donut or radar value): "-20, cannot be drawn". */
+  /** Follows the real value of a mark that isn't drawn because the chart cannot draw it (a negative donut or radar value, or a radar value above an author-set `max`): "-20, cannot be drawn". */
   cannotDraw: string;
   /**
    * The sentence for `count` missing points, without its full stop (the summary adds it, and
@@ -117,8 +117,8 @@ export type ChartLabels = {
   /** The sentence for `count` points that cannot be drawn, without its full stop: "1 point cannot be drawn". */
   cannotDrawCount: (count: number, n: NumberFormat) => string;
   /**
-   * A gauge's value against its scale, visibly and in `aria-valuetext`:
-   * "60 of 100", or "45 on a scale of 20 to 100" when the scale doesn't start at 0.
+   * A gauge's value against its scale, in `aria-valuetext` only (the visible text is the value
+   * alone): "60 of 100", or "45 on a scale of 20 to 100" when the scale doesn't start at 0.
    */
   gaugeValue: (parts: GaugeValueParts, n: NumberFormat) => string;
   /** Map: names of the region and marker groups, and the table's Type column. */
