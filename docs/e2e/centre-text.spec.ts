@@ -1,12 +1,13 @@
-import { DonutChart } from "@eekodigital/raster";
+import { DonutChart, Gauge, Sparkline } from "@eekodigital/raster";
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 /**
- * Text drawn at small sizes: a donut's state text. Real geometry (where text ends), so a
- * browser; the charts are server-rendered at a fixed size, so nothing has to hydrate.
+ * Text and marks drawn at small sizes: a donut's state text, a gauge's value and a sparkline's
+ * single point. Real geometry (where text ends, what is painted), so a browser; the charts are
+ * server-rendered at a fixed size, so nothing has to hydrate.
  */
 
 const css = readFileSync(new URL("../../dist/styles.css", import.meta.url), "utf8");
@@ -127,6 +128,81 @@ test.describe("a donut's state text", () => {
         for (const b of state.lines) expect(overlap(a, b), `${a.text} / ${b.text}`).toBe(false);
       // Said once, not twice.
       await expect(page.locator(".raster-chart__no-data")).toHaveCount(1);
+    });
+  }
+});
+
+test.describe("a gauge's value", () => {
+  for (const size of [60, 80, 100, 120, 160, 200]) {
+    for (const [name, props] of [
+      ["60", { value: 60, max: 100 }],
+      ["100%", { value: 100, max: 100, formatValue: (v: number) => `${v}%` }],
+      ["1,234", { value: 1234, max: 2000 }],
+    ] as const) {
+      test(`"${name}" at ${size}px is inside the ring`, async ({ page }) => {
+        await show(page, createElement(Gauge, { title: "Score", size, ...props }));
+        const { lines, svg } = await textBoxes(page, ".raster-gauge__value");
+        expect(lines.map((l) => l.text)).toEqual([name]);
+        // The ring's inside edge: the default thickness is 10.
+        expect(reach(lines[0], svg)).toBeLessThanOrEqual(size / 2 - 10);
+      });
+    }
+  }
+  // "No data" is seven letters and is not shrunk below 11px, so that it can be read: under 80px
+  // across it runs over the ring (by 9px at 60px), as the stylesheet says it may.
+  for (const size of [80, 100, 120, 160, 200]) {
+    test(`"No data" at ${size}px is inside the ring`, async ({ page }) => {
+      await show(page, createElement(Gauge, { title: "Score", size, value: NaN, max: 100 }));
+      const { lines, svg } = await textBoxes(page, ".raster-gauge__value");
+      expect(lines.map((l) => l.text)).toEqual(["No data"]);
+      expect(reach(lines[0], svg)).toBeLessThanOrEqual(size / 2 - 10);
+    });
+  }
+});
+
+test.describe("a sparkline with one value", () => {
+  test.skip(({ browserName }) => browserName !== "chromium", "pixel check, Chromium only");
+  test.use({ colorScheme: "light", deviceScaleFactor: 1 });
+
+  for (const [name, data] of [
+    ["the only value", [7]],
+    ["one present value among missing ones", [null, null, 7, null]],
+  ] as const) {
+    test(`${name} is painted as a dot`, async ({ page }) => {
+      await show(
+        page,
+        createElement(Sparkline, { title: "Views", data: [...data], width: 100, color: "#c00" }),
+      );
+      const box = (await page.locator(".raster-sparkline").boundingBox())!;
+      expect(box.width).toBe(100);
+      const shot = await page.screenshot({ clip: box });
+      const dot = await page.evaluate(async (png) => {
+        const bitmap = await createImageBitmap(
+          await (await fetch(`data:image/png;base64,${png}`)).blob(),
+        );
+        const ctx = new OffscreenCanvas(bitmap.width, bitmap.height).getContext("2d")!;
+        ctx.drawImage(bitmap, 0, 0);
+        const { data: px, width } = ctx.getImageData(0, 0, bitmap.width, bitmap.height);
+        // Pixels that are the line's red, not the white page.
+        const xs: number[] = [];
+        const ys: number[] = [];
+        for (let i = 0; i < px.length; i += 4)
+          if (px[i] > 150 && px[i + 1] < 100 && px[i + 2] < 100) {
+            xs.push((i / 4) % width);
+            ys.push(Math.floor(i / 4 / width));
+          }
+        return {
+          count: xs.length,
+          width: xs.length ? Math.max(...xs) - Math.min(...xs) + 1 : 0,
+          height: ys.length ? Math.max(...ys) - Math.min(...ys) + 1 : 0,
+        };
+      }, shot.toString("base64"));
+      // A round dot about 4px across, not a line and not nothing.
+      expect(dot.count).toBeGreaterThanOrEqual(6);
+      expect(dot.width).toBeGreaterThanOrEqual(3);
+      expect(dot.width).toBeLessThanOrEqual(6);
+      expect(dot.height).toBeGreaterThanOrEqual(3);
+      expect(dot.height).toBeLessThanOrEqual(6);
     });
   }
 });

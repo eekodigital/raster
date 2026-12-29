@@ -100,3 +100,49 @@ describe("Sparkline missing values (#186)", () => {
     }
   });
 });
+
+describe("Sparkline with no values, or one", () => {
+  const dot = (root: Element) => root.querySelector("line.raster-sparkline__line")!;
+  const at = (el: Element, name: string) => Number(el.getAttribute(name));
+
+  it("is still there with no values: its box at the size given, and its summary", () => {
+    for (const data of [[], [null]]) {
+      const root = serverRender(<Sparkline title="Views" data={data} width={80} height={20} />);
+      const box = root.querySelector<HTMLElement>(".raster-sparkline")!;
+      expect(box.style.width).toBe("80px");
+      expect(box.style.height).toBe("20px");
+      expect(box.querySelector("svg")?.getAttribute("viewBox")).toBe("0 0 80 20");
+      expect(summaryText(root)).toBe("Views: Sparkline. No data.");
+    }
+  });
+
+  it("draws one value as a round dot in the middle of the box, whatever the value", () => {
+    for (const value of [7, 0, -3, 1e12, 0.001]) {
+      const root = serverRender(<Sparkline title="V" data={[value]} width={80} height={20} />);
+      expect(sound(root), `${value}`).toEqual([]);
+      const el = dot(root);
+      // A line of no length: its round caps (the stylesheet's) make it a dot.
+      expect([at(el, "x1"), at(el, "y1")]).toEqual([at(el, "x2"), at(el, "y2")]);
+      expect(at(el, "x1")).toBe(40);
+      expect(at(el, "y1")).toBeGreaterThanOrEqual(2);
+      expect(at(el, "y1")).toBeLessThanOrEqual(18);
+      // Thicker than the line, so that it can be seen.
+      expect(el.getAttribute("style")).toContain("stroke-width:4");
+      expect(root.querySelector("polyline, .raster-sparkline__area")).toBeNull();
+    }
+  });
+
+  it("draws a lone value among missing ones where it falls along the line", () => {
+    const root = serverRender(
+      <Sparkline title="V" data={[null, null, 7, null]} width={100} fill />,
+    );
+    // The third of four places, within the 2px padding: 2 + 2/3 of 96.
+    expect(at(dot(root), "x1")).toBe(66);
+    expect(root.querySelectorAll("line.raster-sparkline__line")).toHaveLength(1);
+    // One point has no area under it.
+    expect(root.querySelector(".raster-sparkline__area")).toBeNull();
+    expect(summaryText(root)).toBe(
+      "V: Sparkline, 1 point. No data for 3 points. Values from 7 to 7. First 7, last 7.",
+    );
+  });
+});
