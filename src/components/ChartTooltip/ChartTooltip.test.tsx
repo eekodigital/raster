@@ -86,6 +86,37 @@ describe("ChartTooltip", () => {
       expect(tip.hasAttribute("data-gap")).toBe(false);
     });
 
+    describe("a click on it", () => {
+      /** A button under the tooltip's middle, as a mark would be, and what the click reaches. */
+      function over(props: Partial<React.ComponentProps<typeof ChartTooltip>>) {
+        const onClick = vi.fn();
+        const tip = measured(props);
+        const mark = document.createElement("button");
+        tip.parentElement!.append(mark);
+        mark.addEventListener("click", onClick);
+        // Under the pointer wherever the tooltip does not take it.
+        document.elementFromPoint = vi.fn(() => (tip.style.pointerEvents === "none" ? mark : tip));
+        return { tip, onClick };
+      }
+
+      it("reaches the mark beneath it when it lies over the mark", () => {
+        // No room above or below: at the top of the chart, over the mark.
+        const { tip, onClick } = over({ y: 10, yBelow: undefined });
+        expect(tip.hasAttribute("data-gap")).toBe(false);
+        fireEvent.click(tip, { clientX: 5, clientY: 7 });
+        expect(onClick).toHaveBeenCalledTimes(1);
+        expect(onClick.mock.calls[0][0]).toMatchObject({ clientX: 5, clientY: 7 });
+        // It takes the pointer again afterwards, for hover.
+        expect(tip.style.pointerEvents).toBe("");
+      });
+
+      it("is its own when it sits clear of its mark", () => {
+        const { tip, onClick } = over({});
+        fireEvent.click(tip);
+        expect(onClick).not.toHaveBeenCalled();
+      });
+    });
+
     it("says which of its edges faces a mark it sits beside, for the bridge across the gap", () => {
       const tip = measured({ beside: { left: 92, right: 148, y: 100 }, bridge: true });
       expect(tip.style.left).toBe("148px");

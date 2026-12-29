@@ -190,6 +190,8 @@ export function ChartTooltip({
     if (tip.width)
       setAt(placeTooltip({ x, y, yBelow, beside }, tip.width, tip.height, room.width, room.height));
   }, [x, y, yBelow, beside, content, isActive]);
+  // Over its mark, it takes the click meant for the mark: passes it on (see `onClick` below).
+  const overMark = isActive && !!at && !at.gap;
   return (
     <div
       ref={ref}
@@ -205,8 +207,36 @@ export function ChartTooltip({
       }
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
+      onClick={overMark ? passClickOn : undefined}
     >
       {content}
     </div>
+  );
+}
+
+/**
+ * A click on a tooltip that lies over its mark is meant for what is under it: the mark (so
+ * `onMarkClick` and selection fire as if it had been clicked), or another mark or the plot. Only
+ * the click is passed on; the pointer still rests on the tooltip, which keeps it hoverable (WCAG
+ * 1.4.13). The tooltip steps out of the way for the one lookup.
+ */
+function passClickOn(e: React.MouseEvent<HTMLDivElement>) {
+  const tip = e.currentTarget;
+  tip.style.pointerEvents = "none";
+  const under = document.elementFromPoint(e.clientX, e.clientY);
+  tip.style.pointerEvents = "";
+  if (!under || tip.contains(under)) return;
+  e.stopPropagation();
+  under.dispatchEvent(
+    new MouseEvent("click", {
+      bubbles: true,
+      cancelable: true,
+      clientX: e.clientX,
+      clientY: e.clientY,
+      ctrlKey: e.ctrlKey,
+      shiftKey: e.shiftKey,
+      altKey: e.altKey,
+      metaKey: e.metaKey,
+    }),
   );
 }
