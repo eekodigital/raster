@@ -223,7 +223,7 @@ export function RadarChart({
         const labelPos = polarToCartesian(c, c, radius + 8, i, count);
         const [x, y] = [cos(i), Math.sin((Math.PI * 2 * i) / count - Math.PI / 2)];
         return (
-          <g key={axis}>
+          <g key={i}>
             <line x1={c} y1={c} x2={end.x} y2={end.y} className="raster-chart__axis" />
             <text
               x={labelPos.x}
