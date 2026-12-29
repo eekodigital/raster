@@ -319,6 +319,7 @@ Not obviously small, or needing a new string or design:
 4. Stacked series with a missing value: designed with the stacked chart in phase two, so the layers no longer fall (decision 8). Until then it's a documented exception.
 5. The map marker's blank table cell goes with the table; no change before then.
 6. Verbosity of names: the series name leads every mark's name though the group label already announces it, and the part that changes comes last. `mark` is shipped, so 4.2 can't change this; consider putting the changing part first, or dropping the series where the group says it.
+7. Strings still joined in a component, with no label function, so a translator can't reorder them: the RadarChart table cell `{value}, {cannotDraw}` (`-20, cannot be drawn`), and the name of a gauge that isn't a meter, `{title}: {value}` (or `{title}: No data`), in Gauge and LinearGauge. None of the existing keys fits (`mark` adds a place, `referenceLine` is for reference lines), and a new public key can't be added in a 4.x minor without being settled first, so 4.2 leaves them. In 5.0 the table goes, and one label function for a titled value (`{title}: {value}`) covers the gauge names.
 
 ## Decisions
 
