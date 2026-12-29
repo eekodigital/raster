@@ -26,7 +26,7 @@ describe("RadarChart structure", () => {
     const { container } = render(<RadarChart axes={AXES} series={SERIES} title="Specs" />);
     const figure = screen.getByRole("figure", { name: "Specs" });
     expect(document.getElementById(figure.getAttribute("aria-describedby")!)?.textContent).toBe(
-      "Radar chart, 2 series, 6 points. Speed to Range. Values from 1 to 5.",
+      "Radar chart, 2 series, 6 points. Speed to Range. Values from 1 to 5. Value axis from 0 to 5.",
     );
     expect(container.querySelector("svg")?.getAttribute("role")).toBe("group");
     screen.getByRole("group", { name: "Alpha, 3 points" });
@@ -325,7 +325,7 @@ describe("RadarChart missing values (#186)", () => {
 
   it("summarises present values and says how many are missing", () => {
     expect(summaryText(draw(NaN))).toBe(
-      "Radar chart, 2 points. No data for 1 point. a to c. Values from 5 to 8.",
+      "Radar chart, 2 points. No data for 1 point. a to c. Values from 5 to 8. Value axis from 0 to 8.",
     );
   });
 
@@ -385,7 +385,7 @@ describe("RadarChart negative values (#226)", () => {
 
   it("says how many values aren't shown in the summary, apart from missing ones", () => {
     expect(summaryText(root())).toBe(
-      "Radar chart, 2 points. 1 point cannot be drawn. a to c. Values from 30 to 50.",
+      "Radar chart, 2 points. 1 point cannot be drawn. a to c. Values from 30 to 50. Value axis from 0 to 50.",
     );
     const both = serverRender(
       <RadarChart
@@ -524,5 +524,92 @@ describe("RadarChart duplicate series names (#227)", () => {
     } finally {
       error.mockRestore();
     }
+  });
+});
+
+describe("RadarChart values above an author's max", () => {
+  const draw = () =>
+    serverRender(
+      <RadarChart
+        title="T"
+        axes={["a", "b", "c"]}
+        series={[{ name: "s", data: [5, 14, 3] }]}
+        max={10}
+      />,
+    );
+
+  it("draws no point and breaks the outline at its axis", () => {
+    const r = draw();
+    expect(r.querySelectorAll(".raster-radar__point")).toHaveLength(2);
+    expect(r.querySelector("polygon.raster-radar__line")).toBeNull();
+    expect(r.querySelectorAll(".raster-missing")).toHaveLength(1);
+    expect(drawnAsNamed(r)).toEqual([]);
+    expect(sound(r)).toEqual([]);
+  });
+
+  it("names it with its real value and cannot be drawn, in the stop and the table", () => {
+    const r = draw();
+    expect(markNames(r)[1]).toBe("s, b: 14, cannot be drawn, 2 of 3");
+    expect(tableRows(r)[1]).toEqual(["b", "14, cannot be drawn"]);
+  });
+
+  it("counts it as cannot be drawn, and says the scale", () => {
+    expect(summaryText(draw())).toBe(
+      "Radar chart, 2 points. 1 point cannot be drawn. a to c. Values from 3 to 5. Value axis from 0 to 10.",
+    );
+  });
+
+  it("warns in development, naming the datum and the scale", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      draw();
+      expect(warn).toHaveBeenCalledWith(
+        '[raster] RadarChart: "s", "b" is 14; the scale ends at 10, so it is not drawn.',
+      );
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it("keeps a value equal to max", () => {
+    const r = serverRender(
+      <RadarChart title="T" axes={["a", "b"]} series={[{ name: "s", data: [10, 4] }]} max={10} />,
+    );
+    expect(r.querySelectorAll(".raster-radar__point")).toHaveLength(2);
+    expect(summaryText(r)).toContain("Value axis from 0 to 10.");
+    expect(summaryText(r)).not.toContain("cannot be drawn");
+  });
+
+  it("says what cannot be drawn, not No data, when every value is above max", () => {
+    const r = serverRender(
+      <RadarChart title="T" axes={["a", "b"]} series={[{ name: "s", data: [14, 20] }]} max={10} />,
+    );
+    expect(r.querySelector(".raster-chart__no-data")?.textContent).toBe(
+      "2 points cannot be drawn.",
+    );
+    expect(summaryText(r)).toBe("Radar chart. 2 points cannot be drawn.");
+  });
+
+  it("says the scale of an automatic max too, formatted by formatValue and the locale", () => {
+    const auto = serverRender(
+      <RadarChart title="T" axes={["a", "b"]} series={[{ name: "s", data: [1200, 400] }]} />,
+    );
+    expect(summaryText(auto)).toContain("Value axis from 0 to 1,200.");
+    const custom = serverRender(
+      <RadarChart
+        title="T"
+        axes={["a", "b"]}
+        series={[{ name: "s", data: [1, 2] }]}
+        formatValue={(v) => `${v}%`}
+      />,
+    );
+    expect(summaryText(custom)).toContain("Value axis from 0% to 2%.");
+  });
+
+  it("leaves the scale out when nothing is drawn", () => {
+    const r = serverRender(
+      <RadarChart title="T" axes={["a", "b"]} series={[{ name: "s", data: [null, null] }]} />,
+    );
+    expect(summaryText(r)).toBe("Radar chart. No data.");
   });
 });

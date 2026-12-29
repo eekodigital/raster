@@ -23,7 +23,7 @@ export type RadarSeries = {
    * `±Infinity`) breaks the outline at its axis, draws no point and reads
    * "No data"; values beyond the axes are ignored. A negative value is invalid:
    * it is treated like a missing one, but reads its real value and "cannot be drawn",
-   * with a warning in development.
+   * with a warning in development; so is a value above `max`.
    */
   data: (number | null)[];
   color?: string;
@@ -42,7 +42,9 @@ export type RadarChartProps = ChartFrameOptions & {
   /**
    * The value at the outer ring; the centre is 0. Must be above 0, otherwise
    * it is ignored with a warning in development. Default: the largest value
-   * (at least 1; negative values don't count).
+   * (at least 1; negative values don't count). A value above `max` cannot be
+   * drawn: like a negative one, it draws nothing and reads its real value and
+   * "cannot be drawn". The summary gives the scale ("Value axis from 0 to 10.").
    */
   max?: number;
   /** Fixed diameter in px. Omit to fill the container's width. */
@@ -100,9 +102,10 @@ export function RadarChart({
   const given = series.map((s) =>
     normalise(s.data as Maybe[], count, `RadarChart series "${s.name}"`, "axes"),
   );
-  // A negative value is invalid: it is treated as missing (nothing drawn) but keeps its real
-  // value, which its name and the table give with "cannot be drawn". `data` is what is drawn.
-  const data = given.map((row, si) =>
+  // A value the chart cannot draw (negative, or above an author's `max`) is treated as missing
+  // (nothing drawn) but keeps its real value, which its name and the table give with
+  // "cannot be drawn". `data` is what is drawn.
+  const nonNegative = given.map((row, si) =>
     row.map((v, i) => {
       if (v === null || v >= 0) return v;
       warnDev(
@@ -111,15 +114,24 @@ export function RadarChart({
       return null;
     }),
   );
-  const hidden = (si: number, i: number) => given[si][i] !== null && data[si][i] === null;
-  const present = presentOf(data.flat());
-  const cannotDraw = presentOf(given.flat()).length - present.length;
   // The scale runs from the centre (0) to `max`; a `max` that can't be a scale is ignored.
-  const auto = Math.max(...present, 1);
+  const auto = Math.max(...presentOf(nonNegative.flat()), 1);
   const validMax = maxProp !== undefined && Number.isFinite(maxProp) && maxProp > 0;
   if (maxProp !== undefined && !validMax)
     warnDev(`RadarChart: max is ${maxProp}; it must be a number above 0, so ${auto} is used.`);
   const maxVal = validMax ? maxProp : auto;
+  const data = nonNegative.map((row, si) =>
+    row.map((v, i) => {
+      if (v === null || v <= maxVal) return v;
+      warnDev(
+        `RadarChart: "${series[si].name}", "${axes[i]}" is ${v}; the scale ends at ${maxVal}, so it is not drawn.`,
+      );
+      return null;
+    }),
+  );
+  const hidden = (si: number, i: number) => given[si][i] !== null && data[si][i] === null;
+  const present = presentOf(data.flat());
+  const cannotDraw = presentOf(given.flat()).length - present.length;
 
   const cellOf = (si: number, i: number) =>
     hidden(si, i)
@@ -155,6 +167,8 @@ export function RadarChart({
     cannotDraw,
     x: count ? [axes[0], axes[count - 1]] : undefined,
     y: range ? [format(range[0]), format(range[1])] : undefined,
+    // The scale is part of what the chart says: with no visible numbers, a value's place on it is its only meaning.
+    yAxis: present.length > 0 ? [format(0), format(maxVal)] : undefined,
   });
 
   const gridLevels = Array.from({ length: levels }, (_, i) => ((i + 1) / levels) * radius);
