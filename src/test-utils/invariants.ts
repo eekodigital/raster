@@ -146,6 +146,8 @@ export function markerCentre(d: string): Pt {
 const shift = (p: Pt, o: Pt): Pt => ({ x: p.x + o.x, y: p.y + o.y });
 
 const MARKERS = ".raster-line__point, .raster-scatter__point, .raster-radar__point";
+const LINES =
+  ".raster-line__line, .raster-line__area, path.raster-radar__line, path.raster-radar__area";
 
 /** The plot area in SVG coordinates: the box the axis and grid lines span, or the radar's web, or a sparkline's box. */
 export function plotBox(root: Element): Box | null {
@@ -206,10 +208,57 @@ export function at(el: Element, attr: string, axis: "x" | "y"): number {
   return num(el, attr) + offset(el)[axis];
 }
 
+/**
+ * I3 for charts with no axes (donut, map): everything drawn lies inside the SVG's viewBox, to
+ * within `tolerance`. Fails when there is no chart SVG to check against.
+ */
+export function insideViewBox(root: Element, tolerance = 1): string[] {
+  const svg = root.querySelector("svg[data-raster-chart]");
+  const vb = svg?.getAttribute("viewBox")?.split(" ").map(Number);
+  if (!svg || !vb || vb.length !== 4 || vb.some((v) => !Number.isFinite(v)))
+    return ["I3: no chart SVG with a viewBox"];
+  const [w, h] = [vb[2], vb[3]];
+  const out: string[] = [];
+  const inside = (el: Element, p: Pt, what: string) => {
+    if (!(p.x >= -tolerance && p.x <= w + tolerance && p.y >= -tolerance && p.y <= h + tolerance))
+      out.push(
+        `I3: ${who(el)} ${what} (${round(p.x)}, ${round(p.y)}) is outside the ${w}×${h} chart`,
+      );
+  };
+  for (const el of svg.querySelectorAll("path.raster-geo__region")) {
+    for (const p of pathPoints(el.getAttribute("d") ?? "")) inside(el, p, "passes through");
+  }
+  for (const el of svg.querySelectorAll("circle.raster-geo__marker")) {
+    const r = num(el, "r");
+    for (const [dx, dy] of [
+      [-r, 0],
+      [r, 0],
+      [0, -r],
+      [0, r],
+    ])
+      inside(el, { x: num(el, "cx") + dx, y: num(el, "cy") + dy }, "edge");
+  }
+  // A donut segment is a stroked arc "M x y A r r 0 large 1 x y": its band must fit the chart.
+  for (const el of svg.querySelectorAll("path.raster-donut__segment")) {
+    const arc = /^M\s*(\S+)\s+(\S+)\s*A\s*(\S+)/.exec(el.getAttribute("d") ?? "");
+    if (!arc) continue;
+    const reach = Number(arc[3]) + num(el, "stroke-width") / 2;
+    inside(el, { x: w / 2 - reach, y: h / 2 }, "outer edge");
+    inside(el, { x: w / 2 + reach, y: h / 2 }, "outer edge");
+    for (const p of [{ x: Number(arc[1]), y: Number(arc[2]) }]) inside(el, p, "start");
+  }
+  return out;
+}
+
 /** I3: every bar, marker, line and area is inside the plot, to within 1 px. */
 export function insidePlot(root: Element, tolerance = 1): string[] {
   const box = plotBox(root);
-  if (!box) return [];
+  if (!box) {
+    // No plot to hold them is a failure when there is anything to hold; a chart with no marks passes.
+    return root.querySelector(`rect.raster-bar__bar, ${MARKERS}, ${LINES}`)
+      ? ["I3: marks are drawn but there is no plot (axis or grid lines) to check them against"]
+      : [];
+  }
   const out: string[] = [];
   const check = (el: Element, p: Pt, what: string) => {
     if (
@@ -229,9 +278,7 @@ export function insidePlot(root: Element, tolerance = 1): string[] {
   for (const el of root.querySelectorAll(MARKERS)) {
     check(el, shift(markerCentre(el.getAttribute("d") ?? ""), offset(el)), "centre");
   }
-  for (const el of root.querySelectorAll(
-    ".raster-line__line, .raster-line__area, path.raster-radar__line, path.raster-radar__area",
-  )) {
+  for (const el of root.querySelectorAll(LINES)) {
     const o = offset(el);
     // One violation per path is enough to read.
     const bad = pathPoints(el.getAttribute("d") ?? "")
@@ -352,46 +399,121 @@ export function ticksSound(root: Element, cover?: [number, number]): string[] {
   return [...new Set(out)];
 }
 
+type Mark = { el: Element; series: number; index: number; value: number; x: string };
+
+/** The marks matching `selector` whose names give a number, with their series (from `data-series`) and place. */
+function numericMarks(root: Element, selector: string): Mark[] {
+  return [...root.querySelectorAll(selector)].flatMap((el) => {
+    const parts = nameParts(el.getAttribute("aria-label") ?? "");
+    const value = parseNumber(parts?.value ?? "");
+    if (!parts || !Number.isFinite(value)) return [];
+    const series = Number(el.closest("[data-series]")?.getAttribute("data-series") ?? 1) - 1;
+    return [{ el, series, index: parts.index, value, x: parts.x }];
+  });
+}
+
+/** The x axis of a scatter chart, read from its tick labels (numbers along the bottom). */
+function horizontalAxis(root: Element) {
+  const ticks = [...root.querySelectorAll("svg text.raster-chart__tick[y]:not([transform])")]
+    .map((t) => ({ value: parseNumber(t.textContent ?? ""), pos: num(t, "x") + offset(t).x }))
+    .filter((t) => Number.isFinite(t.value));
+  if (ticks.length < 2) return null;
+  const [a, b] = [ticks[0], ticks[ticks.length - 1]];
+  return (v: number) => a.pos + ((v - a.value) / (b.value - a.value)) * (b.pos - a.pos);
+}
+
 /**
  * I4 and I6: every mark with a numeric name is drawn where that value puts it.
- * Bars run from 0 to their value (stacked: their length matches it), points
- * sit at their value, and radar points lie on their own axis at one scale.
+ * Bars run from where the stack so far ends (0, unless `stacked`) to their value, points
+ * sit at their value (a stacked line's at the running sum), scatter points are at their x,
+ * marks are evenly spaced along their category axis, and radar points lie on their own axis at
+ * one scale. With `marks`, at least that many marks must have been checked, so a check that
+ * quietly skips everything fails.
  */
-export function drawnAsNamed(root: Element, { stacked = false } = {}): string[] {
+export function drawnAsNamed(
+  root: Element,
+  { stacked = false, marks }: { stacked?: boolean; marks?: number } = {},
+): string[] {
   const out: string[] = [];
   const axis = valueAxis(root);
   const tol = 1;
+  let checked = 0;
 
-  for (const el of root.querySelectorAll("rect.raster-bar__bar")) {
-    const v = parseNumber(nameParts(el.getAttribute("aria-label") ?? "")?.value ?? "");
-    if (!Number.isFinite(v) || !axis) continue;
-    const o = offset(el);
-    const vertical = axis.orientation === "vertical";
-    const start = vertical ? num(el, "y") + o.y : num(el, "x") + o.x;
-    const end = start + num(el, vertical ? "height" : "width");
-    const [zero, at] = [axis.posOf(0), axis.posOf(v)];
-    if (stacked) {
-      if (Math.abs(Math.abs(end - start) - Math.abs(at - zero)) > tol)
+  /** Marks of one kind sit evenly along the category axis: `at` is each one's place on it. */
+  const evenly = (group: Mark[], at: (m: Mark) => number) => {
+    const sorted = group.toSorted((p, q) => p.index - q.index);
+    const [first, last] = [sorted[0], sorted.at(-1)!];
+    if (!first || last.index === first.index) return;
+    const step = (at(last) - at(first)) / (last.index - first.index);
+    for (const m of sorted) {
+      const want = at(first) + (m.index - first.index) * step;
+      if (Math.abs(at(m) - want) > tol)
         out.push(
-          `I4: ${who(el)} is ${round(Math.abs(end - start))} px long; ${v} is ${round(Math.abs(at - zero))} px`,
+          `I4: ${who(m.el)} is at ${round(at(m))} along its axis; evenly spaced it would be at ${round(want)}`,
         );
-    } else {
-      const want = [zero, at].sort((p, q) => p - q);
+    }
+  };
+  /** The running total of the marks of the same place and sign (`bySign`) before `m`'s series. */
+  const before = (m: Mark, all: Mark[], bySign: boolean) =>
+    all
+      .filter(
+        (o) =>
+          o.index === m.index &&
+          o.series < m.series &&
+          (!bySign || (m.value < 0 ? o.value < 0 : o.value >= 0)),
+      )
+      .reduce((total, o) => total + o.value, 0);
+
+  const barMarks = numericMarks(root, "rect.raster-bar__bar");
+  if (axis) {
+    const vertical = axis.orientation === "vertical";
+    for (const m of barMarks) {
+      checked++;
+      const o = offset(m.el);
+      const start = vertical ? num(m.el, "y") + o.y : num(m.el, "x") + o.x;
+      const end = start + num(m.el, vertical ? "height" : "width");
+      const from = stacked ? before(m, barMarks, true) : 0;
+      const want = [axis.posOf(from), axis.posOf(from + m.value)].sort((p, q) => p - q);
       const got = [start, end].sort((p, q) => p - q);
       if (Math.abs(want[0] - got[0]) > tol || Math.abs(want[1] - got[1]) > tol)
         out.push(
-          `I4: ${who(el)} spans ${round(got[0])}–${round(got[1])}; 0 to ${v} is ${round(want[0])}–${round(want[1])}`,
+          `I4: ${who(m.el)} spans ${round(got[0])}–${round(got[1])}; ${from} to ${round(from + m.value)} is ${round(want[0])}–${round(want[1])}`,
         );
     }
-  }
+    // Along the category axis: a stack's bars share a place; otherwise each series is evenly spaced.
+    const along = (m: Mark) =>
+      vertical ? num(m.el, "x") + offset(m.el).x : num(m.el, "y") + offset(m.el).y;
+    if (stacked) evenly(barMarks, along);
+    else
+      for (const sn of new Set(barMarks.map((m) => m.series)))
+        evenly(
+          barMarks.filter((m) => m.series === sn),
+          along,
+        );
 
-  if (axis && !stacked) {
-    for (const el of root.querySelectorAll(".raster-line__point, .raster-scatter__point")) {
-      const v = parseNumber(nameParts(el.getAttribute("aria-label") ?? "")?.value ?? "");
-      if (!Number.isFinite(v)) continue;
-      const y = shift(markerCentre(el.getAttribute("d") ?? ""), offset(el)).y;
-      if (Math.abs(y - axis.posOf(v)) > tol)
-        out.push(`I4: ${who(el)} is drawn at y=${round(y)}; ${v} is at y=${round(axis.posOf(v))}`);
+    const points = numericMarks(root, ".raster-line__point, .raster-scatter__point");
+    for (const m of points) {
+      checked++;
+      const y = shift(markerCentre(m.el.getAttribute("d") ?? ""), offset(m.el)).y;
+      // A stacked line's points sit at the running sum of the series up to and including theirs.
+      const value = stacked ? before(m, points, false) + m.value : m.value;
+      if (Math.abs(y - axis.posOf(value)) > tol)
+        out.push(
+          `I4: ${who(m.el)} is drawn at y=${round(y)}; ${value} is at y=${round(axis.posOf(value))}`,
+        );
+    }
+    const centre = (m: Mark) => shift(markerCentre(m.el.getAttribute("d") ?? ""), offset(m.el)).x;
+    const dots = points.filter((m) => m.el.classList.contains("raster-line__point"));
+    evenly(dots, centre);
+    // A scatter point is at its x (named in its mark), wherever it falls in the order.
+    const across = horizontalAxis(root);
+    for (const m of points.filter((p) => p.el.classList.contains("raster-scatter__point"))) {
+      const x = parseNumber(m.x);
+      if (!across || !Number.isFinite(x)) continue;
+      if (Math.abs(centre(m) - across(x)) > tol)
+        out.push(
+          `I4: ${who(m.el)} is drawn at x=${round(centre(m))}; ${x} is at x=${round(across(x))}`,
+        );
     }
   }
 
@@ -406,6 +528,7 @@ export function drawnAsNamed(root: Element, { stacked = false } = {}): string[] 
       const parts = nameParts(el.getAttribute("aria-label") ?? "");
       const v = parseNumber(parts?.value ?? "");
       if (!parts || !Number.isFinite(v)) continue;
+      checked++;
       const p = markerCentre(el.getAttribute("d") ?? "");
       const r = Math.hypot(p.x - c.x, p.y - c.y);
       if (v <= 0) {
@@ -425,6 +548,8 @@ export function drawnAsNamed(root: Element, { stacked = false } = {}): string[] 
         );
     }
   }
+  if (marks !== undefined && checked < marks)
+    out.push(`I4: only ${checked} of ${marks} marks were checked against their names`);
   return out;
 }
 

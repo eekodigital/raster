@@ -32,6 +32,7 @@ import type { GaugeFixture, ValuesFixture } from "./test-utils/fixtures.js";
 import {
   drawnAsNamed,
   insidePlot,
+  insideViewBox,
   missingLabelsClear,
   markNames,
   nameParts,
@@ -145,7 +146,9 @@ function categoryChecks(
     sound: () => sound(root),
     plot: () => insidePlot(root),
     labels: () => missingLabelsClear(root),
-    ...(drawn && { drawn: () => drawnAsNamed(root, { stacked }) }),
+    ...(drawn && {
+      drawn: () => drawnAsNamed(root, { stacked, marks: all.filter((v) => v !== null).length }),
+    }),
     table: () =>
       tableAgrees(
         root,
@@ -307,7 +310,7 @@ const MODES: Record<string, Mode> = {
       const values = over(f);
       return {
         sound: () => sound(root),
-        plot: () => insidePlot(root),
+        plot: () => insideViewBox(root),
         table: () =>
           tableAgrees(
             root,
@@ -348,7 +351,7 @@ function scatterChecks(root: HTMLElement, f: ValuesFixture, axis: "x" | "y"): Ch
   return {
     sound: () => sound(root),
     plot: () => insidePlot(root),
-    drawn: () => drawnAsNamed(root),
+    drawn: () => drawnAsNamed(root, { marks: complete.filter((v) => v !== null).length }),
     table: () =>
       tableAgrees(
         root,
@@ -389,6 +392,7 @@ function donutChecks(root: HTMLElement, f: ValuesFixture): Checks {
   };
   return {
     sound: () => sound(root),
+    plot: () => insideViewBox(root),
     drawn: shares,
     table: () =>
       tableRows(root).flatMap((row, i) =>
