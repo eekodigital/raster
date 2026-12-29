@@ -25,12 +25,19 @@ function intl(locale: string, options: Intl.NumberFormatOptions): Intl.NumberFor
   return f;
 }
 
-/** `f.format(v)`, with a negative's hyphen-minus swapped for U+2212 when `minus` is set. */
+/**
+ * `f.format(v)`, with a negative's sign made U+2212 (`minus`) or the ASCII hyphen-minus (not
+ * `minus`: Intl writes U+2212 itself in some locales, such as sv, nb and fa). A negative that
+ * rounds to zero reads as plain zero, never "-0".
+ */
 function write(f: Intl.NumberFormat, v: number, minus: boolean): string {
-  if (!minus || !(v < 0)) return f.format(v);
+  if (!(v < 0)) return f.format(v);
+  if (f.format(-v) === f.format(0)) return f.format(0);
   return f
     .formatToParts(v)
-    .map((p) => (p.type === "minusSign" ? p.value.replace("-", MINUS) : p.value))
+    .map((p) =>
+      p.type === "minusSign" ? p.value.replace(minus ? "-" : MINUS, minus ? MINUS : "-") : p.value,
+    )
     .join("");
 }
 
@@ -58,14 +65,14 @@ export function plainNumberFormatter(locale: string): NumberFormat {
   return f;
 }
 
-/** The fewest decimals (up to 20) at which every tick is written exactly. */
+/** The fewest decimals (up to 100, the most Intl and `toFixed` allow) at which every tick is written exactly. */
 function decimalsFor(values: number[]): number {
   const sorted = [...new Set(values.filter(Number.isFinite))].sort((a, b) => a - b);
   let step = Math.max(0, ...sorted.map(Math.abs)) || 1;
   for (let i = 1; i < sorted.length; i++) step = Math.min(step, sorted[i]! - sorted[i - 1]!);
-  for (let d = 0; d < 20; d++)
+  for (let d = 0; d < 100; d++)
     if (sorted.every((t) => Math.abs(Number(t.toFixed(d)) - t) <= step * 1e-9)) return d;
-  return 20;
+  return 100;
 }
 
 /**

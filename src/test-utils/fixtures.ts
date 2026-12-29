@@ -137,7 +137,7 @@ export function longValues(count: number): number[] {
 }
 
 /** Locales whose numbers read differently: grouping, decimal mark, digits, minus sign. */
-export const LOCALES = ["en", "de", "ar-EG", "ja"] as const;
+export const LOCALES = ["en", "de", "ar-EG", "ja", "fa", "sv"] as const;
 
 /** Gauge inputs, ordinary and awkward (#222). */
 export type GaugeFixture = { value: number; min?: number; max: number };

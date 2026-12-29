@@ -2,6 +2,7 @@ import * as fc from "fast-check";
 import { describe, expect, it } from "vite-plus/test";
 import { RUNS } from "../test-utils/property.js";
 import { LOCALES } from "../test-utils/fixtures.js";
+import { ticks } from "./chart-math.js";
 import {
   numberFormatter,
   plainNumberFormatter,
@@ -130,6 +131,66 @@ describe("tick labels", () => {
       ),
       RUNS,
     );
+  });
+});
+
+describe("tick labels at any scale", () => {
+  it("reads no tick alike, and none but zero as 0, for spans from 1e-30 to 1e6", async () => {
+    await fc.assert(
+      fc.property(
+        fc.integer({ min: -30, max: 6 }),
+        fc.constantFrom(1, 2, 5),
+        fc.integer({ min: -5, max: 5 }),
+        fc.constantFrom(...LOCALES),
+        (exp, mult, start, locale) => {
+          const step = mult * 10 ** exp;
+          const lo = start * step;
+          const values = ticks(lo, lo + 5 * step, 5);
+          const f = tickFormatter(locale, values);
+          const zero = new Intl.NumberFormat(locale).format(0);
+          expect(new Set(values.map(f)).size).toBe(values.length);
+          for (const v of values) {
+            const digits = f(v).match(/\p{Nd}/gu) ?? [];
+            expect(
+              digits.some((d) => d !== zero),
+              `${v} read ${f(v)}`,
+            ).toBe(v !== 0);
+          }
+        },
+      ),
+      RUNS,
+    );
+  });
+
+  it("writes 1e-30 in full, not as 0", () => {
+    expect(tickFormatter("en", [1e-30, 2e-30])(2e-30)).toBe(`0.${"0".repeat(29)}2`);
+  });
+
+  it("never writes a negative that rounds to zero as -0", () => {
+    const f = tickFormatter("en", [-1e-120, 0, 1e-120]);
+    expect(f(-1e-120)).not.toMatch(/^[-\u2212]0$/);
+    expect(plainNumberFormatter("en")(-1e-320)).not.toBe("-0");
+  });
+});
+
+describe("the plain format", () => {
+  it("uses the ASCII hyphen-minus in every locale", async () => {
+    await fc.assert(
+      fc.property(
+        fc.double({ min: -1e12, max: -1e-9, noNaN: true }),
+        fc.constantFrom(...LOCALES),
+        (v, locale) => {
+          const text = plainNumberFormatter(locale)(v);
+          expect(text).not.toContain(MINUS);
+          expect(text).toContain("-");
+        },
+      ),
+      RUNS,
+    );
+  });
+  it("writes -5 with a hyphen in sv, nb and fa", () => {
+    for (const l of ["sv", "nb", "fa"]) expect(plainNumberFormatter(l)(-5)).toContain("-");
+    expect(plainNumberFormatter("sv")(-5)).not.toContain(MINUS);
   });
 });
 
