@@ -121,3 +121,27 @@ describe("GeoChart colours (#196, WCAG 1.4.11)", () => {
       expect(contrast(stroke![column], surface)).toBeGreaterThanOrEqual(3);
     });
 });
+
+describe("The zero line (a solid baseline, WCAG 1.4.11)", () => {
+  // The line is the text colour (`currentColor`) by default; black and white are the strongest case.
+  const SCHEMES_TEXT = [
+    ["light", "#000000", "#ffffff"],
+    ["dark", "#ffffff", "#121212"],
+  ] as const;
+
+  for (const selector of [".raster-chart__grid--zero", ".raster-chart__axis"])
+    it(`${selector} snaps to whole device pixels`, () => {
+      // Without this a 1px line centred between pixels is two pixels at partial strength.
+      expect(declared(selector, "shape-rendering")).toBe("crispEdges");
+    });
+
+  for (const [scheme, text, surface] of SCHEMES_TEXT)
+    it(`${scheme}: the line reaches 3:1 whole, and even at 70% of a pixel`, () => {
+      // 70% is a line centred at x.8 (a pixel gets 0.7, its neighbour 0.3): what a horizontal
+      // chart's zero line gets at some container widths, and a vertical chart's does not.
+      expect(contrast(text, surface)).toBeGreaterThan(15);
+      expect(contrast(over(text, surface, 0.7), surface)).toBeGreaterThanOrEqual(3);
+      // A line centred on a pixel boundary is two pixels at 50%: below the whole line by far.
+      expect(contrast(over(text, surface, 0.5), surface)).toBeLessThan(contrast(text, surface) / 2);
+    });
+});

@@ -137,6 +137,7 @@
 .raster-chart__axis {
   stroke: var(--raster-axis, currentColor);
   stroke-width: 1;
+  shape-rendering: crispEdges;
 }
 
 .raster-chart__grid {
@@ -145,10 +146,14 @@
   stroke-dasharray: 2 4;
 }
 
-/* Where the value axis crosses 0, that gridline is a solid baseline. */
+/* Where the value axis crosses 0, that gridline is a solid baseline. It snaps to whole device
+   pixels: a 1px line centred between two pixels (its position depends on the data and the
+   container's width) is drawn as two blurred pixels at partial strength, lighter than the same
+   line in the other orientation. */
 .raster-chart__grid--zero {
   stroke: var(--raster-axis, currentColor);
   stroke-dasharray: none;
+  shape-rendering: crispEdges;
 }
 
 /* Reference lines (targets, thresholds): dashed, and longer dashes than the

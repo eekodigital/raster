@@ -565,6 +565,19 @@ describe("BarChart negative values (#185)", () => {
     expect(root.querySelectorAll(".raster-bar__bar--negative")).toHaveLength(1);
   });
 
+  it("draws the zero line the same in both directions: one class, nothing inline", () => {
+    const zero = (dir: "vertical" | "horizontal") =>
+      draw({ direction: dir }).querySelector("line.raster-chart__grid--zero")!;
+    const attrs = (el: Element) => el.getAttributeNames().filter((n) => !/^[xy][12]$/.test(n));
+    expect(attrs(zero("horizontal")).sort()).toEqual(attrs(zero("vertical")).sort());
+    expect(attrs(zero("vertical"))).toEqual(["class"]);
+    // The position is fractional for either (it follows the data and the width), so the pixel
+    // snapping that keeps it equally dark is shape-rendering in styles.css, tested there; only a
+    // browser can show the pixels (docs/e2e).
+    expect(zero("horizontal").getAttribute("x1")).toBe(zero("horizontal").getAttribute("x2"));
+    expect(zero("vertical").getAttribute("y1")).toBe(zero("vertical").getAttribute("y2"));
+  });
+
   it("draws the plot edge as a gridline, so the zero line is the only solid one", () => {
     for (const dir of ["vertical", "horizontal"] as const) {
       const root = draw({ direction: dir });
