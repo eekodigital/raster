@@ -292,6 +292,48 @@ describe("DonutChart negative and zero values (#226)", () => {
     });
   });
 
+  it("draws an empty ring in the track colour and says all values are 0 when every value is 0", () => {
+    const root = segments([0, 0]);
+    expect(summaryText(root)).toBe("Donut chart, 2 points. Values from 0 to 0.");
+    expect(markNames(root)).toEqual([]);
+    expect(root.querySelector(".raster-chart__no-data")?.textContent).toBe("All values are 0");
+    const ring = root.querySelector(".raster-donut__track");
+    expect(ring?.getAttribute("stroke")).toContain("--raster-grid");
+    expect(ring?.getAttribute("aria-hidden")).toBe("true");
+    expect(sound(root)).toEqual([]);
+  });
+
+  it("says all values are 0 beside missing values, but No data when all are missing", () => {
+    expect(segments([0, NaN]).querySelector(".raster-chart__no-data")?.textContent).toBe(
+      "All values are 0",
+    );
+    const none = segments([NaN, NaN]);
+    expect(none.querySelector(".raster-chart__no-data")?.textContent).toBe("No data");
+    expect(none.querySelector(".raster-donut__track")).toBeNull();
+  });
+
+  it("lets the cannot-be-drawn sentence win over all values are 0", () => {
+    warned(() => {
+      const root = segments([0, -5]);
+      expect(root.querySelector(".raster-chart__no-data")?.textContent).toBe(
+        "1 point cannot be drawn",
+      );
+      expect(root.querySelector(".raster-donut__track")).toBeNull();
+    });
+  });
+
+  it("draws no track when a value is positive, and the allZero label can be translated", () => {
+    expect(segments([0, 5]).querySelector(".raster-donut__track")).toBeNull();
+    const root = serverRender(
+      <DonutChart
+        title="T"
+        labels={{ allZero: "Alle Werte sind 0" }}
+        data={[{ label: "a", value: 0, color: "red" }]}
+      />,
+    );
+    expect(root.querySelector(".raster-chart__no-data")?.textContent).toBe("Alle Werte sind 0");
+  });
+
   it("never gives a share below 0% or above 100%, and the drawn ones sum to 100%", () => {
     warned(() => {
       const s = shares(segments([10, -5, 20]));
@@ -320,7 +362,7 @@ describe("DonutChart negative and zero values (#226)", () => {
     const root = segments([0, 0]);
     expect(summaryText(root)).toBe("Donut chart, 2 points. Values from 0 to 0.");
     expect(root.querySelectorAll(".raster-donut__segment")).toHaveLength(0);
-    expect(root.querySelector(".raster-chart__no-data")).toBeNull();
+    expect(root.querySelector(".raster-chart__no-data")?.textContent).toBe("All values are 0");
     expect(sound(root)).toEqual([]);
   });
 

@@ -91,6 +91,11 @@ export function DonutChart({
   // out, but the summary counts it as a point. A tiny positive value is real data and keeps its true (hairline) angle.
   const visible = data.map((_, i) => i).filter((i) => values[i] !== null && values[i]! > 0);
 
+  const cannotDraw = negative.filter(Boolean).length;
+  // Every present value is 0: the ring is empty, which isn't the same as no data. Values that
+  // cannot be drawn take precedence (their sentence is shown instead).
+  const allZero = visible.length === 0 && present.length > 0 && cannotDraw === 0;
+
   const activate = interactive
     ? (_: number, item: number) => {
         const i = visible[item];
@@ -107,7 +112,6 @@ export function DonutChart({
   });
 
   // The points drawn: a zero is a value, so it counts, though it has no ring stop.
-  const cannotDraw = negative.filter(Boolean).length;
   const range = domain(present);
   const summary = describe({
     type: "donut",
@@ -198,8 +202,22 @@ export function DonutChart({
         );
       })}
 
-      {/* Nothing drawn, and a reason to say so: no value at all, or values that cannot be drawn. */}
-      {visible.length === 0 && (present.length === 0 || cannotDraw > 0) && (
+      {/* Every value is 0 (and none cannot be drawn): an empty ring in the track colour. */}
+      {allZero && (
+        <circle
+          className="raster-donut__track"
+          cx={cx}
+          cy={cx}
+          r={midRadius}
+          fill="none"
+          stroke="var(--raster-grid, color-mix(in srgb, currentColor 25%, transparent))"
+          strokeWidth={thickness}
+          aria-hidden="true"
+        />
+      )}
+
+      {/* Nothing drawn, and a reason to say so: no value at all, values that cannot be drawn, or all zeros. */}
+      {visible.length === 0 && (present.length === 0 || cannotDraw > 0 || allZero) && (
         <text
           x={cx}
           y={cx}
@@ -207,7 +225,11 @@ export function DonutChart({
           textAnchor="middle"
           className="raster-chart__tick raster-chart__no-data"
         >
-          {cannotDraw > 0 ? labels.cannotDrawCount(cannotDraw, n) : labels.noData}
+          {cannotDraw > 0
+            ? labels.cannotDrawCount(cannotDraw, n)
+            : allZero
+              ? labels.allZero
+              : labels.noData}
         </text>
       )}
 

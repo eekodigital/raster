@@ -7,7 +7,7 @@
 - `mark`: `y` is what 4.1 gave you, plus the new states: a donut segment's `"40 (25%)"`, a value the chart cannot draw `"-20, cannot be drawn"`, a missing one `"No data"`. A 4.1 custom `mark` keeps working and still conveys everything. Before and after: `({ x, y }) => x + ": " + y` works as it did. To reorder or translate, use `({ x, value, state, share }) => ...`, which gives the value, the state and the share separately. `y` is deprecated and removed in 5.0.
 - `summary`: `points` is now the points drawn (it was every mark), and `missing` and `cannotDraw` are counts. A custom `summary` doesn't say the new state sentences ("No data for 2 points.", "1 point cannot be drawn.") unless it calls `labels.noDataCount` / `labels.cannotDrawCount` (its third argument is the chart's labels) or uses the counts itself.
 - `series`: it is given the points drawn, so it can be lower than the stops in the series.
-- A fully typed `ChartLabels` object needs the new required keys (`cannotDraw`, `noDataCount`, `cannotDrawCount`, `gaugeValue`). `ChartLabelOverrides`, the type of the `labels` prop, is unaffected: leave a key out and it keeps its default.
+- A fully typed `ChartLabels` object needs the new required keys (`allZero`, `cannotDraw`, `noDataCount`, `cannotDrawCount`, `gaugeValue`). `ChartLabelOverrides`, the type of the `labels` prop, is unaffected: leave a key out and it keeps its default.
 
 Show missing values as missing, never as zero (null, undefined, NaN, Infinity and -Infinity).
 
@@ -27,3 +27,4 @@ Show missing values as missing, never as zero (null, undefined, NaN, Infinity an
 - The DonutChart table gives a negative value's real value in its value cell ("-5") and says "cannot be drawn" in its share cell, rather than saying it twice.
 - Development warnings name the datum and its value, and say what Raster does: `[raster] DonutChart: "Refunds" is -20; a donut cannot draw a negative value, so it is not drawn.` RadarChart's say "axes" where line and bar say "categories", and agree in number ("the extra 1 is ignored").
 - Series group names count the points drawn ("Sales, 10 points"), as the summary does. A mark's place ("4 of 12") still counts every keyboard stop, missing values included, so the two can differ.
+- A DonutChart whose values are all 0 (at least one zero, none positive, none that cannot be drawn) draws an empty ring in the track colour (`--raster-grid`) and centres "All values are 0" in it, instead of leaving the plot blank. Its summary is unchanged ("Donut chart, 2 points. Values from 0 to 0."). With a value that cannot be drawn alongside, that sentence is shown instead; with every value missing, it is still "No data". New label `allZero`.

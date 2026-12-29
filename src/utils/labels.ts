@@ -105,6 +105,8 @@ export type ChartLabels = {
   selectionCleared: string;
   /** A value that is missing (`null`, `undefined`, `NaN`, `±Infinity`) or a map region without one: in marks, the data table, the summary and the plot. */
   noData: string;
+  /** DonutChart only: centred in the empty ring when every value is 0 (and none cannot be drawn): "All values are 0". */
+  allZero: string;
   /** Follows the real value of a mark that isn't drawn because the chart cannot draw it (a negative donut or radar value, or a radar value above an author-set `max`): "-20, cannot be drawn". */
   cannotDraw: string;
   /**
@@ -179,6 +181,7 @@ export const DEFAULT_LABELS: ChartLabels = {
   selected: "selected",
   selectionCleared: "Selection cleared",
   noData: "No data",
+  allZero: "All values are 0",
   cannotDraw: "cannot be drawn",
   noDataCount: (count, n) => `No data for ${points(count, n)}`,
   cannotDrawCount: (count, n) => `${points(count, n)} cannot be drawn`,

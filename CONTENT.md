@@ -117,6 +117,7 @@ Ranges use "to", never a dash, as GOV.UK asks (except in tables): `1 January to 
 - A missing bar: `No data` in its slot at the zero line, turned to read upwards in a narrow slot.
 - A gap in a line: `No data` centred in the gap; left out where there's no room, and on dense lines.
 - Nothing to draw: one `No data` centred in the plot. When every point cannot be drawn, the centred text is the count sentence itself: `2 points cannot be drawn`. Don't capitalise a term to make it a sentence with `toLocaleUpperCase`: it gets Greek, Dutch (`IJ`) and surrogate-pair letters wrong, so a whole sentence is used instead.
+- Every value is 0: an empty ring in the track colour (`--raster-grid`) with `All values are 0` (`allZero`) centred in it. Only a DonutChart with at least one zero, no positive value and nothing that cannot be drawn (missing values alongside are ignored). If a value cannot be drawn, its sentence wins; if every value is missing, it is `No data`. The summary is unchanged: `Donut chart, 2 points. Values from 0 to 0.`
 
 ### Legend (5.0)
 
@@ -239,6 +240,7 @@ Every string Raster generates. V: visible; N: accessible name; T: tooltip (alway
 | `selected`                                            | `selected`                                                                                  | N (dense slider), live region                            | line (dense)                   |
 | `selectionCleared`                                    | `Selection cleared`                                                                         | live region                                              | selectable charts              |
 | `noData`                                              | `No data`                                                                                   | V, N, S, Tb                                              | all framed charts; sparkline S |
+| `allZero` (new in 4.2)                                | `All values are 0`                                                                          | centred plot text                                        | donut                          |
 | `cannotDraw` (renamed from the branch's `outOfRange`) | `cannot be drawn`                                                                           | N, Tb (and the state sentence in S)                      | donut, radar                   |
 | `noDataCount`, `cannotDrawCount` (new in 4.2)         | `No data for {n} points`, `{n} points cannot be drawn` (plural-aware; no full stop)         | S, centred plot text, 5.0 visible note                   | all framed charts              |
 | `regions`, `markers`, `region`, `marker`              | `Regions`, `Markers`, `Region`, `Marker`                                                    | N (groups, marker names), Tb                             | map                            |
