@@ -56,12 +56,16 @@ describe("minus sign (#232)", () => {
 });
 
 describe("tiny values (#231)", () => {
-  it("gives up to two significant figures below 1", () => {
+  it("keeps three decimals, extending only so a tiny value never reads 0", () => {
     expect(en(0.004)).toBe("0.004");
     expect(en(0.5)).toBe("0.5");
     expect(en(0.45)).toBe("0.45");
     expect(en(0.1 + 0.2)).toBe("0.3");
-    expect(en(0.123)).toBe("0.12");
+    expect(en(0.123)).toBe("0.123");
+    expect(en(4.1)).toBe("4.1");
+    expect(en(0.0004)).toBe("0.0004");
+    expect(en(0.00012)).toBe("0.00012");
+    expect(en(-0.00012)).toBe(`${MINUS}0.00012`);
     expect(en(1e-9)).toBe("0.000000001");
     expect(en(-0.0001)).toBe(`${MINUS}0.0001`);
   });

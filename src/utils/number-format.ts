@@ -6,7 +6,8 @@
  *   `Intl.NumberFormat.formatToParts` (not a string replace: some locales already write U+2212, or
  *   put a bidi mark beside the sign, and those stay as they are).
  * - Never `-0`: a zero is `0`.
- * - A value that isn't zero never reads as 0: below 1 it gets up to two significant figures.
+ * - A value that isn't zero never reads as 0: it keeps up to three decimals,
+ *   and only when that would round it to zero does it get two significant figures.
  *
  * `plainNumberFormatter` is the same with the ASCII hyphen-minus, for text other software reads.
  */
@@ -36,7 +37,8 @@ function write(f: Intl.NumberFormat, v: number, minus: boolean): string {
 function build(locale: string, minus: boolean): NumberFormat {
   const normal = intl(locale, {});
   const small = intl(locale, { maximumSignificantDigits: 2 });
-  return (v) => (v === 0 ? normal.format(0) : write(Math.abs(v) < 1 ? small : normal, v, minus));
+  return (v) =>
+    v === 0 ? normal.format(0) : write(Math.abs(v) < 0.0005 ? small : normal, v, minus);
 }
 
 const display = new Map<string, NumberFormat>();
