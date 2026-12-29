@@ -553,3 +553,36 @@ test.describe("line styles", () => {
     });
   }
 });
+
+test.describe("tooltip", () => {
+  test("stays inside the chart, and meets WCAG 1.4.13 when hovered (#191)", async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.goto("/components/line-chart");
+    const chart = figure(page, "Results trend by status");
+    const plot = chart.locator("[data-chart-container]");
+    const tip = chart.locator(".raster-tooltip");
+    await plot.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(1200); // let the draw-in finish
+
+    const points = chart.locator(".raster-line__point");
+    for (const i of [0, (await points.count()) - 1]) {
+      await points.nth(i).hover({ force: true });
+      await expect(tip).toHaveAttribute("data-visible", "");
+      const box = (await plot.boundingBox())!;
+      const t = (await tip.boundingBox())!;
+      expect(t.x).toBeGreaterThanOrEqual(box.x - 1);
+      expect(t.x + t.width).toBeLessThanOrEqual(box.x + box.width + 1);
+      expect(t.y).toBeGreaterThanOrEqual(box.y - 1);
+    }
+
+    // Hoverable: the pointer can travel from the mark onto the tooltip.
+    const t = (await tip.boundingBox())!;
+    await page.mouse.move(t.x + t.width / 2, t.y + t.height / 2, { steps: 8 });
+    await page.waitForTimeout(400);
+    await expect(tip).toHaveAttribute("data-visible", "");
+
+    // Dismissible: Escape closes a tooltip opened by hover alone.
+    await page.keyboard.press("Escape");
+    await expect(tip).not.toHaveAttribute("data-visible", "");
+  });
+});
