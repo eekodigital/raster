@@ -39,6 +39,8 @@ For several series, pass `series` (`{ name, data }`, as on LineChart) with `cate
   <BarChartSelectDemo client:load />
 </Example>
 
+A known exception: in a stacked chart a missing value is counted as 0, so the stack is shorter by what it would have added, and the segments above it drop to close the gap. That draws a fall in the total that the data doesn't have. The segment's name still says "No data", and the table and summary count it as missing, but the picture is wrong. This will be fixed in 5.0.
+
 ## Reference lines
 
 `referenceLines` draws dashed, labelled lines across the value axis: vertical for `direction="horizontal"`. The value scale stretches to include each line. They're named in the summary and the table caption, and aren't focusable. See [LineChart's reference lines](/components/line-chart/#reference-lines) for wording and styling.
@@ -51,7 +53,7 @@ For several series, pass `series` (`{ name, data }`, as on LineChart) with `cate
 
 ## Missing values
 
-A value may be `null` (or `undefined`, `NaN` or `±Infinity`): it means missing, never 0. No bar is drawn for it. A small "No data" sits in its slot at the zero line, the table says "No data", and the summary counts the points drawn and says how many have no data ("No data for 2 points."), second, after what the chart is. A stacked bar treats a missing segment as nothing.
+A value may be `null` (or `undefined`, `NaN` or `±Infinity`): it means missing, never 0. No bar is drawn for it. A small "No data" sits in its slot at the zero line, the table says "No data", and the summary counts the points drawn and says how many have no data ("No data for 2 points."), second, after what the chart is. A stacked bar counts a missing segment as 0: see [stacked charts](#stacked-with-selection).
 
 The keyboard still stops on a missing bar, which is announced "No data", and `onSelect` is called for it; `onMarkClick` is not, as there is no value to give it. When every value is missing, the value axis, its ticks and the gridlines are left out, the category labels stay, and one "No data" is centred in the plot. Reword it with `labels.noData`.
 
