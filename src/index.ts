@@ -31,7 +31,7 @@ export type {
 } from "./components/BarChart/BarChart.js";
 export type { MarkClick } from "./components/shared/use-chart.js";
 export { ChartTooltip, useChartTooltip } from "./components/ChartTooltip/ChartTooltip.js";
-export type { ChartTooltipProps } from "./components/ChartTooltip/ChartTooltip.js";
+export type { ChartTooltipProps, TooltipReach } from "./components/ChartTooltip/ChartTooltip.js";
 export { DonutChart } from "./components/DonutChart/DonutChart.js";
 export type { DonutChartProps, DonutDatum } from "./components/DonutChart/DonutChart.js";
 export { Gauge } from "./components/Gauge/Gauge.js";
