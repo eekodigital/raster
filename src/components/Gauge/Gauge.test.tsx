@@ -186,6 +186,17 @@ describe("Gauge with no usable value", () => {
 });
 
 describe("Gauge locale", () => {
+  it("reads labels={{ locale: undefined }} as en, as 4.1 did, not the runtime's locale", () => {
+    const toLocale = vi.spyOn(Intl, "NumberFormat");
+    try {
+      render(<Gauge value={1234.5} max={2000} title="Views" labels={{ locale: undefined }} />);
+      expect(screen.getByRole("meter").getAttribute("aria-valuetext")).toBe("1,234.5 of 2,000");
+      expect(toLocale).not.toHaveBeenCalledWith(undefined);
+    } finally {
+      toLocale.mockRestore();
+    }
+  });
+
   it("formats the value in labels.locale by default", () => {
     render(<Gauge value={1234.5} max={2000} title="Views" labels={{ locale: "de" }} />);
     expect(screen.getByRole("meter").getAttribute("aria-valuetext")).toBe("1.234,5 of 2.000");

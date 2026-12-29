@@ -1,6 +1,6 @@
 import { clamp } from "./chart-math.js";
 import { warnDev } from "./data.js";
-import { numberFormatter, resolveLabels } from "./labels.js";
+import { DEFAULT_LABELS, numberFormatter, resolveLabels } from "./labels.js";
 import type { ChartLabelOverrides } from "./labels.js";
 
 /** The labels a gauge takes. */
@@ -21,7 +21,9 @@ export function gaugeState(
   overrides: GaugeLabels | undefined,
 ) {
   const labels = resolveLabels(overrides);
-  const n = numberFormatter(labels.locale);
+  // `locale: undefined` means "en", as in 4.1, not the runtime's locale, which could differ between
+  // the server and the browser.
+  const n = numberFormatter(overrides?.locale ?? DEFAULT_LABELS.locale);
   const hasValue = typeof value === "number" && Number.isFinite(value);
   const scaled = Number.isFinite(min) && Number.isFinite(max) && min < max;
   const usable = hasValue && scaled;
