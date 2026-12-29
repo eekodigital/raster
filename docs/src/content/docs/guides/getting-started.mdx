@@ -25,6 +25,10 @@ import "@eekodigital/raster/styles.css";
 
 No chart imports CSS itself, so the package's `sideEffects` lists only the stylesheet: bundlers can drop any chart you don't use, but keep the stylesheet import. If the stylesheet is missing, charts still render: marks get their colours from attributes, and the visually hidden summary and title keep an inline visually-hidden style (the data table stays hidden until its button is pressed). Animations, focus rings and the default grid and axis styling do need it.
 
+## Browser support
+
+Raster supports the current stable release of Chromium (Chrome and Edge), WebKit (Safari) and Firefox. Its end-to-end tests run in all three engines before each release. Older versions aren't tested, so they may work but aren't supported.
+
 ## Entry points
 
 Import from the main entry, or from a chart's own entry if you'd rather be explicit about what you pull in. Both tree-shake the same way.

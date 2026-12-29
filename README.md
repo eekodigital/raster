@@ -71,6 +71,10 @@ Entries with components start with `"use client"`, so a Server Component (e.g. t
 
 For dates, pass `xAxis={timeAxis(dates, { interval: "day" })}` from `/time` instead of `categories`. Points are spaced by elapsed time, ticks fall on days, weeks, months or years, and the line breaks where a day is missing. Dates are worded in `labels.locale`, which is `"en"` (US order, "October 3, 2026") by default: pass `labels={{ locale: "en-GB" }}` for "3 October 2026". See [Dates](https://raster.eeko.digital/components/line-chart/#dates).
 
+## Browser support
+
+Raster supports the current stable release of Chromium (Chrome and Edge), WebKit (Safari) and Firefox. Its end-to-end tests, which cover keyboard use, the data table, forced colours, reduced motion and axe, run in all three engines before each release. Older versions aren't tested, so they may work but aren't supported.
+
 ## Theming
 
 Map your tokens onto the chart contract once, where your theme switches:

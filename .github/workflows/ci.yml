@@ -3,6 +3,8 @@ name: CI
 on:
   push:
     branches: [main]
+  # The full tier's other browsers, run by hand.
+  workflow_dispatch:
   # Draft PRs don't run CI; marking one ready does.
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
@@ -58,3 +60,27 @@ jobs:
       - run: pnpm build
       # Fails if built JS imports CSS or an entry has the wrong "use client" marker.
       - run: pnpm check:dist
+
+  # Full tier: the docs' end-to-end suite in WebKit and Firefox (#228). The
+  # check job above runs Chromium on every ready PR; the other engines run
+  # only on release PRs into main, and by hand.
+  browsers:
+    name: Other browsers
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.base_ref == 'main' && !github.event.pull_request.draft) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: cd docs && pnpm build
+      # WebKit needs system libraries the runner image lacks, so --with-deps.
+      - name: Install Playwright's WebKit and Firefox
+        run: cd docs && pnpm exec playwright install --with-deps webkit firefox
+        timeout-minutes: 8
+      - run: cd docs && pnpm test:e2e:engines
