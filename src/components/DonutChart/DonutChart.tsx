@@ -1,7 +1,7 @@
 import { pieAngles, strokeArcPath, sum } from "../../utils/chart-math.js";
 import { cn } from "../../utils/cn.js";
 import { domain, isPresent, presentOf, warnDev } from "../../utils/data.js";
-import type { NumberFormat } from "../../utils/labels.js";
+import { markParts, type NumberFormat } from "../../utils/labels.js";
 
 import { useContainerWidth } from "../../utils/use-container-width.js";
 import { ALL_ARROW_KEYS, useRovingFocus } from "../../utils/use-roving-focus.js";
@@ -177,13 +177,13 @@ export function DonutChart({
             }
             {...markProps({
               label: labels.mark(
-                {
+                markParts({
                   x: d.label,
-                  y: format(v),
+                  value: format(v),
                   share: pct(v),
                   index: item,
                   count: visible.length,
-                },
+                }),
                 n,
               ),
               row: 0,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { DEFAULT_LABELS, numberFormatter, resolveLabels, summarize } from "./labels.js";
+import { DEFAULT_LABELS, markParts, numberFormatter, resolveLabels, summarize } from "./labels.js";
 
 const n = numberFormatter("en");
 
@@ -90,10 +90,10 @@ describe("labels", () => {
   });
 
   it("labels a mark as {series}, {x}: {y}, n of m", () => {
-    expect(DEFAULT_LABELS.mark({ series: "Pass", x: "Feb", y: "12", index: 2, count: 12 }, n)).toBe(
-      "Pass, Feb: 12, 3 of 12",
-    );
-    expect(DEFAULT_LABELS.mark({ x: "Feb", y: "12", index: 0, count: 1200 }, n)).toBe(
+    expect(
+      DEFAULT_LABELS.mark({ series: "Pass", x: "Feb", value: "12", index: 2, count: 12 }, n),
+    ).toBe("Pass, Feb: 12, 3 of 12");
+    expect(DEFAULT_LABELS.mark({ x: "Feb", value: "12", index: 0, count: 1200 }, n)).toBe(
       "Feb: 12, 1 of 1,200",
     );
     expect(DEFAULT_LABELS.mark({ x: "London", index: 1, count: 3 }, n)).toBe("London, 2 of 3");
@@ -102,31 +102,48 @@ describe("labels", () => {
   it("composes a mark's state and share from its parts", () => {
     const name = (parts: Parameters<typeof DEFAULT_LABELS.mark>[0]) =>
       DEFAULT_LABELS.mark(parts, n);
-    expect(name({ x: "Rent", y: "40", share: "25%", index: 0, count: 3 })).toBe(
+    expect(name({ x: "Rent", value: "40", share: "25%", index: 0, count: 3 })).toBe(
       "Rent: 40 (25%), 1 of 3",
     );
     expect(
       name({
         series: "Team A",
         x: "Speed",
-        y: "-20",
+        value: "-20",
         state: "cannot be drawn",
         index: 1,
         count: 5,
       }),
     ).toBe("Team A, Speed: -20, cannot be drawn, 2 of 5");
     expect(
-      name({ x: "Refunds", y: "-20", state: "cannot be drawn", share: "0%", index: 2, count: 4 }),
+      name({
+        x: "Refunds",
+        value: "-20",
+        state: "cannot be drawn",
+        share: "0%",
+        index: 2,
+        count: 4,
+      }),
     ).toBe("Refunds: -20, cannot be drawn (0%), 3 of 4");
+  });
+
+  it("keeps `y` as 4.1 composed it: the value, then the state, then the share", () => {
+    const base = { x: "a", index: 0, count: 1 };
+    expect(markParts({ ...base, value: "40", share: "25%" }).y).toBe("40 (25%)");
+    expect(markParts({ ...base, value: "-20", state: "cannot be drawn" }).y).toBe(
+      "-20, cannot be drawn",
+    );
+    expect(markParts({ ...base, value: "No data" }).y).toBe("No data");
+    expect(markParts(base).y).toBeUndefined();
   });
 
   it("lets a translation reorder the parts of a mark", () => {
     const reordered = {
       ...DEFAULT_LABELS,
-      mark: ({ x, y, state }: { x: string; y?: string; state?: string }) =>
-        `${state ? `${state}: ` : ""}${y} @ ${x}`,
+      mark: ({ x, value, state }: { x: string; value?: string; state?: string }) =>
+        `${state ? `${state}: ` : ""}${value} @ ${x}`,
     };
-    expect(reordered.mark({ x: "Speed", y: "-20", state: "n/a" })).toBe("n/a: -20 @ Speed");
+    expect(reordered.mark({ x: "Speed", value: "-20", state: "n/a" })).toBe("n/a: -20 @ Speed");
   });
 
   it("labels a series with its point count", () => {

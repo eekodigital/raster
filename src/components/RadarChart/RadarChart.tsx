@@ -1,7 +1,7 @@
 import { clamp, markerPath, TICK_CHAR, truncateLabel } from "../../utils/chart-math.js";
 import { domain, normalise, presentOf, warnDev } from "../../utils/data.js";
 import type { Maybe } from "../../utils/data.js";
-import type { NumberFormat } from "../../utils/labels.js";
+import { markParts, type NumberFormat } from "../../utils/labels.js";
 import { seriesColor } from "../../utils/palette.js";
 
 import { useContainerWidth } from "../../utils/use-container-width.js";
@@ -303,10 +303,10 @@ export function RadarChart({
               const selected = selection.isSelected({ series: si, point: pi });
               const mark = markProps({
                 label: labels.mark(
-                  {
+                  markParts({
                     series: s.name,
                     x: axes[pi],
-                    y: hidden(si, pi)
+                    value: hidden(si, pi)
                       ? format(given[si][pi]!)
                       : data[si][pi] === null
                         ? labels.noData
@@ -314,7 +314,7 @@ export function RadarChart({
                     state: hidden(si, pi) ? labels.cannotDraw : undefined,
                     index: pi,
                     count,
-                  },
+                  }),
                   n,
                 ),
                 row: si,

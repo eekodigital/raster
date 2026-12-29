@@ -457,16 +457,20 @@ describe("RadarChart negative values (#226)", () => {
     }
   });
 
-  it("gives a custom mark the real value and the state as separate parts", () => {
+  it("gives a custom mark the real value and the state as separate parts, and y composed", () => {
     const r = serverRender(
       <RadarChart
         title="T"
         axes={["a", "b", "c"]}
         series={[{ name: "s", data: [5, -1, null] }]}
-        labels={{ mark: ({ x, y, state }) => `${x} | ${y} | ${state ?? "-"}` }}
+        labels={{ mark: ({ x, y, value, state }) => `${x} | ${y} | ${value} | ${state ?? "-"}` }}
       />,
     );
-    expect(markNames(r)).toEqual(["a | 5 | -", "b | -1 | cannot be drawn", "c | No data | -"]);
+    expect(markNames(r)).toEqual([
+      "a | 5 | 5 | -",
+      "b | -1, cannot be drawn | -1 | cannot be drawn",
+      "c | No data | No data | -",
+    ]);
   });
 
   it("translates cannot be drawn with labels.cannotDraw", () => {

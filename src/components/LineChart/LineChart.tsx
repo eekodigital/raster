@@ -14,7 +14,7 @@ import {
 } from "../../utils/chart-math.js";
 import { domain, isPresent, normalise, presentOf } from "../../utils/data.js";
 import type { Maybe } from "../../utils/data.js";
-import type { NumberFormat } from "../../utils/labels.js";
+import { markParts, type NumberFormat } from "../../utils/labels.js";
 import type { XAxis, XTick } from "../../utils/time.js";
 import { seriesColor } from "../../utils/palette.js";
 
@@ -290,13 +290,13 @@ export function LineChart({
   );
   const pointLabel = (si: number, pi: number) =>
     labels.mark(
-      {
+      markParts({
         series: series[si].name,
         x: names[pi] ?? "",
-        y: values[si][pi] === null ? labels.noData : format(values[si][pi]!),
+        value: values[si][pi] === null ? labels.noData : format(values[si][pi]!),
         index: pi,
         count,
-      },
+      }),
       n,
     );
 

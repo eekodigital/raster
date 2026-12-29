@@ -11,7 +11,7 @@ import {
 } from "../../utils/chart-math.js";
 import { domain, isPresent, normalise, presentOf } from "../../utils/data.js";
 import type { Maybe } from "../../utils/data.js";
-import type { NumberFormat } from "../../utils/labels.js";
+import { markParts, type NumberFormat } from "../../utils/labels.js";
 import { seriesColor } from "../../utils/palette.js";
 
 export type { NumericReferenceLine };
@@ -308,13 +308,13 @@ export function BarChart({
       const selected = selection.isSelected({ series: si, point: i });
       const v = cell(si, i);
       const markName = labels.mark(
-        {
+        markParts({
           series: multi ? row.name : undefined,
           x: label,
-          y: v === null ? labels.noData : format(v),
+          value: v === null ? labels.noData : format(v),
           index: i,
           count,
-        },
+        }),
         n,
       );
       const shared = markProps({

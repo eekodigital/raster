@@ -620,6 +620,17 @@ describe("BarChart negative values (#185)", () => {
 });
 
 describe("BarChart missing values (#186)", () => {
+  it("gives a custom mark No data in both value and y, and no state", () => {
+    const root = serverRender(
+      <BarChart
+        title="T"
+        data={[{ label: "a", value: null }]}
+        labels={{ mark: ({ x, y, value, state }) => `${x} | ${y} | ${value} | ${state ?? "-"}` }}
+      />,
+    );
+    expect(markNames(root)).toEqual(["a | No data | No data | -"]);
+  });
+
   const two = (missing: number) =>
     serverRender(
       <BarChart

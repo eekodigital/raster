@@ -79,7 +79,7 @@ Why "drawn" and not "shown":
 - `place` is `3 of 12`: the stop's position among the stops in its series.
 - `, selected` ends the name where a dense chart announces selection.
 
-The name is composed, not concatenated by each chart. `MarkLabelParts` has `y` (the formatted value, or the `noData` term), `state` (the `cannotDraw` term, when it applies) and `share` (the donut percentage, when there is one), and `mark` puts them together. The default `mark` gives the order above, but a translator can reorder the parts and change the joiners. This must land in 4.2: changing what `y` holds later would change every custom `mark`'s output.
+The name is composed, not concatenated by each chart. `MarkLabelParts` has `value` (the formatted value, or the `noData` term), `state` (the `cannotDraw` term, when it applies) and `share` (the donut percentage, when there is one), and `mark` puts them together. The default `mark` gives the order above, but a translator can reorder the parts and change the joiners. `y` is kept as 4.1 passed it, composed in English from the same parts: `40 (25%)` for a donut segment, `-20, cannot be drawn` for a value that cannot be drawn, `No data` for a missing one, the formatted value elsewhere. A 4.1 custom `mark` that reads `y` therefore still conveys everything, and so does one on 4.2. `y` is deprecated and removed in 5.0; the default `mark` doesn't use it.
 
 The tooltip shows the name as it is. A name never ends with a full stop.
 
@@ -227,28 +227,28 @@ Every string Raster generates. V: visible; N: accessible name; T: tooltip (alway
 
 ### Label keys (`src/utils/labels.ts`)
 
-| Key                                                   | Default                                                                                 | Where                                           | Charts                         |
-| ----------------------------------------------------- | --------------------------------------------------------------------------------------- | ----------------------------------------------- | ------------------------------ |
-| `locale`                                              | `en`                                                                                    | number and date formatting                      | all, gauges included           |
-| `chart`                                               | `chart`                                                                                 | N (`aria-roledescription`); fallback chart name | framed charts                  |
-| `showTable`, `hideTable`                              | `Show data table`, `Hide data table`                                                    | V (button)                                      | framed charts                  |
-| `tableCaption`                                        | `Data for {title}`                                                                      | Tb                                              | framed charts                  |
-| `selected`                                            | `selected`                                                                              | N (dense slider), live region                   | line (dense)                   |
-| `selectionCleared`                                    | `Selection cleared`                                                                     | live region                                     | selectable charts              |
-| `noData`                                              | `No data`                                                                               | V, N, S, Tb                                     | all framed charts; sparkline S |
-| `cannotDraw` (renamed from the branch's `outOfRange`) | `cannot be drawn`                                                                       | N, Tb (and the state sentence in S)             | donut, radar                   |
-| `noDataCount`, `cannotDrawCount` (new in 4.2)         | `No data for {n} points.`, `{n} points cannot be drawn.` (plural-aware)                 | S, centred plot text, 5.0 visible note          | all framed charts              |
-| `regions`, `markers`, `region`, `marker`              | `Regions`, `Markers`, `Region`, `Marker`                                                | N (groups, marker names), Tb                    | map                            |
-| `categoryColumn` … `yColumn` (13 headers)             | `Category`, `Value`, `Percentage`, `Period`, `Date`, …                                  | Tb                                              | per chart                      |
-| `referenceLine`                                       | `{label}: {value}`                                                                      | V, S                                            | line, bar, scatter             |
-| `referenceNote`                                       | `{caption}, with a reference line ({lines})`                                            | Tb caption                                      | line, bar, scatter             |
-| `series`                                              | `{name}, {n} points` (`n` is the points drawn)                                          | N (series groups)                               | line, bar, radar, scatter, map |
-| `gaugeValue` (new in 4.2; name to settle)             | `{value} of {max}`, `{value} on a scale of {min} to {max}` (a label function)           | V, N (`aria-valuetext`)                         | gauges                         |
-| `mark`                                                | composed from `MarkLabelParts`: `{series}, {x}: {y}[, {state}][ ({share})], {i} of {n}` | N, T                                            | all framed charts              |
-| `chartNames`                                          | `Line chart`, `Bar chart`, … `Map`, `Sparkline`                                         | S                                               | all                            |
-| `summary`                                             | see Summary above                                                                       | S                                               | all but gauges                 |
+| Key                                                   | Default                                                                                     | Where                                           | Charts                         |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------- | ----------------------------------------------- | ------------------------------ |
+| `locale`                                              | `en`                                                                                        | number and date formatting                      | all, gauges included           |
+| `chart`                                               | `chart`                                                                                     | N (`aria-roledescription`); fallback chart name | framed charts                  |
+| `showTable`, `hideTable`                              | `Show data table`, `Hide data table`                                                        | V (button)                                      | framed charts                  |
+| `tableCaption`                                        | `Data for {title}`                                                                          | Tb                                              | framed charts                  |
+| `selected`                                            | `selected`                                                                                  | N (dense slider), live region                   | line (dense)                   |
+| `selectionCleared`                                    | `Selection cleared`                                                                         | live region                                     | selectable charts              |
+| `noData`                                              | `No data`                                                                                   | V, N, S, Tb                                     | all framed charts; sparkline S |
+| `cannotDraw` (renamed from the branch's `outOfRange`) | `cannot be drawn`                                                                           | N, Tb (and the state sentence in S)             | donut, radar                   |
+| `noDataCount`, `cannotDrawCount` (new in 4.2)         | `No data for {n} points.`, `{n} points cannot be drawn.` (plural-aware)                     | S, centred plot text, 5.0 visible note          | all framed charts              |
+| `regions`, `markers`, `region`, `marker`              | `Regions`, `Markers`, `Region`, `Marker`                                                    | N (groups, marker names), Tb                    | map                            |
+| `categoryColumn` … `yColumn` (13 headers)             | `Category`, `Value`, `Percentage`, `Period`, `Date`, …                                      | Tb                                              | per chart                      |
+| `referenceLine`                                       | `{label}: {value}`                                                                          | V, S                                            | line, bar, scatter             |
+| `referenceNote`                                       | `{caption}, with a reference line ({lines})`                                                | Tb caption                                      | line, bar, scatter             |
+| `series`                                              | `{name}, {n} points` (`n` is the points drawn)                                              | N (series groups)                               | line, bar, radar, scatter, map |
+| `gaugeValue` (new in 4.2; name to settle)             | `{value} of {max}`, `{value} on a scale of {min} to {max}` (a label function)               | V, N (`aria-valuetext`)                         | gauges                         |
+| `mark`                                                | composed from `MarkLabelParts`: `{series}, {x}: {value}[, {state}][ ({share})], {i} of {n}` | N, T                                            | all framed charts              |
+| `chartNames`                                          | `Line chart`, `Bar chart`, … `Map`, `Sparkline`                                             | S                                               | all                            |
+| `summary`                                             | see Summary above                                                                           | S                                               | all but gauges                 |
 
-`SummaryParts` gains the counts `missing` and `cannotDraw` in 4.2, and `MarkLabelParts` gains `state` and `share`. Neither carries a term string.
+`SummaryParts` gains the counts `missing` and `cannotDraw` in 4.2, and `MarkLabelParts` gains `value`, `state` and `share`; `y` stays as 4.1's composed text (deprecated, removed in 5.0). Neither carries a term string, but `y` and `state` hold the terms already composed into the name.
 
 ### Strings composed in components
 
@@ -285,7 +285,7 @@ These touch label keys, `SummaryParts` and `MarkLabelParts` fields or strings th
 
 1. Rename the `outOfRange` key to `cannotDraw`, default `cannot be drawn`; rename `SummaryParts.outOfRange` to the count `cannotDraw`. Update the JSDoc, the changeset, the radar and donut pages and the accessibility guide's label table (#226, negative donut and radar values).
 2. State sentences as label functions, `noDataCount(count, n)` and `cannotDrawCount(count, n)`, built with `Intl.PluralRules`. `summary` joins them. `SummaryParts` gains the counts `missing` and `cannotDraw` and no term strings; `ResolvedSummaryParts` gets none. These replace "values missing" and "values out of range" (#186, missing values).
-3. Mark names composed from parts: `MarkLabelParts` gains `state` and `share`, `y` holds only the value or `noData`, and `mark` composes them. The default output doesn't change.
+3. Mark names composed from parts: `MarkLabelParts` gains `value`, `state` and `share`, and the default `mark` composes them. `y` keeps 4.1's composed text (`40 (25%)`) so a 4.1 custom `mark` doesn't silently change; it is deprecated and removed in 5.0. The default output doesn't change.
 4. Summary: the state sentences move to second place, after "what it is"; `points` counts the points drawn in the chart's full view (zoom doesn't reduce it; missing and cannot-be-drawn points aren't counted), and its JSDoc and the docs say "drawn" (the 4.1 JSDoc said "Total number of marks"); the bare `No data.` only when every point is missing; the gate is "none drawn", not `count === 0`; the counts are given also when nothing has a value. The centred plot text when nothing can be drawn is the sentence (`2 points cannot be drawn`); remove the `toLocaleUpperCase` capitalising.
 5. Donut table: the value cell gives the real value (`−20`) and the share cell says `cannot be drawn`, rather than the term twice.
 6. `noData` JSDoc and the accessibility guide's table: it now covers every chart, not only map regions.

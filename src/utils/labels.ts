@@ -9,6 +9,13 @@ export type MarkLabelParts = {
   /** Category, axis or position, already formatted. */
   x: string;
   /** The formatted value, or `labels.noData` for a missing one; omitted for marks with no value (e.g. map markers). */
+  value?: string;
+  /**
+   * The value with its state and share composed in English, as 4.1 passed it: "40 (25%)" for a
+   * donut segment, "-20, cannot be drawn" for a value the chart cannot draw, "No data" for a
+   * missing one. Kept so a 4.1 custom `mark` still conveys everything.
+   * @deprecated Compose `value`, `state` and `share` instead. Removed in 5.0.
+   */
   y?: string;
   /** `labels.cannotDraw`, when the mark has a real value the chart cannot draw. */
   state?: string;
@@ -19,6 +26,18 @@ export type MarkLabelParts = {
   /** Number of marks in the series. */
   count: number;
 };
+
+/** The parts of a mark's name, with the deprecated `y` composed from `value`, `state` and `share`. */
+export function markParts(parts: Omit<MarkLabelParts, "y">): MarkLabelParts {
+  const { value, state, share } = parts;
+  return {
+    ...parts,
+    y:
+      value === undefined
+        ? undefined
+        : `${value}${state ? `, ${state}` : ""}${share ? ` (${share})` : ""}`,
+  };
+}
 
 /** What `labels.gaugeValue` receives: the value and its scale, each already formatted. */
 export type GaugeValueParts = {
@@ -184,8 +203,8 @@ export const DEFAULT_LABELS: ChartLabels = {
   referenceNote: (caption, lines) =>
     `${caption}, with ${lines.length === 1 ? "a reference line" : "reference lines"} (${lines.join("; ")})`,
   series: (name, count, n) => `${name}, ${points(count, n)}`,
-  mark: ({ series, x, y, state, share, index, count }, n) =>
-    `${series ? `${series}, ` : ""}${x}${y === undefined ? "" : `: ${y}`}${state ? `, ${state}` : ""}${share ? ` (${share})` : ""}, ${n(index + 1)} of ${n(count)}`,
+  mark: ({ series, x, value, state, share, index, count }, n) =>
+    `${series ? `${series}, ` : ""}${x}${value === undefined ? "" : `: ${value}`}${state ? `, ${state}` : ""}${share ? ` (${share})` : ""}, ${n(index + 1)} of ${n(count)}`,
   chartNames: CHART_NAMES,
   summary: (
     {

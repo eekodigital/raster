@@ -212,15 +212,15 @@ describe("DonutChart negative and zero values (#226)", () => {
     });
   });
 
-  it("gives a custom mark the value and the share as separate parts", () => {
+  it("gives a custom mark the value and the share as separate parts, and y as in 4.1", () => {
     const root = serverRender(
       <DonutChart
         title="T"
         data={[{ label: "Rent", value: 40, color: "red" }]}
-        labels={{ mark: ({ x, y, share }) => `${x} | ${y} | ${share}` }}
+        labels={{ mark: ({ x, y, value, share }) => `${x} | ${y} | ${value} | ${share}` }}
       />,
     );
-    expect(markNames(root)).toEqual(["Rent | 40 | 100%"]);
+    expect(markNames(root)).toEqual(["Rent | 40 (100%) | 40 | 100%"]);
   });
 
   it("keeps it in the table: the value cell has its real value, the share cell says cannot be drawn", () => {

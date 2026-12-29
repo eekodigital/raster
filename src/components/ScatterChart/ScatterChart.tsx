@@ -8,7 +8,7 @@ import {
   valueAxisMargin,
 } from "../../utils/chart-math.js";
 import { isPresent } from "../../utils/data.js";
-import type { NumberFormat } from "../../utils/labels.js";
+import { markParts, type NumberFormat } from "../../utils/labels.js";
 import type { XAxis, XTick } from "../../utils/time.js";
 import { seriesColor } from "../../utils/palette.js";
 
@@ -349,13 +349,13 @@ export function ScatterChart({
                 style={{ animationDelay: `${Math.min(pi, 50) * 20}ms` }}
                 {...markProps({
                   label: labels.mark(
-                    {
+                    markParts({
                       series: named ? s.name : undefined,
                       x: p.label ? `${p.label} (${x})` : x,
-                      y: format(p.y),
+                      value: format(p.y),
                       index: item,
                       count: order[si].length,
-                    },
+                    }),
                     n,
                   ),
                   row: si,

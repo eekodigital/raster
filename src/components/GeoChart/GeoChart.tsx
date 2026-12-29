@@ -1,7 +1,7 @@
 import { feature } from "topojson-client";
 import { useMemo } from "react";
 import { clamp, extent, linearScale } from "../../utils/chart-math.js";
-import type { NumberFormat } from "../../utils/labels.js";
+import { markParts, type NumberFormat } from "../../utils/labels.js";
 import { seriesColor } from "../../utils/palette.js";
 
 import { plotSize, useContainerWidth } from "../../utils/use-container-width.js";
@@ -343,7 +343,7 @@ export function GeoChart({
     const selected = selection.isSelected(sel);
     return markProps({
       label: labels.mark(
-        { series: row ? labels.markers : undefined, x: label, y: value, index: i, count },
+        markParts({ series: row ? labels.markers : undefined, x: label, value, index: i, count }),
         n,
       ),
       row,
