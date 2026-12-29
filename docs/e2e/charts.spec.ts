@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { LineChart, RadarChart } from "@eekodigital/raster";
 import type { LineStyle } from "@eekodigital/raster";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -14,10 +14,19 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 const figure = (page: Page, name: string) => page.getByRole("figure", { name });
 
+/**
+ * Resolves once the island `chart` is in has hydrated. Until then its markup is there, and can be
+ * focused, but no key or pointer handler is attached: a key pressed straight after `goto` is lost
+ * whenever the page's script is slower than the test, as it is when the tests run in parallel.
+ */
+const hydrated = (chart: Locator) =>
+  chart.locator("xpath=ancestor::astro-island[not(@ssr)]").waitFor({ state: "attached" });
+
 test.describe("keyboard", () => {
   test("LineChart: one tab stop, arrows, selection and Escape", async ({ page }) => {
     await page.goto("/components/line-chart");
     const chart = figure(page, "Results trend (select a point)");
+    await hydrated(chart);
     const first = chart.getByRole("button", { name: "Pass, Jan: 0, 1 of 6" });
     await first.focus();
     await page.keyboard.press("ArrowRight");
@@ -44,6 +53,7 @@ test.describe("keyboard", () => {
   test("LineChart dense mode: one slider, arrows, pointer, selection", async ({ page }) => {
     await page.goto("/components/line-chart");
     const chart = figure(page, "Daily traffic, 2025–2026");
+    await hydrated(chart);
     const slider = chart.getByRole("slider", { name: "Views" });
     await expect(chart.locator('input, [tabindex="0"]')).toHaveCount(1);
 
@@ -86,6 +96,7 @@ test.describe("keyboard", () => {
     await page.goto("/components/bar-chart");
     const chart = figure(page, "Issues fixed this week");
     await chart.scrollIntoViewIfNeeded();
+    await hydrated(chart);
     // The dashed line crosses Thursday's bar (45, over the goal of 40). The
     // line ignores the pointer, so point at the crossing rather than hover it.
     const bar = (await chart.getByRole("img", { name: /^Thu/ }).boundingBox())!;
@@ -98,6 +109,7 @@ test.describe("keyboard", () => {
   test("BarChart: stacked bars are navigable and select a category", async ({ page }) => {
     await page.goto("/components/bar-chart");
     const chart = figure(page, "Sales by region (select a bar)");
+    await hydrated(chart);
     await chart.getByRole("button", { name: "North, Q1: 12, 1 of 3" }).focus();
     await page.keyboard.press("ArrowUp");
     const southQ1 = chart.getByRole("button", { name: "South, Q1: 8, 1 of 3" });
@@ -114,6 +126,7 @@ test.describe("keyboard", () => {
   test("GeoChart: regions are reachable by arrow keys, markers by ArrowDown", async ({ page }) => {
     await page.goto("/components/geo-chart");
     const map = figure(page, "Office locations");
+    await hydrated(map);
     await map.locator('.raster-geo__region[tabindex="0"]').focus();
     const start = await page.evaluate(() => document.activeElement?.getAttribute("aria-label"));
     await page.keyboard.press("ArrowRight");
@@ -247,6 +260,7 @@ test.describe("wrapping other charts", () => {
 test.describe("export", () => {
   test("/export downloads the chart a ref points at", async ({ page }) => {
     await page.goto("/guides/exporting");
+    await hydrated(figure(page, "Visitors this week"));
     const download = page.waitForEvent("download");
     await page.getByRole("button", { name: "Download SVG", exact: true }).click();
     const file = await download;
@@ -670,6 +684,7 @@ test.describe("tooltip", () => {
     await page.goto("/components/line-chart");
     const chart = figure(page, "Results trend by status");
     const plot = chart.locator("[data-chart-container]");
+    await hydrated(chart);
     const tip = chart.locator(".raster-tooltip");
     await plot.scrollIntoViewIfNeeded();
     await page.waitForTimeout(1200); // let the draw-in finish
