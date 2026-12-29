@@ -127,6 +127,22 @@ describe("useChartTooltip", () => {
   });
 
   describe("Escape", () => {
+    /** A chart with one mark and its tooltip, as a custom chart would write it. */
+    function Probe({ pinned = false }: { pinned?: boolean }) {
+      const tip = useChartTooltip();
+      const mark = tip.handlers("Pass: 42");
+      return (
+        <figure className="raster-chart">
+          <div data-chart-container>
+            <button {...mark} onBlur={pinned ? undefined : mark.onBlur}>
+              mark
+            </button>
+            <ChartTooltip id={tip.tooltipId} {...tip.tooltipProps} />
+          </div>
+        </figure>
+      );
+    }
+
     /** Presses `key` on the body, with a listener on the document, as a dialog library has. */
     function press(key: string) {
       const heard = vi.fn();
@@ -139,18 +155,38 @@ describe("useChartTooltip", () => {
       return { heard: heard.mock.calls.length > 0, cancelled: event.defaultPrevented };
     }
 
-    it("dismisses a showing tooltip wherever it is pressed, and does nothing else", () => {
-      const { result } = shown();
-      expect(result.current.tooltipProps.visible).toBe(true);
+    const tooltipVisible = () =>
+      document.querySelector(".raster-tooltip")!.hasAttribute("data-visible");
+
+    afterEach(() => vi.restoreAllMocks());
+
+    it("dismisses a tooltip the focus is showing, wherever it is pressed, and does nothing else", () => {
+      render(<Probe />);
+      act(() => screen.getByRole("button").focus());
+      expect(tooltipVisible()).toBe(true);
       // Not heard by the page (a dialog's own listener), and cancelled (a native dialog's close).
       expect(press("Escape")).toEqual({ heard: false, cancelled: true });
-      expect(result.current.tooltipProps.visible).toBe(false);
+      expect(tooltipVisible()).toBe(false);
+    });
+
+    it("dismisses a tooltip the pointer is showing, while the pointer is on the chart", () => {
+      const matches = Element.prototype.matches;
+      vi.spyOn(Element.prototype, "matches").mockImplementation(function (this: Element, q) {
+        // happy-dom has no pointer: the chart is the one thing "hovered".
+        return q === ":hover" ? this.classList.contains("raster-chart") : matches.call(this, q);
+      });
+      render(<Probe />);
+      fireEvent.mouseEnter(screen.getByRole("button"));
+      expect(tooltipVisible()).toBe(true);
+      expect(press("Escape")).toEqual({ heard: false, cancelled: true });
+      expect(tooltipVisible()).toBe(false);
     });
 
     it("is beaten by nothing on the document, not even a capturing listener added first", () => {
       const heard = vi.fn();
       document.addEventListener("keydown", heard, true);
-      shown();
+      render(<Probe />);
+      act(() => screen.getByRole("button").focus());
       act(() => {
         fireEvent.keyDown(document.body, { key: "Escape" });
       });
@@ -158,9 +194,21 @@ describe("useChartTooltip", () => {
       expect(heard).not.toHaveBeenCalled();
     });
 
+    it("leaves the key to the page when the tooltip is only pinned: no focus, no pointer", () => {
+      // A selected mark keeps its tooltip after blur and mouse-leave; Escape belongs to whatever
+      // else is open (a menu, a dialog), so it is neither cancelled nor stopped.
+      render(<Probe pinned />);
+      act(() => screen.getByRole("button").focus());
+      act(() => screen.getByRole("button").blur());
+      expect(tooltipVisible()).toBe(true);
+      expect(press("Escape")).toEqual({ heard: true, cancelled: false });
+    });
+
     it("is left alone when no tooltip is showing", () => {
-      const { result } = shown();
-      act(() => result.current.hide());
+      render(<Probe />);
+      act(() => screen.getByRole("button").focus());
+      act(() => screen.getByRole("button").blur());
+      expect(tooltipVisible()).toBe(false);
       expect(press("Escape")).toEqual({ heard: true, cancelled: false });
       // And before one has ever been shown.
       renderHook(() => useChartTooltip());
@@ -168,9 +216,10 @@ describe("useChartTooltip", () => {
     });
 
     it("leaves other keys alone while a tooltip is showing", () => {
-      const { result } = shown();
+      render(<Probe />);
+      act(() => screen.getByRole("button").focus());
       expect(press("a")).toEqual({ heard: true, cancelled: false });
-      expect(result.current.tooltipProps.visible).toBe(true);
+      expect(tooltipVisible()).toBe(true);
     });
   });
 

@@ -82,19 +82,28 @@ export function useChartTooltip() {
 
   useEffect(() => cancel, [cancel]);
 
-  // Escape dismisses it wherever focus is: a hover-opened tooltip has none in the chart. While a
-  // tooltip is showing that is all the key press does, so a dialog around the chart stays open:
-  // it is heard first (on the window, capturing), cancelled (a native dialog closes on a press
-  // that isn't) and stopped. A press inside the tooltip's own chart travels on to the chart, which
-  // also clears its selection and stops it there. With no tooltip showing, the key is not touched.
+  // Escape dismisses a tooltip that focus or the pointer is showing, wherever focus is: a
+  // hover-opened tooltip has none in the chart. That is all the key press then does, so a dialog
+  // around the chart stays open: it is heard first (on the window, capturing), cancelled (a native
+  // dialog closes on a press that isn't) and stopped. A press inside the tooltip's own chart
+  // travels on to the chart, which also clears its selection and stops it there.
+  //
+  // Only while the tooltip is current: focus is in its chart, or the pointer is on it. A tooltip
+  // kept up by a selection outlives both, and then it is not what the key is for: an Escape that
+  // closes a menu, combobox or dialog elsewhere on the page is left alone, to reach it. (The
+  // tooltip stays: WCAG 1.4.13 asks for a way to dismiss content that hover or focus brought up.)
   useEffect(() => {
     if (!state.visible) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
+      const tip = document.getElementById(tooltipId);
+      const chart = tip?.closest(".raster-chart") ?? tip?.parentElement;
+      if (!chart) return;
+      const focused = document.activeElement;
+      if (!(focused && chart.contains(focused)) && !chart.matches(":hover")) return;
       hide();
       e.preventDefault();
-      const chart = document.getElementById(tooltipId)?.closest(".raster-chart");
-      if (!(e.target instanceof Node && chart?.contains(e.target))) e.stopPropagation();
+      if (!(e.target instanceof Node && chart.contains(e.target))) e.stopPropagation();
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
