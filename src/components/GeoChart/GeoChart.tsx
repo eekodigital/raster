@@ -184,7 +184,7 @@ function geoPath(coordinates: number[][][], project: ProjectionFn, s: ScaleParam
 }
 
 const SURFACE = "var(--raster-surface, light-dark(#ffffff, #121212))";
-const DEFAULT_COLOR_SCALE = [
+export const DEFAULT_COLOR_SCALE = [
   `color-mix(in srgb, ${seriesColor(0)} 15%, ${SURFACE})`,
   `color-mix(in srgb, ${seriesColor(0)} 55%, ${SURFACE})`,
   seriesColor(0),
