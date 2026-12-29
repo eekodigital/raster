@@ -209,7 +209,8 @@ export function ScatterChart({
 
   const references = placeReferences(
     "ScatterChart",
-    referenceLines,
+    // With no point there is no axis for a line to sit on.
+    allPoints.length === 0 ? [] : referenceLines,
     (r) =>
       Number.isFinite(r.value)
         ? r.axis === "x"

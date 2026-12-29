@@ -438,6 +438,80 @@ describe.each(Object.entries(MODES))("%s", (modeName, mode) => {
     );
 });
 
+/** I7: a chart with nothing to draw has no axis, so a reference line has nothing to sit on: none is drawn or said. */
+describe.each([
+  [
+    "LineChart",
+    (f: ValuesFixture) => (
+      <LineChart
+        title="T"
+        categories={categoriesOf(f)}
+        series={[{ name: "s", data: f.values as number[] }]}
+        referenceLines={[{ value: 5, label: "Target" }]}
+      />
+    ),
+  ],
+  [
+    "BarChart vertical",
+    (f: ValuesFixture) => (
+      <BarChart
+        title="T"
+        data={f.values.map((v, i) => ({ label: categoriesOf(f)[i], value: v as number }))}
+        referenceLines={[{ value: 5, label: "Target" }]}
+      />
+    ),
+  ],
+  [
+    "BarChart horizontal",
+    (f: ValuesFixture) => (
+      <BarChart
+        title="T"
+        direction="horizontal"
+        data={f.values.map((v, i) => ({ label: categoriesOf(f)[i], value: v as number }))}
+        referenceLines={[{ value: 5, label: "Target" }]}
+      />
+    ),
+  ],
+  [
+    "BarChart stacked",
+    (f: ValuesFixture) => (
+      <BarChart
+        title="T"
+        stacked
+        categories={categoriesOf(f)}
+        series={lineSeries(f, false).concat({ name: "u", data: f.values as number[] })}
+        referenceLines={[{ value: 5, label: "Target" }]}
+      />
+    ),
+  ],
+  [
+    "ScatterChart",
+    (f: ValuesFixture) => (
+      <ScatterChart
+        title="T"
+        data={f.values.map((v, i) => ({ x: i, y: v as number }))}
+        referenceLines={[
+          { value: 5, label: "Target" },
+          { value: 1, label: "Start", axis: "x" },
+        ]}
+      />
+    ),
+  ],
+])("%s with nothing to draw", (_, render) => {
+  it("draws and says no reference line", () => {
+    const root = serverRender(render(VALUE_FIXTURES.allMissing));
+    expect(root.querySelector(".raster-chart__reference")).toBeNull();
+    expect(summaryText(root)).not.toContain("Target");
+    expect(root.textContent).not.toContain("Target");
+    expect(root.textContent).not.toContain("Start");
+  });
+  it("still draws it once there is a value", () => {
+    const root = serverRender(render({ values: [1, 2, 3] }));
+    expect(root.querySelector(".raster-chart__reference")).not.toBeNull();
+    expect(summaryText(root)).toContain("Target");
+  });
+});
+
 describe.each(Object.entries(GAUGES))("gauges › %s", (_, g: GaugeFixture) => {
   const noValue = !Number.isFinite(g.value);
   const invalid = noValue || (g.min ?? 0) >= g.max;

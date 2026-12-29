@@ -200,7 +200,10 @@ export function BarChart({
   );
   const references = placeReferences(
     "BarChart",
-    referenceLines.map((r) => ({ ...r, axis: isHorizontal ? ("x" as const) : undefined })),
+    // With nothing to draw there is no axis for a line to sit on.
+    noValues
+      ? []
+      : referenceLines.map((r) => ({ ...r, axis: isHorizontal ? ("x" as const) : undefined })),
     (r) => (Number.isFinite(r.value) ? [valueScale(r.value), format(r.value)] : null),
     plotWidth,
     plotHeight,
