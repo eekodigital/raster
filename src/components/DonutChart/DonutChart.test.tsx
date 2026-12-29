@@ -279,6 +279,19 @@ describe("DonutChart negative and zero values (#226)", () => {
     });
   });
 
+  it("says what cannot be drawn when a zero is all that is left beside it", () => {
+    warned(() => {
+      const root = segments([0, -5]);
+      expect(markNames(root)).toEqual([]);
+      expect(summaryText(root)).toBe(
+        "Donut chart, 1 point. 1 point cannot be drawn. Values from 0 to 0.",
+      );
+      expect(root.querySelector(".raster-chart__no-data")?.textContent).toBe(
+        "1 point cannot be drawn",
+      );
+    });
+  });
+
   it("never gives a share below 0% or above 100%, and the drawn ones sum to 100%", () => {
     warned(() => {
       const s = shares(segments([10, -5, 20]));

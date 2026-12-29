@@ -198,7 +198,8 @@ export function DonutChart({
         );
       })}
 
-      {present.length === 0 && (
+      {/* Nothing drawn, and a reason to say so: no value at all, or values that cannot be drawn. */}
+      {visible.length === 0 && (present.length === 0 || cannotDraw > 0) && (
         <text
           x={cx}
           y={cx}
