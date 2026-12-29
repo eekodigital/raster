@@ -1,3 +1,4 @@
+import { warnDev } from "../../utils/data.js";
 import type { ChartLabels } from "../../utils/labels.js";
 
 /**
@@ -29,9 +30,12 @@ export function referenceValues(
 
 /**
  * Places each line with `place` (its px position and formatted value, or
- * null), leaving out any that can't be placed or fall off the plot.
+ * null), leaving out any that can't be placed or fall off the plot. Each one
+ * left out is a development warning from `chart` (a reference line is the
+ * author's, so it is never "missing data").
  */
-export function placeReferences<R extends { label: string; axis?: "x" | "y" }>(
+export function placeReferences<R extends { value: unknown; label: string; axis?: "x" | "y" }>(
+  chart: string,
   lines: R[],
   place: (line: R) => [at: number, value: string] | null,
   plotWidth: number,
@@ -41,11 +45,29 @@ export function placeReferences<R extends { label: string; axis?: "x" | "y" }>(
   return lines.flatMap((r) => {
     const placed = place(r);
     const vertical = r.axis === "x";
-    if (!placed) return [];
+    const skip = (why: string) => {
+      const v =
+        r.value instanceof Date
+          ? Number.isNaN(+r.value)
+            ? "Invalid Date"
+            : r.value.toISOString()
+          : String(r.value);
+      warnDev(`${chart}: reference line "${r.label}" is ${v}; ${why}, so it is not drawn.`);
+      return [];
+    };
+    if (!placed)
+      return skip(
+        typeof r.value === "number" || r.value instanceof Date
+          ? Number.isFinite(+r.value)
+            ? "it has no axis to sit on"
+            : "it is not a finite number"
+          : "it has no axis to sit on",
+      );
     const [at, value] = placed;
+    if (!Number.isFinite(at)) return skip("it cannot be placed");
     return at >= 0 && at <= (vertical ? plotWidth : plotHeight)
       ? [{ at, vertical, text: labels.referenceLine(r.label, value) }]
-      : [];
+      : skip("it is off the plot");
   });
 }
 

@@ -195,6 +195,7 @@ export function BarChart({
     isHorizontal ? [0, plotWidth] : [plotHeight, 0],
   );
   const references = placeReferences(
+    "BarChart",
     referenceLines.map((r) => ({ ...r, axis: isHorizontal ? ("x" as const) : undefined })),
     (r) => (Number.isFinite(r.value) ? [valueScale(r.value), format(r.value)] : null),
     plotWidth,

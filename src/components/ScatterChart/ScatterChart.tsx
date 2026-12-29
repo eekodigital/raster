@@ -196,6 +196,7 @@ export function ScatterChart({
   });
 
   const references = placeReferences(
+    "ScatterChart",
     referenceLines,
     (r) =>
       Number.isFinite(r.value)

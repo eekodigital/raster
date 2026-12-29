@@ -219,6 +219,7 @@ export function LineChart({
   const noValues = present.length === 0;
   // Vertical lines need a time axis that can place them. With no value there are no lines.
   const references = placeReferences(
+    "LineChart",
     noValues ? [] : referenceLines,
     (r) => {
       if (r.axis !== "x")

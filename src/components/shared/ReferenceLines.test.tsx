@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { axe } from "../../test-utils/axe.js";
 import { openTable } from "../../test-utils/chart.js";
 import { timeAxis } from "../../utils/time.js";
@@ -277,5 +277,134 @@ describe("reference lines", () => {
     );
     openTable();
     expect(await axe(container)).toHaveNoViolations();
+  });
+});
+
+describe("reference lines that cannot be placed (development warnings)", () => {
+  const warnings = (fn: () => void) => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      fn();
+      return [...new Set(warn.mock.calls.map((c) => c[0]))];
+    } finally {
+      warn.mockRestore();
+    }
+  };
+  const WEEKS = ["W1", "W2"];
+
+  it.each([
+    ["NaN", NaN, "NaN"],
+    ["Infinity", Infinity, "Infinity"],
+    ["-Infinity", -Infinity, "-Infinity"],
+  ])("LineChart warns for a %s line and draws none", (_, value, text) => {
+    let html = "";
+    expect(
+      warnings(() => {
+        html = renderToString(
+          <LineChart
+            title="P"
+            categories={WEEKS}
+            series={[{ name: "V", data: [1, 2] }]}
+            referenceLines={[{ value, label: "Target" }]}
+          />,
+        );
+      }),
+    ).toEqual([
+      `[raster] LineChart: reference line "Target" is ${text}; it is not a finite number, so it is not drawn.`,
+    ]);
+    expect(html).not.toContain("raster-chart__reference-line");
+  });
+
+  it("BarChart warns for a non-finite line", () => {
+    expect(
+      warnings(() => {
+        renderToString(
+          <BarChart
+            title="P"
+            data={[{ label: "a", value: 1 }]}
+            referenceLines={[{ value: NaN, label: "Floor" }]}
+          />,
+        );
+      }),
+    ).toEqual([
+      '[raster] BarChart: reference line "Floor" is NaN; it is not a finite number, so it is not drawn.',
+    ]);
+  });
+
+  it("ScatterChart warns for a non-finite line, on either axis", () => {
+    expect(
+      warnings(() => {
+        renderToString(
+          <ScatterChart
+            title="P"
+            data={[{ x: 1, y: 2 }]}
+            referenceLines={[
+              { value: Infinity, label: "Cap", axis: "x" },
+              { value: NaN, label: "Goal" },
+            ]}
+          />,
+        );
+      }),
+    ).toEqual([
+      '[raster] ScatterChart: reference line "Cap" is Infinity; it is not a finite number, so it is not drawn.',
+      '[raster] ScatterChart: reference line "Goal" is NaN; it is not a finite number, so it is not drawn.',
+    ]);
+  });
+
+  it("LineChart warns for a line off the plot", () => {
+    expect(
+      warnings(() => {
+        renderToString(
+          <LineChart
+            title="P"
+            xAxis={timeAxis(["2026-10-01", "2026-10-02"])}
+            series={[{ name: "V", data: [1, 2] }]}
+            referenceLines={[{ value: "2030-01-01", label: "Later", axis: "x" }]}
+          />,
+        );
+      }),
+    ).toEqual([
+      '[raster] LineChart: reference line "Later" is 2030-01-01; it is off the plot, so it is not drawn.',
+    ]);
+  });
+
+  it("LineChart warns for an x line with no time axis to place it", () => {
+    expect(
+      warnings(() => {
+        renderToString(
+          <LineChart
+            title="P"
+            categories={WEEKS}
+            series={[{ name: "V", data: [1, 2] }]}
+            referenceLines={[{ value: "2026-10-02", label: "Launch", axis: "x" }]}
+          />,
+        );
+      }),
+    ).toEqual([
+      '[raster] LineChart: reference line "Launch" is 2026-10-02; it has no axis to sit on, so it is not drawn.',
+    ]);
+  });
+
+  it("does not warn for lines on the plot, or when no value is drawn", () => {
+    expect(
+      warnings(() => {
+        renderToString(
+          <LineChart
+            title="P"
+            categories={WEEKS}
+            series={[{ name: "V", data: [1, 2] }]}
+            referenceLines={[{ value: 5, label: "Target" }]}
+          />,
+        );
+        renderToString(
+          <LineChart
+            title="P"
+            categories={WEEKS}
+            series={[{ name: "V", data: [null, null] }]}
+            referenceLines={[{ value: 5, label: "Target" }]}
+          />,
+        );
+      }),
+    ).toEqual([]);
   });
 });
