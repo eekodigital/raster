@@ -49,64 +49,47 @@ describe("ChartTooltip", () => {
     expect(el.hasAttribute("data-visible")).toBe(true);
   });
 
-  describe("stays inside its container", () => {
-    afterEach(() => vi.restoreAllMocks());
-
-    // Tooltip 80px wide in a 300px-wide container.
-    function sized(x: number, tipWidth = 80) {
-      vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(tipWidth);
-      vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(300);
-      render(
-        <div>
-          <ChartTooltip id="t" visible x={x} y={10} content="Visitors, 30 Sep: 1,234" />
-        </div>,
-      );
-      return screen.getByRole("tooltip").style.transform;
-    }
-
-    it("centres on the point when it fits", () => {
-      expect(sized(150)).toBe("translate(calc(-50% + 0px), -100%)");
-    });
-
-    it("shifts left at the right edge instead of overflowing", () => {
-      // Centred at 290 it would span 250–330; clamped to 220–300.
-      expect(sized(290)).toBe("translate(calc(-50% + -30px), -100%)");
-    });
-
-    it("shifts right at the left edge", () => {
-      expect(sized(10)).toBe("translate(calc(-50% + 30px), -100%)");
-    });
-
-    it("pins to the left edge when wider than the container", () => {
-      expect(sized(100, 400)).toBe("translate(calc(-50% + 100px), -100%)");
-    });
+  // Where it goes once it has a size is `placeTooltip`'s (place.test.ts), and what that looks like
+  // in a browser is e2e/tooltip.spec.ts: happy-dom lays nothing out, so there is no size to place.
+  it("is centred above its point until it has been measured", () => {
+    render(<ChartTooltip id="t" visible x={150} y={10} yBelow={40} content="Visitors: 1,234" />);
+    const style = screen.getByRole("tooltip").style;
+    expect(style.left).toBe("150px");
+    expect(style.top).toBe("10px");
+    expect(style.transform).toBe("translate(-50%, -100%)");
   });
 
-  describe("flips below the mark when there is no room above", () => {
+  describe("once measured", () => {
     afterEach(() => vi.restoreAllMocks());
 
-    function sizedY(y: number, yBelow: number, tipHeight = 40) {
-      vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(80);
-      vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(tipHeight);
-      vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(300);
+    /** A tooltip 80 by 30 px in a container 300 by 200 px. */
+    function measured(props: Partial<React.ComponentProps<typeof ChartTooltip>>) {
+      vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
+        this: HTMLElement,
+      ) {
+        return this.id === "t" ? new DOMRect(0, 0, 80, 30) : new DOMRect(0, 0, 300, 200);
+      });
       render(
         <div>
-          <ChartTooltip id="t" visible x={150} y={y} yBelow={yBelow} content="A long tooltip" />
+          <ChartTooltip id="t" visible x={150} y={100} yBelow={130} content="A" {...props} />
         </div>,
       );
-      return screen.getByRole("tooltip").style;
+      return screen.getByRole("tooltip");
     }
 
-    it("stays above when it fits", () => {
-      const style = sizedY(100, 130);
-      expect(style.top).toBe("100px");
-      expect(style.transform).toBe("translate(calc(-50% + 0px), -100%)");
+    it("is placed by its own size and its container's", () => {
+      const tip = measured({ x: 290 });
+      // 80 px wide, centred on 290, it would end at 330: it ends at 300.
+      expect(tip.style.left).toBe("220px");
+      expect(tip.style.top).toBe("70px");
+      expect(tip.style.transform).toBe("");
+      expect(tip.hasAttribute("data-gap")).toBe(false);
     });
 
-    it("sits below the mark when it would cross the top", () => {
-      const style = sizedY(20, 50);
-      expect(style.top).toBe("50px");
-      expect(style.transform).toBe("translate(calc(-50% + 0px), 0)");
+    it("says which of its edges faces a mark it sits beside, for the bridge across the gap", () => {
+      const tip = measured({ beside: { left: 92, right: 148, y: 100 }, bridge: true });
+      expect(tip.style.left).toBe("148px");
+      expect(tip.getAttribute("data-gap")).toBe("left");
     });
   });
 });
@@ -126,6 +109,21 @@ describe("useChartTooltip", () => {
   it("records where to put the tooltip above and below the mark", () => {
     const { result } = shown();
     expect(result.current.tooltipProps).toMatchObject({ x: 55, y: 46, yBelow: 84 });
+  });
+
+  it("records where to put the tooltip beside the mark, when asked", () => {
+    const hook = renderHook(() => useChartTooltip());
+    const at = [rect(50, 60, 10, 20), rect(0, 0, 300, 200)] as const;
+    act(() => hook.result.current.show("x", ...at, "beside"));
+    expect(hook.result.current.tooltipProps).toMatchObject({
+      beside: { left: 42, right: 68, y: 70 },
+      bridge: true,
+    });
+    act(() => hook.result.current.show("x", ...at, "bridged"));
+    expect(hook.result.current.tooltipProps).toMatchObject({ beside: undefined, bridge: true });
+    // A point's tooltip: above it, and the gap is not the tooltip's.
+    act(() => hook.result.current.show("x", ...at));
+    expect(hook.result.current.tooltipProps).toMatchObject({ beside: undefined, bridge: false });
   });
 
   it("is dismissed by Escape pressed anywhere, as when only hovering", () => {

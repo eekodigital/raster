@@ -334,6 +334,10 @@ export function BarChart({
         onActivate: activate,
         selected,
         dimmed: selection.selected !== null && !selected,
+        // A vertical stack's bars sit one on another: a tooltip above one would cover the rest of
+        // its stack, and have them between it and the pointer. It goes beside the stack. Elsewhere
+        // it is above the bar, across a gap that the next row of horizontal bars can lie in.
+        tipReach: stacked && multi && !isHorizontal ? "beside" : "bridged",
       });
       // A missing value's stop is a guide along its category, with no label of its own, when
       // there is no room for one: nothing at all drawn, or a stack, whose slot is shared with the

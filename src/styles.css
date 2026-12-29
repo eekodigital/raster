@@ -241,9 +241,11 @@
 .raster-tooltip {
   position: absolute;
   pointer-events: none;
-  /* Wraps rather than running past the chart. */
+  /* Wraps rather than running past the chart: the padding is part of the width. */
+  box-sizing: border-box;
   width: max-content;
   max-width: min(20rem, 100%);
+  overflow-wrap: anywhere;
   padding: 0.25rem 0.5rem;
   background: var(--raster-tooltip-bg, light-dark(#1f1f1f, #f5f5f5));
   color: var(--raster-tooltip-text, light-dark(#ffffff, #121212));
@@ -258,6 +260,30 @@
 .raster-tooltip[data-visible] {
   pointer-events: auto;
   opacity: 1;
+}
+
+/* A bar's tooltip owns the gap between the two (14px above or below the bar, 8px beside it), so
+   the pointer crosses to it without another bar's tooltip taking its place. */
+.raster-tooltip[data-gap]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.raster-tooltip[data-gap="top"]::before {
+  top: -14px;
+}
+
+.raster-tooltip[data-gap="bottom"]::before {
+  bottom: -14px;
+}
+
+.raster-tooltip[data-gap="left"]::before {
+  left: -8px;
+}
+
+.raster-tooltip[data-gap="right"]::before {
+  right: -8px;
 }
 
 /* ── LineChart ──────────────────────────────────────────────────────────── */

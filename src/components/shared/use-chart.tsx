@@ -4,6 +4,7 @@ import { resolveLabels, summarize } from "../../utils/labels.js";
 import type { ChartLabelOverrides, NumberFormat, SummaryParts } from "../../utils/labels.js";
 import type { useRovingFocus } from "../../utils/use-roving-focus.js";
 import { useChartTooltip } from "../ChartTooltip/ChartTooltip.js";
+import type { TooltipReach } from "../ChartTooltip/ChartTooltip.js";
 
 type Tooltip = ReturnType<typeof useChartTooltip>;
 
@@ -53,6 +54,8 @@ type MarkOptions = {
   onActivate?: (row: number, item: number) => void;
   selected?: boolean;
   dimmed?: boolean;
+  /** How the pointer reaches the tooltip past other marks: for bars. */
+  tipReach?: TooltipReach;
 };
 
 /** Role, name, state, focus and tooltip props for one chart mark. */
@@ -65,8 +68,9 @@ export function markProps({
   onActivate,
   selected = false,
   dimmed = false,
+  tipReach,
 }: MarkOptions) {
-  const tip = tooltip.handlers(label);
+  const tip = tooltip.handlers(label, tipReach);
   const keepTip = () => {
     if (!selected) tooltip.hide();
   };

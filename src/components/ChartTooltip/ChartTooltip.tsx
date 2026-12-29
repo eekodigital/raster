@@ -1,4 +1,6 @@
 import { useState, useCallback, useEffect, useId, useLayoutEffect, useRef } from "react";
+import { placeTooltip } from "./place.js";
+import type { Beside, Placement } from "./place.js";
 
 type TooltipState = {
   visible: boolean;
@@ -6,8 +8,21 @@ type TooltipState = {
   y: number;
   /** Where the tooltip's top sits if it has to go below the mark. */
   yBelow: number;
+  /** Where it goes instead, for a mark in a stack: beside it. */
+  beside?: Beside;
+  /** The gap between it and its mark is its own, for the pointer to cross. */
+  bridge: boolean;
   content: string;
 };
+
+/**
+ * How the pointer gets from a mark to its tooltip when other marks lie between them, as they do
+ * for bars: `bridged` makes the gap part of the tooltip, so the marks under it don't take the
+ * pointer; `beside` also puts the tooltip to the mark's side, not above it, for a mark with others
+ * stacked above and below. Points are left alone: a bridge would keep the pointer from a point
+ * just above.
+ */
+export type TooltipReach = "bridged" | "beside";
 
 /** How long the pointer has to get from a mark onto its tooltip (WCAG 1.4.13, hoverable). */
 const LEAVE_DELAY = 150;
@@ -24,21 +39,30 @@ export function useChartTooltip() {
     x: 0,
     y: 0,
     yBelow: 0,
+    bridge: false,
     content: "",
   });
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const cancel = useCallback(() => clearTimeout(timer.current), []);
 
   const show = useCallback(
-    (content: string, rect: DOMRect, containerRect: DOMRect) => {
+    (content: string, rect: DOMRect, containerRect: DOMRect, reach?: TooltipReach) => {
       cancel();
+      const left = rect.left - containerRect.left;
+      const top = rect.top - containerRect.top;
       setState({
         visible: true,
-        x: rect.left - containerRect.left + rect.width / 2,
+        x: left + rect.width / 2,
         // 14 px above the mark: clear of a focused point's ring (scaled 1.6×
         // plus a 3 px outline), even if measured before the scale has finished.
-        y: rect.top - containerRect.top - 14,
-        yBelow: rect.bottom - containerRect.top + 14,
+        y: top - 14,
+        yBelow: top + rect.height + 14,
+        // 8 px to the side: clear of a bar's focus ring. The stylesheet's bridge is as wide.
+        beside:
+          reach === "beside"
+            ? { left: left - 8, right: left + rect.width + 8, y: top + rect.height / 2 }
+            : undefined,
+        bridge: !!reach,
         content,
       });
     },
@@ -66,12 +90,13 @@ export function useChartTooltip() {
     return () => document.removeEventListener("keydown", onKey);
   }, [state.visible, hide]);
 
-  /** Shows `content` above the event's target, relative to its chart container. */
+  /** Shows `content` by the event's target, relative to its chart container. */
   const showFor = useCallback(
-    (content: string) => (e: React.SyntheticEvent<SVGElement>) => {
+    (content: string, reach?: TooltipReach) => (e: React.SyntheticEvent<SVGElement>) => {
       const el = e.currentTarget;
       const container = el.closest("[data-chart-container]");
-      if (container) show(content, el.getBoundingClientRect(), container.getBoundingClientRect());
+      if (container)
+        show(content, el.getBoundingClientRect(), container.getBoundingClientRect(), reach);
     },
     [show],
   );
@@ -82,10 +107,10 @@ export function useChartTooltip() {
     tooltipProps: { ...state, onMouseEnter: cancel, onMouseLeave: hideSoon },
     show,
     hide,
-    handlers: (content: string) => ({
-      onMouseEnter: showFor(content),
+    handlers: (content: string, reach?: TooltipReach) => ({
+      onMouseEnter: showFor(content, reach),
       onMouseLeave: hideSoon,
-      onFocus: showFor(content),
+      onFocus: showFor(content, reach),
       onBlur: hide,
       "aria-describedby": tooltipId,
     }),
@@ -99,6 +124,16 @@ export type ChartTooltipProps = {
   y: number;
   /** Where its top sits if there's no room above `y`. Default: stay above. */
   yBelow?: number;
+  /**
+   * Places it beside the mark instead of above it: its left edge at `right`, or with no room
+   * there its right edge at `left`, centred on `y`.
+   */
+  beside?: Beside;
+  /**
+   * Makes the gap between it and its mark part of it, so the pointer can cross to it over other
+   * marks without their tooltips replacing it.
+   */
+  bridge?: boolean;
   content: string;
   onMouseEnter?: () => void;
   onMouseLeave?: () => void;
@@ -115,6 +150,8 @@ export function ChartTooltip({
   x,
   y,
   yBelow,
+  beside,
+  bridge,
   content,
   decorative,
   onMouseEnter,
@@ -122,20 +159,18 @@ export function ChartTooltip({
 }: ChartTooltipProps) {
   const isActive = visible && content.length > 0;
   const ref = useRef<HTMLDivElement>(null);
-  // Nudge that keeps the tooltip inside its container at the edges, and
-  // whether it has flipped below the mark for want of room above.
-  const [shift, setShift] = useState(0);
-  const [below, setBelow] = useState(false);
+  // Where it goes, once it has a size: inside its container (see `placeTooltip`).
+  const [at, setAt] = useState<Placement>();
   useLayoutEffect(() => {
     const el = ref.current;
     const box = el?.parentElement;
     if (!el || !box || !isActive) return;
-    const w = el.offsetWidth;
-    const left = x - w / 2;
-    const max = box.clientWidth - w;
-    setShift(max < 0 ? -left : Math.min(Math.max(left, 0), max) - left);
-    setBelow(yBelow !== undefined && el.offsetHeight > y);
-  }, [x, y, yBelow, content, isActive]);
+    const tip = el.getBoundingClientRect();
+    const room = box.getBoundingClientRect();
+    // With no size (not laid out) it is left centred above the mark.
+    if (tip.width)
+      setAt(placeTooltip({ x, y, yBelow, beside }, tip.width, tip.height, room.width, room.height));
+  }, [x, y, yBelow, beside, content, isActive]);
   return (
     <div
       ref={ref}
@@ -143,11 +178,12 @@ export function ChartTooltip({
       {...(isActive && !decorative ? { role: "tooltip" } : { "aria-hidden": true })}
       className="raster-tooltip"
       data-visible={isActive || undefined}
-      style={{
-        left: x,
-        top: below ? yBelow : y,
-        transform: `translate(calc(-50% + ${shift}px), ${below ? "0" : "-100%"})`,
-      }}
+      data-gap={(bridge && at?.gap) || undefined}
+      style={
+        at
+          ? { left: at.left, top: at.top }
+          : { left: x, top: y, transform: "translate(-50%, -100%)" }
+      }
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
     >
