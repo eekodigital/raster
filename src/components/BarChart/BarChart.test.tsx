@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { axe } from "../../test-utils/axe.js";
 import { focusedName, openTable, press, tableText, tabStops } from "../../test-utils/chart.js";
@@ -1025,5 +1026,20 @@ describe("BarChart single series names (#175)", () => {
       />,
     );
     expect(markNames(two)).toEqual(["Sales, a: 1, 1 of 1", "Costs, a: 2, 1 of 1"]);
+  });
+});
+
+describe("BarChart long series", () => {
+  it("renders 150,000 values without overflowing the call stack", () => {
+    const count = 150_000;
+    // As a string: parsing that many bars into the test DOM is slow and heavy.
+    const html = renderToString(
+      <BarChart
+        title="T"
+        categories={Array.from({ length: count }, (_, i) => `c${i}`)}
+        series={[{ name: "s", data: Array.from({ length: count }, (_, i) => i) }]}
+      />,
+    );
+    expect(html).toContain("150,000 points");
   });
 });

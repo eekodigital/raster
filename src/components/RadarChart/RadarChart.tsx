@@ -118,7 +118,7 @@ export function RadarChart({
     }),
   );
   // The scale runs from the centre (0) to `max`; a `max` that can't be a scale is ignored.
-  const auto = Math.max(...presentOf(nonNegative.flat()), 1);
+  const auto = Math.max(domain(nonNegative.flat())?.[1] ?? 1, 1);
   const validMax = maxProp !== undefined && Number.isFinite(maxProp) && maxProp > 0;
   if (maxProp !== undefined && !validMax)
     warnDev(`RadarChart: max is ${maxProp}; it must be a number above 0, so ${auto} is used.`);

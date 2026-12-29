@@ -154,9 +154,10 @@ export function BarChart({
     ...(stacked ? categories.flatMap((_, i) => stackEnds(i)) : barValues),
     ...referenceValues(referenceLines, "y"),
   ].filter(isPresent);
-  const valueMin0 = Math.min(0, ...reach);
+  const [reachMin, reachMax] = domain(reach) ?? [0, 0];
+  const valueMin0 = Math.min(0, reachMin);
   // With nothing above zero and something below it, the axis ends at zero.
-  const valueMax0 = Math.max(valueMin0 < 0 ? 0 : 1, ...reach);
+  const valueMax0 = Math.max(valueMin0 < 0 ? 0 : 1, reachMax);
   // Rounded out to whole ticks, so no bar is beyond the last gridline.
   const [valueMin, valueMax] = niceExtent(valueMin0, valueMax0, 4);
   const valueTicks = ticks(valueMin, valueMax, 4);
@@ -166,7 +167,7 @@ export function BarChart({
   // Category labels by their estimated width: rotated when they're wider than
   // a bar's slot (vertical), or given a left margin to fit (horizontal), up to
   // a limit past which they're cut with an ellipsis.
-  const longest = Math.max(0, ...categories.map((c) => c.length)) * TICK_CHAR;
+  const longest = categories.reduce((most, c) => Math.max(most, c.length), 0) * TICK_CHAR;
   // Vertical bars: the left margin fits the value axis's labels.
   const tickText = tickFormat(valueTicks);
   const valueLeft = valueAxisMargin(valueTicks.map(tickText), yLabel);
