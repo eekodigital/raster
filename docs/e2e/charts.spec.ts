@@ -252,7 +252,11 @@ test.describe("export", () => {
     const file = await download;
     expect(file.suggestedFilename()).toBe("visitors.svg");
     const svg = await (await file.createReadStream()).toArray();
-    expect(Buffer.concat(svg).toString()).toMatch(/^<svg[^>]*aria-roledescription="chart"/);
+    const text = Buffer.concat(svg).toString();
+    expect(text).toMatch(/^<svg/);
+    expect(text).toContain('aria-roledescription="chart"');
+    // The title and every legend entry travel with the chart (#193).
+    expect(text).toMatch(/<text[^>]*>Visitors this week<\/text>/);
   });
 });
 

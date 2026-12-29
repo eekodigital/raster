@@ -91,6 +91,32 @@ function downloadBlob(blob: Blob, filename: string) {
   URL.revokeObjectURL(url);
 }
 
+const SVG_NS = "http://www.w3.org/2000/svg";
+
+/** Where `el` sits relative to `origin`, as drawn. */
+function placed(r: DOMRect, origin: DOMRect) {
+  return { x: r.left - origin.left, y: r.top - origin.top };
+}
+
+/** A `<text>` with `el`'s font and colour, at the text's own place on the page. */
+function textAt(el: Element, textNode: Node, origin: DOMRect) {
+  const range = document.createRange();
+  range.selectNodeContents(textNode);
+  const r = range.getBoundingClientRect();
+  const text = document.createElementNS(SVG_NS, "text");
+  text.textContent = textNode.textContent;
+  const computed = getComputedStyle(el);
+  for (const prop of ["font-family", "font-size", "font-weight"]) {
+    text.setAttribute(prop, computed.getPropertyValue(prop));
+  }
+  text.setAttribute("fill", computed.getPropertyValue("color"));
+  text.setAttribute("dominant-baseline", "central");
+  const { x, y } = placed(r, origin);
+  text.setAttribute("x", String(x));
+  text.setAttribute("y", String(y + r.height / 2));
+  return { text, rect: r };
+}
+
 function prepareExportSvg(
   target: Element,
 ): { clone: SVGElement; width: number; height: number } | null {
@@ -100,16 +126,63 @@ function prepareExportSvg(
     target.matches("svg") ? target : target.querySelector("svg[data-raster-chart]")
   ) as SVGSVGElement | null;
   if (!source) return null;
-  const clone = source.cloneNode(true) as SVGElement;
+  const chart = source.cloneNode(true) as SVGElement;
 
   // Set explicit dimensions for standalone rendering
-  const { width, height } = source.getBoundingClientRect();
-  clone.setAttribute("width", String(width));
-  clone.setAttribute("height", String(height));
-  clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+  const box = source.getBoundingClientRect();
+  chart.setAttribute("width", String(box.width));
+  chart.setAttribute("height", String(box.height));
+  chart.setAttribute("xmlns", SVG_NS);
+  inlineComputedStyles(chart, source);
 
-  inlineComputedStyles(clone, source);
-  return { clone, width, height };
+  // The title (a gauge's sits below its ring) and the legend, when the target
+  // holds them: a chart of several series can't be read without them. The
+  // title is left out when the chart hides it. Text is the page's own, so the
+  // wording and number formatting match.
+  const title = target.matches("svg")
+    ? null
+    : target.querySelector(".raster-chart__title:not(.raster-sr-only), .raster-gauge__label");
+  const legend = target.matches("svg") ? null : target.querySelector(".raster-legend");
+  if (!title && !legend) return { clone: chart, width: box.width, height: box.height };
+
+  const parts = [source, title, legend].filter(Boolean) as Element[];
+  const rects = parts.map((el) => el.getBoundingClientRect());
+  const origin = new DOMRect(
+    Math.min(...rects.map((r) => r.left)),
+    Math.min(...rects.map((r) => r.top)),
+    0,
+    0,
+  );
+  const width = Math.max(...rects.map((r) => r.right)) - origin.left;
+  const height = Math.max(...rects.map((r) => r.bottom)) - origin.top;
+
+  const root = document.createElementNS(SVG_NS, "svg");
+  root.setAttribute("xmlns", SVG_NS);
+  root.setAttribute("width", String(width));
+  root.setAttribute("height", String(height));
+  // The chart's own attributes (role, name) stay on the chart, nested.
+  const at = placed(box, origin);
+  chart.setAttribute("x", String(at.x));
+  chart.setAttribute("y", String(at.y));
+  root.append(chart);
+
+  const label = title?.firstChild;
+  if (title && label) root.append(textAt(title, label, origin).text);
+  for (const item of legend?.querySelectorAll(".raster-legend__item") ?? []) {
+    const swatch = item.querySelector("svg");
+    const name = item.lastChild;
+    if (swatch) {
+      const copy = swatch.cloneNode(true) as SVGElement;
+      copy.setAttribute("xmlns", SVG_NS);
+      inlineComputedStyles(copy, swatch);
+      const p = placed(swatch.getBoundingClientRect(), origin);
+      copy.setAttribute("x", String(p.x));
+      copy.setAttribute("y", String(p.y));
+      root.append(copy);
+    }
+    if (name?.nodeType === Node.TEXT_NODE) root.append(textAt(item, name, origin).text);
+  }
+  return { clone: root, width, height };
 }
 
 /**

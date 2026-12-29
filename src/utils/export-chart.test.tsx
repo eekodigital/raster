@@ -1,6 +1,8 @@
 import { render } from "@testing-library/react";
 import { createRef } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { Gauge } from "../components/Gauge/Gauge.js";
+import { LineChart } from "../components/LineChart/LineChart.js";
 import { exportPNG, exportSVG } from "./export-chart.js";
 import { useRootRef } from "./use-merged-ref.js";
 
@@ -168,5 +170,89 @@ describe("exportSVG target", () => {
     expect(await blobs[0].text()).toContain('class="chart"');
     expect(await blobs[1].text()).toContain('class="chart"');
     vi.restoreAllMocks();
+  });
+});
+
+describe("what an export carries", () => {
+  async function exported(target: Element | null) {
+    const blobs: Blob[] = [];
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    URL.createObjectURL = vi.fn(
+      (b: Blob) => (blobs.push(b), "blob:x"),
+    ) as typeof URL.createObjectURL;
+    URL.revokeObjectURL = vi.fn();
+    exportSVG(target);
+    const doc = new DOMParser().parseFromString(await blobs[0].text(), "image/svg+xml");
+    vi.restoreAllMocks();
+    return doc;
+  }
+  const texts = (doc: Document) =>
+    [...doc.documentElement.children]
+      .filter((e) => e.localName === "text")
+      .map((e) => e.textContent);
+
+  it("includes a multi-series chart's title and legend, in the page's words", async () => {
+    const ref = createRef<HTMLDivElement>();
+    render(
+      <LineChart
+        ref={ref}
+        title="Net change −3 points"
+        series={[
+          { name: "Pass", data: [1, 2, 3] },
+          { name: "Fail", data: [3, -2, 1] },
+        ]}
+        categories={["Jan", "Feb", "Mar"]}
+      />,
+    );
+    const doc = await exported(ref.current);
+    const onPage = [
+      ref.current!.querySelector(".raster-chart__title")!.textContent,
+      ...[...ref.current!.querySelectorAll(".raster-legend__item")].map((i) => i.textContent),
+    ];
+    expect(onPage).toEqual(["Net change −3 points", "Pass", "Fail"]);
+    expect(texts(doc)).toEqual(onPage);
+    // The chart is still there, with a swatch per series.
+    expect(doc.querySelector("svg[data-raster-chart]")).not.toBeNull();
+    expect(doc.documentElement.querySelectorAll(":scope > svg")).toHaveLength(3);
+  });
+
+  it("leaves out a title the chart hides", async () => {
+    const ref = createRef<HTMLDivElement>();
+    render(
+      <LineChart
+        ref={ref}
+        title="Hidden title"
+        hideTitle
+        series={[
+          { name: "Pass", data: [1, 2, 3] },
+          { name: "Fail", data: [3, 2, 1] },
+        ]}
+        categories={["Jan", "Feb", "Mar"]}
+      />,
+    );
+    expect(texts(await exported(ref.current))).toEqual(["Pass", "Fail"]);
+  });
+
+  it("includes a round gauge's title, which sits below the ring", async () => {
+    const ref = createRef<HTMLDivElement>();
+    render(<Gauge ref={ref} value={-5} min={-10} max={10} title="Balance" />);
+    const doc = await exported(ref.current);
+    expect(texts(doc)).toEqual(["Balance"]);
+    expect(doc.documentElement.textContent).toContain("−5");
+  });
+
+  it("is still the bare chart when the target is the SVG itself", async () => {
+    const ref = createRef<HTMLDivElement>();
+    render(
+      <LineChart
+        ref={ref}
+        title="T"
+        series={[{ name: "A", data: [1, 2] }]}
+        categories={["a", "b"]}
+      />,
+    );
+    const doc = await exported(ref.current!.querySelector("svg[data-raster-chart]"));
+    expect(doc.documentElement.hasAttribute("data-raster-chart")).toBe(true);
+    expect(texts(doc)).toEqual([]);
   });
 });
