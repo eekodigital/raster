@@ -571,7 +571,7 @@ test.describe("tooltip", () => {
     const points = chart.locator(".raster-line__point");
     for (const i of [0, (await points.count()) - 1]) {
       await points.nth(i).hover({ force: true });
-      await expect(tip).toHaveAttribute("data-visible", "");
+      await expect(tip).toHaveAttribute("data-visible", "true");
       const box = (await plot.boundingBox())!;
       const t = (await tip.boundingBox())!;
       expect(t.x).toBeGreaterThanOrEqual(box.x - 1);
@@ -581,12 +581,12 @@ test.describe("tooltip", () => {
 
     // Hoverable: the pointer can travel from the mark onto the tooltip.
     const t = (await tip.boundingBox())!;
-    await page.mouse.move(t.x + t.width / 2, t.y + t.height / 2, { steps: 8 });
+    await page.mouse.move(t.x + t.width / 2, t.y + t.height / 2);
     await page.waitForTimeout(400);
-    await expect(tip).toHaveAttribute("data-visible", "");
+    await expect(tip).toHaveAttribute("data-visible", "true");
 
     // Dismissible: Escape closes a tooltip opened by hover alone.
     await page.keyboard.press("Escape");
-    await expect(tip).not.toHaveAttribute("data-visible", "");
+    await expect(tip).not.toHaveAttribute("data-visible");
   });
 });

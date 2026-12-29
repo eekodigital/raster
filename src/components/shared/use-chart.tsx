@@ -80,6 +80,9 @@ export function markProps({
     onClick: onActivate ? () => onActivate(row, item) : undefined,
     onBlur: keepTip,
     onMouseEnter: tip.onMouseEnter,
-    onMouseLeave: keepTip,
+    // After a moment, so the pointer can get onto the tooltip.
+    onMouseLeave: () => {
+      if (!selected) tip.onMouseLeave();
+    },
   };
 }
