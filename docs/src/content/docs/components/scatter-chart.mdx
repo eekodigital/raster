@@ -65,7 +65,7 @@ Render the chart once its data has arrived, and show your own loading or error s
 
 - A `role="figure"` named by the visible `title` and described by a generated summary (chart type, series and the points drawn, then how many have no data or cannot be drawn, then the range).
 - The SVG is a `role="group"` with `aria-roledescription="chart"`; no `graphics-*` roles.
-- Named series are `role="group"`s. Each point is labelled `{series}, {x}: {y}, 3 of 12` (with its `label` when given). With `onSelect`, `selectedIndex` or a click handler, marks are `role="button"` with `aria-pressed`; otherwise they're static `role="img"`.
+- Named series are `role="group"`s. Each point is labelled `{x}: {y}, 3 of 12`, with `{series}, ` first when there is more than one series (with its `label` when given). With `onSelect`, `selectedIndex` or a click handler, marks are `role="button"` with `aria-pressed`; otherwise they're static `role="img"`.
 - Points use a different marker shape per series.
 - Arrow keys move in x order, so left and right match the drawing.
 - A visible **Show data table** disclosure (a native `<details>`/`<summary>`, so it opens without JavaScript) reveals a real table captioned `Data for {title}`, with `th scope` headers and values run through `formatX` and `formatValue`.
