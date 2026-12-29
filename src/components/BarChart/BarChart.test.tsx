@@ -1001,6 +1001,24 @@ describe("BarChart missing values (#186)", () => {
     expect(missingLabelsClear(root)).toEqual([]);
   });
 
+  it("puts a negative-only chart's label centred below the zero line when the slot is wide enough", () => {
+    const root = serverRender(
+      <BarChart
+        title="T"
+        data={[
+          { label: "a", value: -5 },
+          { label: "b", value: null },
+        ]}
+      />,
+    );
+    const label = root.querySelector("text.raster-bar__missing")!;
+    const zero = root.querySelector("line.raster-chart__grid--zero, line.raster-chart__axis")!;
+    expect(label.getAttribute("text-anchor")).toBe("middle");
+    expect(label.hasAttribute("transform")).toBe(false);
+    expect(at(label, "y", "y")).toBeGreaterThan(at(zero, "y1", "y"));
+    expect(missingLabelsClear(root)).toEqual([]);
+  });
+
   it("puts a horizontal negative-only chart's label before the zero line", () => {
     const root = serverRender(
       <BarChart

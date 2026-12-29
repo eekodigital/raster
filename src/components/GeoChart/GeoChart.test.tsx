@@ -364,3 +364,122 @@ describe("GeoChart missing region values", () => {
     screen.getByRole("img", { name: "Markers, London: No data, 1 of 1" });
   });
 });
+
+describe("GeoChart missing marker and region values", () => {
+  const places = (value: number | null | undefined) => [
+    { lat: 51.5, lon: -0.1, label: "London", value: 5 },
+    { lat: 48.9, lon: 2.35, label: "Paris", value: value as number },
+  ];
+  const names = (container: HTMLElement) =>
+    [...container.querySelectorAll("[role=img], [role=button]")].map((el) =>
+      el.getAttribute("aria-label"),
+    );
+
+  it.each([
+    ["null", null],
+    ["NaN", NaN],
+    ["Infinity", Infinity],
+    ["-Infinity", -Infinity],
+  ])("a marker whose value is %s reads as No data, and is not clicked with a value", (_, bad) => {
+    const onMarkClick = vi.fn();
+    const { container } = render(
+      <GeoChart topology={TOPOLOGY} markers={places(bad)} title="M" onMarkClick={onMarkClick} />,
+    );
+    expect(names(container)).toContain("Markers, Paris: No data, 2 of 2");
+    expect(container.innerHTML).not.toMatch(/NaN|Infinity|undefined/);
+    fireEvent.click(screen.getByRole("button", { name: "Markers, Paris: No data, 2 of 2" }));
+    expect(onMarkClick).toHaveBeenCalledWith(
+      expect.objectContaining({ index: { marker: 1 }, value: undefined }),
+    );
+    const table = openTable();
+    expect(tableText(table).flat()).toContain("No data");
+  });
+
+  it("a marker with no value at all is not 'No data': the value is left out", () => {
+    const { container } = render(
+      <GeoChart topology={TOPOLOGY} markers={places(undefined)} title="M" />,
+    );
+    expect(names(container)).toContain("Markers, Paris, 2 of 2");
+    expect(container.innerHTML).not.toMatch(/NaN|Infinity|undefined/);
+  });
+
+  it("a region whose value is undefined has no data, like one with no datum", () => {
+    const { container } = render(
+      <GeoChart
+        topology={TOPOLOGY}
+        data={[
+          { id: "GBR", value: 92 },
+          { id: "FRA", value: undefined as unknown as number },
+        ]}
+        title="M"
+      />,
+    );
+    expect(names(container)).toContain("France: No data, 2 of 3");
+    expect(names(container)).toContain("Fiji: No data, 3 of 3");
+    expect(container.innerHTML).not.toMatch(/NaN|Infinity|undefined/);
+  });
+
+  it("names a feature with no id or name by its place, and a datum with no label by its id", () => {
+    const topology = {
+      ...TOPOLOGY,
+      objects: {
+        countries: {
+          type: "GeometryCollection" as const,
+          geometries: [
+            { type: "Polygon" as const, arcs: [[0]] },
+            { type: "Polygon" as const, id: "FRA", arcs: [[1]] },
+          ],
+        },
+      },
+    };
+    const { container } = render(
+      <GeoChart topology={topology} data={[{ id: "FRA", value: 3 }]} title="M" />,
+    );
+    expect(names(container)).toEqual(["0: No data, 1 of 2", "FRA: 3, 2 of 2"]);
+  });
+});
+
+describe("GeoChart keyboard activation and filtering", () => {
+  it("activates a marker from the keyboard, as a click does", () => {
+    const onMarkClick = vi.fn();
+    render(
+      <GeoChart
+        topology={TOPOLOGY}
+        data={DATA}
+        markers={MARKERS}
+        title="M"
+        onMarkClick={onMarkClick}
+      />,
+    );
+    const paris = screen.getByRole("button", { name: /Paris/ });
+    press(paris, "Enter");
+    expect(onMarkClick).toHaveBeenCalledWith(
+      expect.objectContaining({ index: { marker: 1 }, value: 2100 }),
+    );
+    const uk = screen.getByRole("button", { name: /United Kingdom|UK/ });
+    press(uk, "Enter");
+    expect(onMarkClick).toHaveBeenLastCalledWith(
+      expect.objectContaining({ index: { region: "GBR" }, value: 92 }),
+    );
+  });
+
+  it("filters regions by name when they have no id, and by index when they have neither", () => {
+    const named = {
+      ...TOPOLOGY,
+      objects: {
+        countries: {
+          type: "GeometryCollection" as const,
+          geometries: [
+            { type: "Polygon" as const, properties: { name: "Kent" }, arcs: [[0]] },
+            { type: "Polygon" as const, properties: { name: "Fife" }, arcs: [[1]] },
+            { type: "Polygon" as const, arcs: [[1]] },
+          ],
+        },
+      },
+    };
+    const { container } = render(<GeoChart topology={named} filter={["Fife"]} title="M" />);
+    expect(
+      [...container.querySelectorAll("[role=img]")].map((el) => el.getAttribute("aria-label")),
+    ).toEqual(["Fife, 1 of 1"]);
+  });
+});

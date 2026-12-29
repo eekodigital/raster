@@ -264,6 +264,35 @@ describe("RadarChart missing values (#186)", () => {
     }
   });
 
+  it.each([
+    ["NaN", NaN],
+    ["a negative number", -5],
+    ["Infinity", Infinity],
+    ["-Infinity", -Infinity],
+  ])("treats a max of %s as invalid: warns, and draws as with no max", (_, max) => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const draw = (m?: number) =>
+        serverRender(
+          <RadarChart
+            title="T"
+            axes={["a", "b", "c"]}
+            series={[{ name: "s", data: [0, 5, 3] }]}
+            max={m}
+          />,
+        );
+      const root = draw(max);
+      expect(sound(root)).toEqual([]);
+      expect(warn).toHaveBeenCalledWith(
+        `[raster] RadarChart: max is ${max}; it must be a number above 0, so 5 is used.`,
+      );
+      expect(root.innerHTML).toBe(draw().innerHTML);
+      expect(root.innerHTML).not.toMatch(/NaN|Infinity/);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
   it("does not warn for a valid max", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     try {

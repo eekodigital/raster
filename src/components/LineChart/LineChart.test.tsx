@@ -866,6 +866,27 @@ describe("LineChart dense mode", () => {
     }
   });
 
+  it("finds the point under the pointer from the SVG's box when it has no screen transform", () => {
+    const onSelect = vi.fn();
+    const { container } = render(
+      <LineChart
+        series={[big(300), { name: "Low", data: Array(300).fill(0) }]}
+        categories={days(300)}
+        title="V"
+        onSelect={onSelect}
+      />,
+    );
+    const hit = container.querySelector<SVGRectElement>(".raster-line__hit")!;
+    const svg = hit.ownerSVGElement!;
+    // No getScreenCTM (as in an old browser or a detached SVG): the SVG sits at (10, 5) on the page.
+    Object.defineProperty(svg, "getScreenCTM", { value: undefined, configurable: true });
+    svg.getBoundingClientRect = () => ({ left: 10, top: 5 }) as DOMRect;
+    fireEvent.click(hit, { clientX: 10 + 33 + 341, clientY: 5 + 20 });
+    expect(onSelect).toHaveBeenCalledWith({ series: 0, point: 150 });
+    fireEvent.click(hit, { clientX: 10 + 33 + 341, clientY: 5 + 150 });
+    expect(onSelect).toHaveBeenLastCalledWith({ series: 1, point: 150 });
+  });
+
   it("keeps pointer and keyboard apart: hovering doesn't move the slider, blur keeps the hover", () => {
     const { container } = render(
       <LineChart series={[big(300)]} categories={days(300)} title="V" />,

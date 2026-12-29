@@ -3,7 +3,9 @@ import { renderToString } from "react-dom/server";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { axe } from "../../test-utils/axe.js";
 import { openTable } from "../../test-utils/chart.js";
+import { DEFAULT_LABELS } from "../../utils/labels.js";
 import { timeAxis } from "../../utils/time.js";
+import { placeReferences } from "./ReferenceLines.js";
 import { BarChart } from "../BarChart/BarChart.js";
 import { LineChart } from "../LineChart/LineChart.js";
 import { ScatterChart } from "../ScatterChart/ScatterChart.js";
@@ -406,5 +408,59 @@ describe("reference lines that cannot be placed (development warnings)", () => {
         );
       }),
     ).toEqual([]);
+  });
+});
+
+describe("placeReferences, line by line", () => {
+  const warned = (lines: { value: unknown; label: string; axis?: "x" | "y" }[], at: number) => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const placed = placeReferences("Chart", lines, () => [at, "v"], 100, 100, DEFAULT_LABELS);
+      return { placed, said: warn.mock.calls.map((c) => c[0]) };
+    } finally {
+      warn.mockRestore();
+    }
+  };
+  const nowhere = () => null;
+  const placeNone = (value: unknown) => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      placeReferences("Chart", [{ value, label: "L" }], nowhere, 100, 100, DEFAULT_LABELS);
+      return warn.mock.calls.map((c) => c[0]);
+    } finally {
+      warn.mockRestore();
+    }
+  };
+
+  it("says a line it cannot place has no axis, for a date, a string or a number", () => {
+    expect(placeNone(new Date("2026-10-02T00:00:00Z"))).toEqual([
+      '[raster] Chart: reference line "L" is 2026-10-02T00:00:00.000Z; it has no axis to sit on, so it is not drawn.',
+    ]);
+    expect(placeNone("2026-10-02")).toEqual([
+      '[raster] Chart: reference line "L" is 2026-10-02; it has no axis to sit on, so it is not drawn.',
+    ]);
+    expect(placeNone(5)).toEqual([
+      '[raster] Chart: reference line "L" is 5; it has no axis to sit on, so it is not drawn.',
+    ]);
+  });
+
+  it("says an invalid date is not a finite number", () => {
+    expect(placeNone(new Date("nonsense"))).toEqual([
+      '[raster] Chart: reference line "L" is Invalid Date; it is not a finite number, so it is not drawn.',
+    ]);
+  });
+
+  it("says a line placed at a position that is not finite cannot be placed", () => {
+    const { placed, said } = warned([{ value: 5, label: "L" }], NaN);
+    expect(placed).toEqual([]);
+    expect(said).toEqual([
+      '[raster] Chart: reference line "L" is 5; it cannot be placed, so it is not drawn.',
+    ]);
+  });
+
+  it("draws a line inside the plot and says nothing", () => {
+    const { placed, said } = warned([{ value: 5, label: "Goal" }], 40);
+    expect(placed).toEqual([{ at: 40, text: "Goal: v", vertical: false }]);
+    expect(said).toEqual([]);
   });
 });

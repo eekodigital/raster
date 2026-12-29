@@ -393,3 +393,78 @@ describe("ScatterChart single series names (#175)", () => {
     expect(markNames(root)).toEqual(["1: 2, 1 of 1"]);
   });
 });
+
+describe("ScatterChart indices with missing points and unsorted x", () => {
+  // Drawn in x order for the keyboard, but reported by the author's own indices.
+  const series = [
+    {
+      name: "A",
+      data: [
+        { x: 3, y: 1 },
+        { x: null as unknown as number, y: 9 },
+        { x: 1, y: 2 },
+        { x: 2, y: 3 },
+      ],
+    },
+    {
+      name: "B",
+      data: [
+        { x: 5, y: 4 },
+        { x: 4, y: NaN },
+        { x: 0, y: 6 },
+      ],
+    },
+  ];
+
+  it("names the points in x order, and counts only those drawn", () => {
+    const root = serverRender(<ScatterChart title="T" series={series} />);
+    expect(markNames(root)).toEqual([
+      "A, 1: 2, 1 of 3",
+      "A, 2: 3, 2 of 3",
+      "A, 3: 1, 3 of 3",
+      "B, 0: 6, 1 of 2",
+      "B, 5: 4, 2 of 2",
+    ]);
+  });
+
+  it.each([
+    ["A, 1: 2, 1 of 3", { series: 0, point: 2 }, 2],
+    ["A, 2: 3, 2 of 3", { series: 0, point: 3 }, 3],
+    ["A, 3: 1, 3 of 3", { series: 0, point: 0 }, 1],
+    ["B, 0: 6, 1 of 2", { series: 1, point: 2 }, 6],
+    ["B, 5: 4, 2 of 2", { series: 1, point: 0 }, 4],
+  ])("%s reports the author's index", (name, index, value) => {
+    const onMarkClick = vi.fn();
+    const onSelect = vi.fn();
+    render(
+      <ScatterChart title="T" series={series} onMarkClick={onMarkClick} onSelect={onSelect} />,
+    );
+    fireEvent.click(screen.getByRole("button", { name }));
+    expect(onSelect).toHaveBeenCalledWith(index);
+    expect(onMarkClick).toHaveBeenCalledWith({
+      index,
+      value,
+      datum: series[index.series].data[index.point],
+    });
+  });
+
+  it("reports the same index from the keyboard", () => {
+    const onSelect = vi.fn();
+    render(<ScatterChart title="T" series={series} onSelect={onSelect} />);
+    const first = screen.getByRole("button", { name: "A, 1: 2, 1 of 3" });
+    press(first, "ArrowRight");
+    expect(focusedName()).toBe("A, 2: 3, 2 of 3");
+    press(document.activeElement!, "Enter");
+    expect(onSelect).toHaveBeenLastCalledWith({ series: 0, point: 3 });
+  });
+
+  it("selects by the author's index too", () => {
+    render(<ScatterChart title="T" series={series} selectedIndex={{ series: 1, point: 2 }} />);
+    expect(
+      screen.getByRole("button", { name: "B, 0: 6, 1 of 2" }).getAttribute("aria-pressed"),
+    ).toBe("true");
+    expect(
+      screen.getByRole("button", { name: "A, 1: 2, 1 of 3" }).getAttribute("aria-pressed"),
+    ).toBe("false");
+  });
+});
