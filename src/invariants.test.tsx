@@ -361,7 +361,6 @@ function donutChecks(root: HTMLElement, f: ValuesFixture): Checks {
 }
 
 // The issues behind the known failures.
-const GAUGE_ARIA = "#222 (gauges: invalid ARIA from data)";
 const SCATTER_TICKS = "#227 (ScatterChart with one point has one tick per axis)";
 const TINY_TICKS =
   "not filed: the default format writes values under 0.0005 as 0, so a fitted axis on tiny values labels every tick 0";
@@ -402,10 +401,23 @@ describe.each(Object.entries(MODES))("%s", (modeName, mode) => {
     );
 });
 
-describe.each(Object.entries(GAUGES))("gauges › %s", (name, g: GaugeFixture) => {
+describe.each(Object.entries(GAUGES))("gauges › %s", (_, g: GaugeFixture) => {
   const invalid = !Number.isFinite(g.value) || (g.min ?? 0) >= g.max;
   const meter = (root: HTMLElement) => {
     const out = sound(root);
+    // Decision D7 and CONTENT.md: a non-finite value, or min ≥ max, is not a
+    // meter. It is an image named "{title}: No data", with an empty track.
+    if (invalid) {
+      if (root.querySelector("[role=meter]")) out.push("a gauge with no usable value is a meter");
+      const img = root.querySelector("[role=img]:not(svg *)");
+      if (img?.getAttribute("aria-label") !== `G: ${NO_DATA}`)
+        out.push(`no-data gauge is named "${img?.getAttribute("aria-label")}"`);
+      if (img?.hasAttribute("aria-valuenow")) out.push("no-data gauge has aria-valuenow");
+      if (!root.textContent?.includes(NO_DATA)) out.push(`no visible "${NO_DATA}"`);
+      if (root.querySelector(".raster-gauge__fill, .raster-linear-gauge__fill"))
+        out.push("no-data gauge draws a fill");
+      return out;
+    }
     const el = root.querySelector("[role=meter]")!;
     const [now, min, max] = ["aria-valuenow", "aria-valuemin", "aria-valuemax"].map((a) =>
       el.hasAttribute(a) ? Number(el.getAttribute(a)) : undefined,
@@ -429,32 +441,19 @@ describe.each(Object.entries(GAUGES))("gauges › %s", (name, g: GaugeFixture) =
           `ARIA: aria-valuenow ${now} is ${want * 100}% of the range; the drawing shows ${drawn * 100}%`,
         );
     }
-    // Decision D7: a non-finite value, or min ≥ max, renders an empty track
-    // named "No data", with no aria-valuenow.
-    if (invalid) {
-      if (now !== undefined) out.push(`D7: aria-valuenow is ${now}; expected none`);
-      if (el.getAttribute("aria-valuetext") !== NO_DATA)
-        out.push(`D7: aria-valuetext is "${el.getAttribute("aria-valuetext")}"`);
-    }
+    // The real value is always in the text.
+    if (!el.getAttribute("aria-valuetext")?.startsWith(String(g.value)))
+      out.push(`aria-valuetext "${el.getAttribute("aria-valuetext")}" doesn't give ${g.value}`);
     return out;
   };
-  // Out of range, non-finite, and min ≥ max all fail today.
-  const issue = ["ordinary", "atMin", "atMax", "negativeRange"].includes(name)
-    ? undefined
-    : GAUGE_ARIA;
   const cases: [string, (g: GaugeFixture) => ReactElement][] = [
     ["Gauge", (g) => <Gauge title="G" {...g} />],
     ["LinearGauge", (g) => <LinearGauge title="G" {...g} />],
   ];
   for (const [chart, render] of cases) {
-    if (issue)
-      it.fails(`${chart}: known, ${issue}`, () => {
-        expect(meter(serverRender(render(g)))).toEqual([]);
-      });
-    else
-      it(`${chart}: ARIA is valid and agrees with the drawing`, () => {
-        expect(meter(serverRender(render(g)))).toEqual([]);
-      });
+    it(`${chart}: ARIA is valid and agrees with the drawing`, () => {
+      expect(meter(serverRender(render(g)))).toEqual([]);
+    });
   }
 });
 

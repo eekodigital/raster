@@ -20,8 +20,8 @@ describe("LinearGauge", () => {
     expect(meter.getAttribute("aria-valuemin")).toBe("10");
     expect(meter.getAttribute("aria-valuemax")).toBe("50");
     expect(meter.getAttribute("aria-valuenow")).toBe("30");
-    expect(meter.getAttribute("aria-valuetext")).toBe("30 kg");
-    expect(screen.getByText("30 kg / 50 kg")).toBeTruthy();
+    expect(meter.getAttribute("aria-valuetext")).toBe("30 kg on a scale of 10 kg to 50 kg");
+    expect(screen.getByText("30 kg on a scale of 10 kg to 50 kg")).toBeTruthy();
   });
 
   it("fills relative to min and clamps", () => {
@@ -33,8 +33,6 @@ describe("LinearGauge", () => {
     rerender(<LinearGauge value={99} min={10} max={50} title="Load" />);
     expect(fill().style.width).toBe("100%");
     rerender(<LinearGauge value={0} min={10} max={50} title="Load" />);
-    expect(fill().style.width).toBe("0%");
-    rerender(<LinearGauge value={0} min={10} max={10} title="Load" />);
     expect(fill().style.width).toBe("0%");
   });
 
@@ -49,7 +47,7 @@ describe("LinearGauge", () => {
       />,
     );
     expect(screen.getByText("3 of 4")).toBeTruthy();
-    expect(screen.getByRole("meter").getAttribute("aria-valuetext")).toBe("3");
+    expect(screen.getByRole("meter").getAttribute("aria-valuetext")).toBe("3 of 4");
   });
 
   it("has no axe violations", async () => {
@@ -58,9 +56,97 @@ describe("LinearGauge", () => {
   });
 });
 
+describe("LinearGauge value text", () => {
+  const meter = () => screen.getByRole("meter");
+
+  it("says the value against the scale, visibly and in aria-valuetext", () => {
+    render(<LinearGauge value={60} max={100} title="Score" />);
+    expect(meter().getAttribute("aria-valuetext")).toBe("60 of 100");
+    expect(screen.getByText("60 of 100")).toBeTruthy();
+  });
+
+  it("says the scale when it doesn't start at 0", () => {
+    render(<LinearGauge value={45} min={20} max={100} title="Score" />);
+    expect(meter().getAttribute("aria-valuetext")).toBe("45 on a scale of 20 to 100");
+    expect(screen.getByText("45 on a scale of 20 to 100")).toBeTruthy();
+  });
+
+  it("can be reworded with labels.gaugeValue", () => {
+    render(
+      <LinearGauge
+        value={60}
+        max={100}
+        title="Score"
+        labels={{ gaugeValue: ({ value, max }) => `${max} sur ${value}` }}
+      />,
+    );
+    expect(meter().getAttribute("aria-valuetext")).toBe("100 sur 60");
+    expect(screen.getByText("100 sur 60")).toBeTruthy();
+  });
+
+  it("pins a value above the scale: aria-valuenow at max, the real value in the text", () => {
+    const { container } = render(<LinearGauge value={120} max={100} title="Over" />);
+    expect(meter().getAttribute("aria-valuenow")).toBe("100");
+    expect(meter().getAttribute("aria-valuetext")).toBe("120 of 100");
+    expect(screen.getByText("120 of 100")).toBeTruthy();
+    expect(container.querySelector<HTMLElement>(".raster-linear-gauge__fill")!.style.width).toBe(
+      "100%",
+    );
+  });
+
+  it("pins a value below the scale at min", () => {
+    render(<LinearGauge value={-5} max={100} title="Under" />);
+    expect(meter().getAttribute("aria-valuenow")).toBe("0");
+    expect(meter().getAttribute("aria-valuetext")).toBe("-5 of 100");
+  });
+});
+
+describe("LinearGauge with no usable value", () => {
+  const cases: [string, number][] = [
+    ["null", null as unknown as number],
+    ["undefined", undefined as unknown as number],
+    ["NaN", NaN],
+    ["Infinity", Infinity],
+    ["-Infinity", -Infinity],
+  ];
+  it.each(cases)('%s is not a meter: an image named "{title}: No data"', (_, value) => {
+    const { container } = render(<LinearGauge value={value} max={100} title="Score" />);
+    expect(screen.queryByRole("meter")).toBeNull();
+    const img = screen.getByRole("img", { name: "Score: No data" });
+    expect(img.hasAttribute("aria-valuenow")).toBe(false);
+    expect(screen.getByText("No data")).toBeTruthy();
+    expect(container.querySelector<HTMLElement>(".raster-linear-gauge__fill")).toBeNull();
+    expect(container.querySelector(".raster-linear-gauge__track")).not.toBeNull();
+    expect(container.innerHTML).not.toMatch(/NaN|Infinity|undefined/);
+  });
+
+  it("is also not a meter when min is at or above max", () => {
+    render(<LinearGauge value={50} min={100} max={100} title="Score" />);
+    expect(screen.queryByRole("meter")).toBeNull();
+    expect(screen.getByRole("img", { name: "Score: No data" })).toBeTruthy();
+  });
+
+  it("shows No data even when formatLabel is given", () => {
+    render(<LinearGauge value={NaN} max={4} title="Steps" formatLabel={(v, m) => `${v}/${m}`} />);
+    expect(screen.getByText("No data")).toBeTruthy();
+  });
+
+  it("uses labels.noData", () => {
+    render(
+      <LinearGauge value={NaN} max={100} title="Score" labels={{ noData: "Aucune donnée" }} />,
+    );
+    expect(screen.getByRole("img", { name: "Score: Aucune donnée" })).toBeTruthy();
+  });
+
+  it("has no axe violations", async () => {
+    const { container } = render(<LinearGauge value={NaN} max={2} title="G" />);
+    expect(await axe(container)).toHaveNoViolations();
+  });
+});
+
 describe("LinearGauge locale", () => {
   it("formats the value in labels.locale by default", () => {
     render(<LinearGauge value={1234.5} max={2000} title="Views" labels={{ locale: "de" }} />);
-    expect(screen.getByRole("meter").getAttribute("aria-valuetext")).toBe("1.234,5");
+    expect(screen.getByRole("meter").getAttribute("aria-valuetext")).toBe("1.234,5 of 2.000");
   });
 });

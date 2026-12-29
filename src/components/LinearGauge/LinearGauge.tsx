@@ -1,11 +1,17 @@
 import { useId } from "react";
 import { cn } from "../../utils/cn.js";
-import { numberFormatter } from "../../utils/labels.js";
-import type { ChartLabelOverrides } from "../../utils/labels.js";
+import { gaugeState } from "../../utils/gauge.js";
+import type { GaugeLabels } from "../../utils/gauge.js";
 import { seriesColor } from "../../utils/palette.js";
 import { fraction } from "../../utils/chart-math.js";
 
 export type LinearGaugeProps = {
+  /**
+   * A finite number. Anything else (`null`, `NaN`, `±Infinity`), or a `min` that isn't below `max`,
+   * is no usable value: the gauge is then an image named "{title}: No data", not a meter.
+   * A finite value outside `min` to `max` is drawn pinned at the end; `aria-valuenow` is held to the
+   * scale, and the real value is in `aria-valuetext`.
+   */
   value: number;
   min?: number;
   max: number;
@@ -13,11 +19,11 @@ export type LinearGaugeProps = {
   title: string;
   color?: string;
   height?: number;
-  /** Formats the value for display and `aria-valuetext`. Default: `Intl.NumberFormat(labels.locale)`. */
+  /** Formats the value, `min` and `max` in the visible text and `aria-valuetext`. Default: `Intl.NumberFormat(labels.locale)`. */
   formatValue?: (value: number) => string;
-  /** The number locale (`labels.locale`), as for the other charts. */
-  labels?: Pick<ChartLabelOverrides, "locale">;
-  /** Visible value text. Default: "{value} / {max}". */
+  /** `locale`, `noData` and `gaugeValue` ("60 of 100"), as for the other charts. */
+  labels?: GaugeLabels;
+  /** Visible value text. Default: `labels.gaugeValue` ("60 of 100"). `aria-valuetext` still uses it. */
   formatLabel?: (value: number, max: number) => string;
   className?: string;
 };
@@ -35,31 +41,36 @@ export function LinearGauge({
   className,
 }: LinearGaugeProps) {
   const labelId = useId();
-  const format = formatValue ?? numberFormatter(labels?.locale ?? "en");
-  const pct = `${fraction(value, min, max) * 100}%`;
+  const { usable, pinned, text, noData } = gaugeState(value, min, max, formatValue, labels);
+  const pct = `${fraction(pinned, min, max) * 100}%`;
+  // Not a meter without a usable value: a meter needs aria-valuenow, and there is none to give.
+  const aria = usable
+    ? {
+        role: "meter",
+        "aria-labelledby": labelId,
+        "aria-valuenow": pinned,
+        "aria-valuemin": min,
+        "aria-valuemax": max,
+        "aria-valuetext": text,
+      }
+    : { role: "img", "aria-label": `${title}: ${noData}` };
   return (
-    <div
-      className={cn("raster-linear-gauge", className)}
-      role="meter"
-      aria-labelledby={labelId}
-      aria-valuenow={value}
-      aria-valuemin={min}
-      aria-valuemax={max}
-      aria-valuetext={format(value)}
-    >
+    <div className={cn("raster-linear-gauge", className)} {...aria}>
       <div className="raster-linear-gauge__header">
         <span id={labelId} className="raster-linear-gauge__label">
           {title}
         </span>
         <span className="raster-linear-gauge__value">
-          {formatLabel ? formatLabel(value, max) : `${format(value)} / ${format(max)}`}
+          {usable && formatLabel ? formatLabel(value, max) : text}
         </span>
       </div>
       <div className="raster-linear-gauge__track" style={{ height }}>
-        <div
-          className="raster-linear-gauge__fill"
-          style={{ width: pct, background: color, "--gauge-pct": pct } as React.CSSProperties}
-        />
+        {usable && (
+          <div
+            className="raster-linear-gauge__fill"
+            style={{ width: pct, background: color, "--gauge-pct": pct } as React.CSSProperties}
+          />
+        )}
       </div>
     </div>
   );

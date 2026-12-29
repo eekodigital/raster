@@ -20,6 +20,16 @@ export type MarkLabelParts = {
   count: number;
 };
 
+/** What `labels.gaugeValue` receives: the value and its scale, each already formatted. */
+export type GaugeValueParts = {
+  /** The real value, also when the gauge pins it at an end of the scale. */
+  value: string;
+  min: string;
+  max: string;
+  /** The scale starts at 0, so "60 of 100" says it all. */
+  fromZero: boolean;
+};
+
 /**
  * What a summary describes. A raster `type` (worded by `labels.chartNames`),
  * a `name` for any other chart ("Heatmap"), or both: `name` wins.
@@ -86,6 +96,11 @@ export type ChartLabels = {
   noDataCount: (count: number, n: NumberFormat) => string;
   /** The sentence for `count` points that cannot be drawn: "1 point cannot be drawn." */
   cannotDrawCount: (count: number, n: NumberFormat) => string;
+  /**
+   * A gauge's value against its scale, visibly and in `aria-valuetext`:
+   * "60 of 100", or "45 on a scale of 20 to 100" when the scale doesn't start at 0.
+   */
+  gaugeValue: (parts: GaugeValueParts, n: NumberFormat) => string;
   /** Map: names of the region and marker groups, and the table's Type column. */
   regions: string;
   markers: string;
@@ -147,6 +162,8 @@ export const DEFAULT_LABELS: ChartLabels = {
   cannotDraw: "cannot be drawn",
   noDataCount: (count, n) => `No data for ${points(count, n)}.`,
   cannotDrawCount: (count, n) => `${points(count, n)} cannot be drawn.`,
+  gaugeValue: ({ value, min, max, fromZero }) =>
+    fromZero ? `${value} of ${max}` : `${value} on a scale of ${min} to ${max}`,
   regions: "Regions",
   markers: "Markers",
   region: "Region",

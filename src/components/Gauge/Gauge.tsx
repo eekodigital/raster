@@ -1,14 +1,20 @@
 import { useId } from "react";
 import { fraction } from "../../utils/chart-math.js";
 import { cn } from "../../utils/cn.js";
-import { numberFormatter } from "../../utils/labels.js";
-import type { ChartLabelOverrides } from "../../utils/labels.js";
+import { gaugeState } from "../../utils/gauge.js";
+import type { GaugeLabels } from "../../utils/gauge.js";
 import { seriesColor } from "../../utils/palette.js";
 import { useRootRef } from "../../utils/use-merged-ref.js";
 
 import { useContainerWidth } from "../../utils/use-container-width.js";
 
 export type GaugeProps = {
+  /**
+   * A finite number. Anything else (`null`, `NaN`, `±Infinity`), or a `min` that isn't below `max`,
+   * is no usable value: the gauge is then an image named "{title}: No data", not a meter.
+   * A finite value outside `min` to `max` is drawn pinned at the end; `aria-valuenow` is held to the
+   * scale, and the real value is in `aria-valuetext`.
+   */
   value: number;
   min?: number;
   max: number;
@@ -19,10 +25,10 @@ export type GaugeProps = {
   /** Fixed diameter in px. Omit to fill the container's width. */
   size?: number;
   thickness?: number;
-  /** Formats the displayed value and `aria-valuetext`. Default: `Intl.NumberFormat(labels.locale)`. */
+  /** Formats the value, `min` and `max` in the visible text and `aria-valuetext`. Default: `Intl.NumberFormat(labels.locale)`. */
   formatValue?: (value: number) => string;
-  /** The number locale (`labels.locale`), as for the other charts. */
-  labels?: Pick<ChartLabelOverrides, "locale">;
+  /** `locale`, `noData` and `gaugeValue` ("60 of 100"), as for the other charts. */
+  labels?: GaugeLabels;
   /** The chart's root element, e.g. for `exportSVG` from `@eekodigital/raster/export`. */
   ref?: React.Ref<HTMLDivElement>;
   className?: string;
@@ -49,21 +55,27 @@ export function Gauge({
 
   const radius = (size - thickness) / 2;
   const circumference = 2 * Math.PI * radius;
-  const offset = circumference * (1 - fraction(value, min, max));
+  const { usable, pinned, text, noData } = gaugeState(value, min, max, formatValue, labels);
+  const offset = circumference * (1 - fraction(pinned, min, max));
   const c = size / 2;
-  const text = (formatValue ?? numberFormatter(labels?.locale ?? "en"))(value);
+  // Not a meter without a usable value: a meter needs aria-valuenow, and there is none to give.
+  const aria = usable
+    ? {
+        role: "meter",
+        "aria-labelledby": labelId,
+        "aria-valuenow": pinned,
+        "aria-valuemin": min,
+        "aria-valuemax": max,
+        "aria-valuetext": text,
+      }
+    : { role: "img", "aria-label": `${title}: ${noData}` };
 
   return (
     <div
       ref={rootRef}
       className={cn("raster-gauge", className)}
       style={sizeProp ? { width: sizeProp, height: sizeProp } : undefined}
-      role="meter"
-      aria-labelledby={labelId}
-      aria-valuenow={value}
-      aria-valuemin={min}
-      aria-valuemax={max}
-      aria-valuetext={text}
+      {...aria}
       data-chart-container
     >
       <svg
@@ -82,19 +94,21 @@ export function Gauge({
           stroke={trackColor}
           strokeWidth={thickness}
         />
-        <circle
-          className="raster-gauge__fill"
-          cx={c}
-          cy={c}
-          r={radius}
-          fill="none"
-          stroke={color}
-          strokeWidth={thickness}
-          strokeLinecap="round"
-          strokeDasharray={circumference}
-          strokeDashoffset={offset}
-          transform={`rotate(-90 ${c} ${c})`}
-        />
+        {usable && (
+          <circle
+            className="raster-gauge__fill"
+            cx={c}
+            cy={c}
+            r={radius}
+            fill="none"
+            stroke={color}
+            strokeWidth={thickness}
+            strokeLinecap="round"
+            strokeDasharray={circumference}
+            strokeDashoffset={offset}
+            transform={`rotate(-90 ${c} ${c})`}
+          />
+        )}
         <foreignObject x={0} y={0} width={size} height={size}>
           <div className="raster-gauge__centre">
             <span className="raster-gauge__value">{text}</span>

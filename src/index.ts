@@ -7,6 +7,7 @@ export type {
   ChartLabelOverrides,
   ChartLabels,
   ChartType,
+  GaugeValueParts,
   MarkLabelParts,
   ResolvedSummaryParts,
   SummaryParts,
