@@ -11,7 +11,7 @@ Label keys in `src/utils/labels.ts` are public API: authors override them to tra
 3. **Say the state; give the reason only when it isn't obvious.** "−20, cannot be drawn" on a donut needs no explanation. A reason the reader can't work out goes in the summary once, not in every name.
 4. **Short.** Names are heard on every arrow key press. A term is two or three words; no sentence explains it.
 5. **Translatable.** Every word a reader meets comes from a label key. Terms work as fragments that can follow a value or stand alone. Each sentence that carries a count is its own label function, so it follows the locale; translators use `Intl.PluralRules` for plurals, never `count === 1`.
-6. **The same words everywhere.** The visible text, the accessible name, the tooltip and the summary use the same term for the same state.
+6. **The same words everywhere.** The visible text, the accessible name, the tooltip and the summary use the same term for the same state. Visible text may be shorter than the spoken text where the graphic itself carries the rest: a gauge shows "60" and the fill shows the scale, while `aria-valuetext` says "60 of 100" (decision 5).
 7. **The same order everywhere.** A mark's name always runs series, position on the axis, value or state, then place in the series. The summary always runs the same sentences in the same order. Translators can reorder the parts of a name, because the name is composed from parts (see Composition).
 8. **Lack of data is content.** A missing value is never dropped silently and never shown as zero. Nor is a value the chart cannot draw.
 9. **Plain English, sentence case.** As the [GOV.UK style guide](https://guidance.publishing.service.gov.uk/writing-to-gov-uk-standards/style-guides/a-to-z-style-guide/) asks: no "N/A", no abbreviations such as "m" for million, no negative contractions ("cannot", not "can't").
@@ -127,7 +127,7 @@ The donut legend becomes the visible list of its items, each with its value and 
 
 A gauge with no usable value (missing or non-finite) is not a meter. It is `role="img"` named `{title}: No data`, with `No data` as its visible text and an empty track. WAI-ARIA says not to set `aria-valuenow` when the value is unknown, yet a meter requires it, so the only valid answer is not to be a meter.
 
-Both gauges say their value against the scale, visibly and in `aria-valuetext`: `60 of 100`, or `45 on a scale of 20 to 100` when `min` isn't 0 (decision 5). They come from a new label function, so translators can reorder them. The LinearGauge's default visible text changes from `60 / 100`, so a changeset records it as a visible change. A pinned gauge gives its real value in the same form: `120 of 100`.
+Both gauges say their value against the scale in `aria-valuetext`: `60 of 100`, or `45 on a scale of 20 to 100` when `min` isn't 0 (decision 5). They come from a new label function, so translators can reorder them. The visible text is the formatted value alone (`60`), because the fill shows the scale. The LinearGauge's default visible text changes from `60 / 100` to `60`, so a changeset records it as a visible change. A pinned gauge gives its real value: `120 of 100` spoken, `120` visible.
 
 ## Numbers
 
@@ -252,19 +252,19 @@ Every string Raster generates. V: visible; N: accessible name; T: tooltip (alway
 
 ### Strings composed in components
 
-| String                                                                                                   | Where       | Source                                                      |
-| -------------------------------------------------------------------------------------------------------- | ----------- | ----------------------------------------------------------- |
-| `{value}, out of range` on the branch; in 4.2 the `state` part of a mark                                 | N, Tb       | DonutChart (table), RadarChart (name and table)             |
-| `{value} ({share})` on the branch; in 4.2 the `share` part                                               | N, Tb       | DonutChart; share from `Intl.NumberFormat` percent          |
-| `{label} ({x})` (`x` of a mark)                                                                          | N           | ScatterChart, points with a label                           |
-| `{title}: {summary}`                                                                                     | N (sr-only) | Sparkline                                                   |
-| `{value} / {max}` on the branch; in 4.2 `{value} of {max}` (decision 5)                                  | V           | LinearGauge default `formatLabel`                           |
-| `{value}` and `aria-valuetext`; in 4.2 both `{value} of {max}` or `{value} on a scale of {min} to {max}` | V, N        | Gauge, LinearGauge                                          |
-| Slider named `{series}`, value text `{mark}[, selected]`                                                 | N           | LineChart dense overlay                                     |
-| `{mark}, selected`                                                                                       | live region | LineChart (dense)                                           |
-| Legend item labels                                                                                       | V           | series names; donut item labels (all items, with no values) |
-| Map legend ends                                                                                          | V           | formatted min and max                                       |
-| Tick labels, axis titles                                                                                 | V           | `formatValue`, `xLabel`, `yLabel`                           |
+| String                                                                                                                                                    | Where       | Source                                                      |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- | ----------------------------------------------------------- |
+| `{value}, out of range` on the branch; in 4.2 the `state` part of a mark                                                                                  | N, Tb       | DonutChart (table), RadarChart (name and table)             |
+| `{value} ({share})` on the branch; in 4.2 the `share` part                                                                                                | N, Tb       | DonutChart; share from `Intl.NumberFormat` percent          |
+| `{label} ({x})` (`x` of a mark)                                                                                                                           | N           | ScatterChart, points with a label                           |
+| `{title}: {summary}`                                                                                                                                      | N (sr-only) | Sparkline                                                   |
+| `{value} / {max}` on the branch; in 4.2 `{value}` (decision 5)                                                                                            | V           | LinearGauge default `formatLabel`                           |
+| `{value}` and `aria-valuetext`; in 4.2 the visible text stays `{value}`, `aria-valuetext` is `{value} of {max}` or `{value} on a scale of {min} to {max}` | V, N        | Gauge, LinearGauge                                          |
+| Slider named `{series}`, value text `{mark}[, selected]`                                                                                                  | N           | LineChart dense overlay                                     |
+| `{mark}, selected`                                                                                                                                        | live region | LineChart (dense)                                           |
+| Legend item labels                                                                                                                                        | V           | series names; donut item labels (all items, with no values) |
+| Map legend ends                                                                                                                                           | V           | formatted min and max                                       |
+| Tick labels, axis titles                                                                                                                                  | V           | `formatValue`, `xLabel`, `yLabel`                           |
 
 ### Development warnings
 
@@ -291,7 +291,7 @@ These touch label keys, `SummaryParts` and `MarkLabelParts` fields or strings th
 6. `noData` JSDoc and the accessibility guide's table: it now covers every chart, not only map regions.
 7. Development warnings reworded to the style above, with the value; radar's extra-values warning says "axes".
 8. #232 (negatives use a hyphen) and #231 (very small values read as 0), already in the 4.2 milestone, to the rules under Numbers, including no `−0` and the percentage rule. Include the Narrator pass; if it fails, apply the minus fallback (names keep the hyphen-minus).
-9. #222 (gauges give invalid ARIA): a gauge with no usable value is `role="img"` named `{title}: No data`, not a meter; a finite value out of scale clamps `aria-valuenow` with the real value in `aria-valuetext`. Both gauges say `60 of 100` visibly and in `aria-valuetext`, and `45 on a scale of 20 to 100` when `min` isn't 0, from a new label function (decision 5). The LinearGauge default visible text changes from `60 / 100`: the changeset flags it. Gauges' `labels` widens from `locale` to also take `noData` and the new function.
+9. #222 (gauges give invalid ARIA): a gauge with no usable value is `role="img"` named `{title}: No data`, not a meter; a finite value out of scale clamps `aria-valuenow` with the real value in `aria-valuetext`. Both gauges say `60 of 100` in `aria-valuetext`, and `45 on a scale of 20 to 100` when `min` isn't 0, from a new label function (decision 5); the visible text is the value alone. The LinearGauge default visible text changes from `60 / 100` to `60`: the changeset flags it. Gauges' `labels` widens from `locale` to also take `noData` and the new function.
 10. Radar values above an author's `max` cannot be drawn (decision 1): draws nothing, named with the real value and "cannot be drawn", with the warning; every radar's summary says `Value axis from 0 to {max}.` The changeset flags it as a behaviour change: values drawn today disappear.
 11. Map: a `NaN` region value reads as missing (not `NaN`), and the summary gives the count of regions with no data. Both are small.
 12. Unplaced reference lines (off the plot or not finite): a development warning.
@@ -325,7 +325,7 @@ Recorded 28 December 2026, from the maintainer's answers to the eight open quest
 2. **The summary's `points` counts the points drawn in the chart's full view.** The summary says how much is drawn and the place (`4 of 12`) says where you are; drawn plus state counts add up to the stops. Zoom doesn't reduce it; missing and cannot-be-drawn points aren't counted, and their state sentences cover them.
 3. **Donut items with no segment get no ring stop.** There is no angle to focus. The 5.0 legend becomes a value list covering zero, missing and cannot be drawn; in 4.2 the summary counts and the table cover them. Donuts are for parts of a whole that are all present and positive, and the docs say so.
 4. **A visible note of states, in 5.0.** When any value is missing or cannot be drawn, the same count sentences appear under the chart, so sighted readers learn what the hidden summary says; nothing when all is well.
-5. **Both gauges say `60 of 100`, visibly and in `aria-valuetext`.** Visible and spoken text agree (principle 6); `45 on a scale of 20 to 100` when `min` isn't 0. The LinearGauge default changes from `60 / 100`. 4.2, with #222.
+5. **Both gauges say `60 of 100` in `aria-valuetext`.** `45 on a scale of 20 to 100` when `min` isn't 0. The LinearGauge default visible text changes from `60 / 100` to `60`. 4.2, with #222. _Amended 29 December 2026:_ the visible text is the value only (`60`, `120`, or `No data`), because the fill shows the scale and the sentence was too detailed visually. `aria-valuetext` keeps the sentence. This overrides the earlier "visible and spoken text agree": see the note on principle 6.
 6. **"Values from X to Y" covers only the values drawn.** It describes the picture; the state sentence flags the rest and each name gives its value.
 7. **Loading and failed states are not a chart feature.** Authors render the chart once data has arrived and show their own loading or error state; no loading prop, no new term. Docs in 4.2.
 8. **Stacked series with a missing value stay counted as 0 in 4.2.** The docs say so honestly; the real fix needs a design choice, so it's designed with the stacked chart in 5.0 phase two.
