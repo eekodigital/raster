@@ -413,3 +413,58 @@ describe("DonutChart negative and zero values (#226)", () => {
     });
   });
 });
+
+describe("DonutChart separators (#220)", () => {
+  /** An arc's angles, from its path's end points. */
+  const arc = (el: Element, c: number, r: number) => {
+    const m = /M ([\d.e+-]+) ([\d.e+-]+) A \S+ \S+ 0 \d 1 ([\d.e+-]+) ([\d.e+-]+)/.exec(
+      el.getAttribute("d")!,
+    )!;
+    const at = (x: string, y: string) => Math.atan2(+x - c, c - +y);
+    const [a, b] = [at(m[1], m[2]), at(m[3], m[4])];
+    return { start: a, end: b < a ? b + 2 * Math.PI : b, r };
+  };
+  const segments = (data: DonutDatum[], size = 200) => {
+    const { container } = render(<DonutChart data={data} title="D" size={size} thickness={24} />);
+    const mid = size / 2 - 2 - 12;
+    return [...container.querySelectorAll(".raster-donut__segment")].map((el) =>
+      arc(el, size / 2, mid),
+    );
+  };
+  const gap = (a: { end: number; r: number }, b: { start: number }) => {
+    const d = (b.start - a.end + 2 * Math.PI) % (2 * Math.PI);
+    return d * a.r;
+  };
+
+  it("leaves a gap of about 2px at the middle of the ring between touching segments", () => {
+    const s = segments(DATA);
+    for (let i = 0; i < s.length; i++) {
+      const g = gap(s[i], s[(i + 1) % s.length]);
+      expect(g).toBeGreaterThan(1.5);
+      expect(g).toBeLessThan(2.5);
+    }
+  });
+
+  it("keeps a hairline segment drawn, with a visible gap either side", () => {
+    const s = segments([
+      { label: "a", value: 1000, color: "red" },
+      { label: "b", value: 1, color: "green" },
+      { label: "c", value: 1000, color: "blue" },
+    ]);
+    // Its true share (1 of 2001), neither dropped nor inflated.
+    expect(s[1].end - s[1].start).toBeCloseTo((2 * Math.PI) / 2001, 4);
+    expect(gap(s[0], s[1])).toBeGreaterThan(0.9);
+    expect(gap(s[1], s[2])).toBeGreaterThan(0.9);
+  });
+
+  it("draws a lone segment as the whole ring, with no gap", () => {
+    const { container } = render(
+      <DonutChart data={[{ label: "a", value: 5, color: "red" }]} title="D" size={200} />,
+    );
+    const m = /M ([\d.e+-]+) ([\d.e+-]+) A \S+ \S+ 0 (\d) 1 ([\d.e+-]+) ([\d.e+-]+)/.exec(
+      container.querySelector(".raster-donut__segment")!.getAttribute("d")!,
+    )!;
+    expect(+m[4]).toBeCloseTo(+m[1], 3);
+    expect(+m[5]).toBeCloseTo(+m[2], 3);
+  });
+});

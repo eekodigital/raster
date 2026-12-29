@@ -495,9 +495,19 @@
   outline-offset: 1px;
 }
 
+/* Stacked bars touch: a 2px surface-coloured stroke, painted under the fill, leaves a 1px
+   separator on each bar's outside. Every palette colour reaches 3:1 against the surface, so
+   against both neighbours (WCAG 1.4.11). */
+.raster-bar__bar--stacked {
+  stroke: var(--raster-surface, light-dark(#ffffff, #121212));
+  stroke-width: 2px;
+  paint-order: stroke;
+}
+
 .raster-bar__bar[data-selected] {
   stroke: var(--raster-selected, currentColor);
   stroke-width: 2px;
+  paint-order: normal;
 }
 
 .raster-bar__bar[data-dimmed] {
@@ -865,11 +875,17 @@
     fill: GrayText;
   }
 
+  /* A stacked bar's separator is Canvas. */
+  .raster-bar__bar--stacked {
+    stroke: Canvas;
+  }
+
   /* Bars 2–8: outlined, dashed like their legend line. */
   [data-series]:not([data-series="1"]) > .raster-bar__bar {
     fill: Canvas;
     stroke: CanvasText;
     stroke-width: 2px;
+    paint-order: normal;
   }
 
   .raster-donut__segment[data-series="2"],

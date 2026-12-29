@@ -131,6 +131,16 @@ export function DonutChart({
   });
 
   let sweepBefore = 0;
+  // Touching segments are held about 2px apart at the ring's middle, so the surface between them
+  // separates them (WCAG 1.4.11). A segment narrower than 1px is left whole, not trimmed away:
+  // its neighbours' trimmed ends still leave it a gap each side.
+  const gapAngle = visible.length > 1 && midRadius > 0 ? 2 / midRadius : 0;
+  const arcOf = (start: number, end: number) => {
+    const sweep = end - start;
+    const kept = Math.max(sweep - gapAngle, Math.min(sweep, 1 / midRadius));
+    const trim = (sweep - kept) / 2;
+    return strokeArcPath(cx, cx, midRadius, start + trim, end - trim);
+  };
 
   return (
     <SvgChartFrame
@@ -176,7 +186,7 @@ export function DonutChart({
             key={i}
             className="raster-donut__segment"
             data-series={(i % 8) + 1}
-            d={strokeArcPath(cx, cx, midRadius, start, end)}
+            d={arcOf(start, end)}
             fill="none"
             stroke={d.color}
             strokeWidth={selected ? thickness + 4 : thickness}

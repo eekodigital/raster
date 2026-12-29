@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { axe } from "../../test-utils/axe.js";
 import { focusedName, openTable, press, tableText, tabStops } from "../../test-utils/chart.js";
@@ -185,6 +185,17 @@ describe("BarChart multi-series", () => {
       expect(screen.getByRole("figure").textContent).toContain("Q1");
     });
   }
+
+  it("stacked: marks the bars that touch, for their separator (#220)", () => {
+    const stacked = (series = SERIES, on = true) =>
+      render(<BarChart series={series} categories={CATEGORIES} stacked={on} title="S" />).container;
+    expect(stacked().querySelectorAll(".raster-bar__bar--stacked")).toHaveLength(4);
+    cleanup();
+    // Nothing touches in grouped bars, or in a stack of one.
+    expect(stacked(SERIES, false).querySelector(".raster-bar__bar--stacked")).toBeNull();
+    cleanup();
+    expect(stacked([SERIES[0]]).querySelector(".raster-bar__bar--stacked")).toBeNull();
+  });
 
   it("stacked: arrows move along categories and up/down the stack", () => {
     render(<BarChart series={SERIES} categories={CATEGORIES} stacked title="S" />);

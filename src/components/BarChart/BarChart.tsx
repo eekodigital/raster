@@ -355,6 +355,8 @@ export function BarChart({
             "raster-bar__bar",
             isHorizontal && "raster-bar__bar--horizontal",
             v < 0 && "raster-bar__bar--negative",
+            // Touching bars: the stylesheet draws the separator.
+            stacked && rows.length > 1 && "raster-bar__bar--stacked",
           ]
             .filter(Boolean)
             .join(" ")}

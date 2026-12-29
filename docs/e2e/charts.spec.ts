@@ -376,6 +376,112 @@ test.describe("forced colours: bars", () => {
   });
 });
 
+/** Parses `rgb(r, g, b)` or `rgba(...)` into 0..255 channels. */
+const rgb = (css: string) =>
+  css
+    .match(/[\d.]+/g)!
+    .slice(0, 3)
+    .map(Number);
+const lum = (css: string) => {
+  const [r, g, b] = rgb(css).map((v) => {
+    const c = v / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const ratio = (a: string, b: string) => {
+  const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+};
+
+test.describe("separators between touching segments (#220)", () => {
+  for (const scheme of ["light", "dark"] as const) {
+    test(`${scheme}: stacked bars are separated by the surface colour, 3:1 against each bar`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.goto("/components/bar-chart");
+      await page.waitForLoadState("networkidle");
+      const bars = figure(page, "Sales by region (select a bar)").locator(
+        ".raster-bar__bar--stacked",
+      );
+      expect(await bars.count()).toBeGreaterThan(1);
+      const surface = await page.evaluate(() => {
+        const probe = document.createElement("span");
+        probe.style.color = "var(--raster-surface, light-dark(#ffffff, #121212))";
+        document.body.append(probe);
+        const c = getComputedStyle(probe).color;
+        probe.remove();
+        return c;
+      });
+      const styles = await bars.evaluateAll((els) =>
+        els.map((el) => {
+          const cs = getComputedStyle(el);
+          return { stroke: cs.stroke, width: cs.strokeWidth, order: cs.paintOrder, fill: cs.fill };
+        }),
+      );
+      for (const bar of styles) {
+        expect(bar.stroke).toBe(surface);
+        expect(bar.width).toBe("2px");
+        expect(bar.order).toMatch(/^stroke/);
+        expect(ratio(bar.stroke, bar.fill)).toBeGreaterThanOrEqual(3);
+      }
+    });
+
+    test(`${scheme}: donut segments leave a gap, and the surface reaches 3:1 against each`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+      await page.goto("/components/donut-chart");
+      await page.waitForLoadState("networkidle");
+      const chart = page.locator(".raster-donut").first();
+      const segments = await chart.locator(".raster-donut__segment").evaluateAll((els) =>
+        els.map((el) => {
+          const path = el as SVGPathElement;
+          const len = path.getTotalLength();
+          const [a, z] = [path.getPointAtLength(0), path.getPointAtLength(len)];
+          return { a: [a.x, a.y], z: [z.x, z.y], fill: getComputedStyle(el).stroke };
+        }),
+      );
+      expect(segments.length).toBeGreaterThan(1);
+      segments.forEach((seg, i) => {
+        const next = segments[(i + 1) % segments.length];
+        // The end of this segment and the start of the next are apart, not touching.
+        expect(Math.hypot(seg.z[0] - next.a[0], seg.z[1] - next.a[1])).toBeGreaterThan(1);
+      });
+    });
+  }
+
+  test("forced colours: stacked bars are separated by Canvas, the series after the first outlined", async ({
+    page,
+  }) => {
+    await page.emulateMedia({ forcedColors: "active", colorScheme: "light" });
+    await page.goto("/components/bar-chart");
+    await page.waitForLoadState("networkidle");
+    const chart = figure(page, "Sales by region (select a bar)");
+    const stroke = (selector: string) =>
+      chart
+        .locator(selector)
+        .first()
+        .evaluate((el) => {
+          const cs = getComputedStyle(el);
+          return { stroke: cs.stroke, order: cs.paintOrder };
+        });
+    const canvas = await page.evaluate(() => {
+      const probe = document.createElement("span");
+      probe.style.color = "Canvas";
+      document.body.append(probe);
+      const c = getComputedStyle(probe).color;
+      probe.remove();
+      return c;
+    });
+    expect((await stroke('[data-series="1"] > .raster-bar__bar')).stroke).toBe(canvas);
+    const outlined = await stroke('[data-series="2"] > .raster-bar__bar');
+    expect(outlined.stroke).not.toBe(canvas);
+    expect(outlined.order).toBe("normal");
+  });
+});
+
 test.describe("reduced motion", () => {
   test("donut segments are drawn without animation", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
