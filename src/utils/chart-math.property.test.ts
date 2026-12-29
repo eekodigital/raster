@@ -227,13 +227,20 @@ describe("paths", () => {
           const p = pts[i];
           const lo = Math.min(p.y, ey) - 1e-6;
           const hi = Math.max(p.y, ey) + 1e-6;
-          // Sample the cubic Bezier's y analytically.
+          // Sample the cubic Bezier's y analytically. Only the extremes are
+          // asserted, once per segment: asserting (with a message built from
+          // the path) at every sample made this the slowest test by far.
+          let min = Infinity;
+          let max = -Infinity;
           for (let k = 0; k <= 20; k++) {
             const u = k / 20;
             const v = 1 - u;
             const y = v ** 3 * p.y + 3 * v * v * u * c1y + 3 * v * u * u * c2y + u ** 3 * ey;
-            expect(y, `${d} segment ${i}`).toBeGreaterThanOrEqual(lo);
-            expect(y, `${d} segment ${i}`).toBeLessThanOrEqual(hi);
+            min = Math.min(min, y);
+            max = Math.max(max, y);
+          }
+          if (min < lo || max > hi) {
+            throw new Error(`${d} segment ${i}: y runs ${min} to ${max}, outside ${lo} to ${hi}`);
           }
         }
       }),
