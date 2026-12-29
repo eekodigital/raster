@@ -28,6 +28,13 @@ const PAGES = [
   { label: "Sparkline", path: "/components/sparkline" },
 ];
 
+/**
+ * The rules axe could not decide on each page, reviewed by hand (#224). Axe cannot judge the contrast of
+ * SVG fills or text, so `color-contrast` stays here, and `src/state-contrast.test.ts` computes it instead.
+ * A new name means axe has stopped being able to check something: review it, then add it.
+ */
+const REVIEWED_INCOMPLETE = ["color-contrast"];
+
 for (const colorScheme of ["light", "dark"] as const) {
   test.describe(`${colorScheme} mode`, () => {
     // Starlight follows prefers-color-scheme when no theme is stored, and raster's charts follow it too.
@@ -46,6 +53,7 @@ for (const colorScheme of ["light", "dark"] as const) {
           .analyze();
 
         expect(results.violations).toEqual([]);
+        expect(results.incomplete.map((r) => r.id).toSorted()).toEqual(REVIEWED_INCOMPLETE);
       });
     }
   });
