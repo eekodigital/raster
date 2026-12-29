@@ -17,7 +17,7 @@ Every chart follows the same pattern, so once you know one you know them all. Ac
   - `details` with a `summary`: "Show data table", then the table: caption "Data for Results trend", `th scope="col"` and `th scope="row"`
   - `div role="status"`: a polite live region for changes away from focus
 
-- **No `graphics-*` roles.** Support for the Graphics ARIA module is patchy, so charts use `figure`, `group`, `img`, `button` and native `details`, which every screen reader understands.
+- **No `graphics-*` roles.** Support for the Graphics ARIA module is patchy, so charts use `figure`, `group`, `img`, `button` and native `details`. These are long-established roles and elements, but no screen reader has been run against them yet (see [What has been tested](#what-has-been-tested)).
 - **Marks are static images unless the chart is interactive.** Pass `onSelect`, `selectedIndex` or `onMarkClick` and marks become `role="button"` with `aria-pressed`.
 - **The tooltip is visual only.** Each mark's name already carries the same text, so the tooltip is `aria-hidden` rather than announced twice.
 - **Sparkline** is word-sized, so it has no marks or table: the drawing is hidden and a visually hidden sentence ("Weekly views: Sparkline, 8 points. Values from 10 to 86. First 10, last 86.") takes its place.
@@ -42,7 +42,7 @@ DonutChart moves round the ring with any arrow key. RadarChart wraps round its a
 
 ## Data table
 
-By default each chart shows a **Show data table** disclosure: a native `<details>` and `<summary>`, which screen readers announce as an expandable button, and which opens without JavaScript. It reveals a real, visible table: captioned `Data for {title}`, with `th scope` headers and every value run through `formatValue`. It's the most reliable way for anyone to read exact values, and it works with every screen reader.
+By default each chart shows a **Show data table** disclosure: a native `<details>` and `<summary>`, which screen readers announce as an expandable button, and which opens without JavaScript. It reveals a real, visible table: captioned `Data for {title}`, with `th scope` headers and every value run through `formatValue`. It is built from native elements rather than ARIA, so it is the most dependable way to read exact values. It hasn't yet been tried with a screen reader (see [What has been tested](#what-has-been-tested)).
 
 If the page already shows the same data, keep the table for assistive technology only:
 
@@ -135,9 +135,25 @@ const de: ChartLabelOverrides = {
 
 `DEFAULT_LABELS` is exported if you want to wrap a default.
 
+## What has been tested
+
+These checks run on every change, except where the list says otherwise. Each is a named test, so each claim in this guide can be traced to one.
+
+- **Roles, names and structure:** unit tests check each chart's roles, accessible names and summary, and that the names agree with what is drawn, on awkward data such as negative, missing and very large values.
+- **Keyboard:** end-to-end tests drive LineChart (including the dense slider), BarChart and GeoChart with the keys above in a real browser. Unit tests cover the arrow-key movement of each chart that has marks.
+- **axe in unit tests:** every chart except ChartTooltip has an axe test in the unit suite. Colour contrast is switched off there, because the unit environment can't compute colour, and so are a few page-level rules (landmarks, regions and the page heading) that don't apply to a lone chart.
+- **axe in browsers:** the docs' 17 pages (the home page, six guides and ten component pages) are scanned in light and dark mode with no violations allowed. The scan runs in Chromium on every change. In WebKit and Firefox it runs before each release. axe can't decide colour contrast for SVG fills and text, so it reports `color-contrast` as "incomplete" on these pages; that is the only rule allowed to, and a new one fails the test until it has been reviewed.
+- **Computed contrast:** because axe can't judge it, `src/state-contrast.test.ts` and the palette tests compute contrast from the palette and the shipped stylesheet. They check that each series colour, light and dark, reaches 3:1 against the chart surface (WCAG 1.4.11, non-text contrast), that hovering keeps it there, and that the separators between touching marks do too. Two areas are known failures, tracked in their tests: dimmed marks (when another mark is selected), and GeoChart's two lightest colour steps and its region borders, don't yet reach 3:1 ([#197](https://github.com/eekodigital/raster/issues/197) and [#196](https://github.com/eekodigital/raster/issues/196)). Text contrast inside charts is not computed.
+- **Forced colours, reduced motion and dark mode:** end-to-end tests emulate them in the browser.
+
+All of this was last run on 29 December 2026. It is automated, and not a substitute for the checks that haven't been done:
+
+- **Screen readers haven't been tested** ([#139](https://github.com/eekodigital/raster/issues/139)). No chart has been run with VoiceOver, NVDA, JAWS or TalkBack, so how the names, summary and table sound is unchecked.
+- **Windows High Contrast hasn't been tried on real hardware** ([#219](https://github.com/eekodigital/raster/issues/219)). Forced colours are tested only as the browsers emulate them.
+
 ## Testing with a screen reader
 
-Raster's tests cover roles, names, keyboard and axe for every chart and mode, but they can't tell you how it sounds. Before a release, check LineChart and BarChart with VoiceOver (Safari, macOS) on the [LineChart](/components/line-chart/) and [BarChart](/components/bar-chart/) pages:
+Automated tests can't tell you how a chart sounds. Before a release, check LineChart and BarChart with VoiceOver (Safari, macOS) on the [LineChart](/components/line-chart/) and [BarChart](/components/bar-chart/) pages:
 
 1. Turn on VoiceOver (⌘F5). Tab to the first chart. Expect the figure title and summary, then the first mark: "Assessed, Week 1: 10, 1 of 6, image".
 2. Press → a few times. Each step announces the next point with its position. Press End, then Home.
