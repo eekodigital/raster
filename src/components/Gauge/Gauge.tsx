@@ -71,9 +71,14 @@ export function Gauge({
   const inner = Math.max(size - 2 * thickness, 0);
   const box = (inner / Math.SQRT2) * 0.85;
   const boxStart = c - box / 2;
-  // The value is bold, about 0.6em a character: shrink it so the longest text fits the box's width.
-  const valueSize = Math.min(inner * 0.3, box / (Math.max(valueText.length, 3) * 0.6));
-  const titleSize = Math.min(Math.max(inner * 0.12, 10), valueSize);
+  // The value is bold, about 0.6em a character: shrink it so the longest text fits the box's width,
+  // but not below 11px, and the title not below 10px. Text that can't fit at the floor overflows
+  // the box sideways (the foreignObject doesn't clip it) rather than becoming unreadable.
+  const valueSize = Math.max(
+    11,
+    Math.min(inner * 0.3, box / (Math.max(valueText.length, 3) * 0.6)),
+  );
+  const titleSize = Math.max(10, Math.min(inner * 0.12, valueSize));
   // Not a meter without a usable value: a meter needs aria-valuenow, and there is none to give.
   const aria = usable
     ? {
@@ -90,7 +95,15 @@ export function Gauge({
     <div
       ref={rootRef}
       className={cn("raster-gauge", className)}
-      style={sizeProp ? { width: sizeProp, height: sizeProp } : undefined}
+      // The sizes are custom properties, as LinearGauge's --gauge-pct is, so a font-size rule of the
+      // author's on .raster-gauge__value or __label still wins.
+      style={
+        {
+          ...(sizeProp ? { width: sizeProp, height: sizeProp } : undefined),
+          "--gauge-value-size": `${valueSize}px`,
+          "--gauge-label-size": `${titleSize}px`,
+        } as React.CSSProperties
+      }
       {...aria}
       data-chart-container
     >
@@ -127,10 +140,8 @@ export function Gauge({
         )}
         <foreignObject x={boxStart} y={boxStart} width={box} height={box}>
           <div className="raster-gauge__centre">
-            <span className="raster-gauge__value" style={{ fontSize: valueSize }}>
-              {valueText}
-            </span>
-            <span id={labelId} className="raster-gauge__label" style={{ fontSize: titleSize }}>
+            <span className="raster-gauge__value">{valueText}</span>
+            <span id={labelId} className="raster-gauge__label">
               {title}
             </span>
           </div>

@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { axe } from "../../test-utils/axe.js";
@@ -190,7 +192,9 @@ describe("Gauge locale", () => {
   });
 });
 
-describe("Gauge centre text fits inside the ring", () => {
+// happy-dom has no layout, so these check the numbers the component computes (the text box's
+// geometry and the font sizes it passes on), not that rendered text fits: that needs a browser.
+describe("Gauge centre text: computed box and font sizes", () => {
   const box = (size: number, thickness?: number) => {
     const { container } = render(
       <Gauge value={1} max={2} title="T" size={size} thickness={thickness} />,
@@ -199,23 +203,53 @@ describe("Gauge centre text fits inside the ring", () => {
     const inner = size - 2 * (thickness ?? 10);
     return { fo, inner, w: Number(fo.getAttribute("width")), x: Number(fo.getAttribute("x")) };
   };
+  const sizes = (el: HTMLElement) => {
+    const root = el.querySelector<HTMLElement>(".raster-gauge")!;
+    return {
+      value: parseFloat(root.style.getPropertyValue("--gauge-value-size")),
+      label: parseFloat(root.style.getPropertyValue("--gauge-label-size")),
+    };
+  };
 
-  it.each([80, 120, 200, 400])("keeps the text box inside the inner circle at size %i", (size) => {
+  it.each([80, 120, 200, 400])("computes a text box inside the inner circle at size %i", (size) => {
     const { inner, w, x } = box(size);
     // A square of side w inscribed in the inner circle has a diagonal of w * sqrt(2), kept under the inner diameter.
     expect(w * Math.SQRT2).toBeLessThan(inner);
     expect(x).toBeCloseTo((size - w) / 2);
   });
 
+  it("passes the font sizes as custom properties, so an author's font-size rule can win", () => {
+    const { container } = render(<Gauge value={5} max={9} title="T" size={100} />);
+    const root = container.querySelector<HTMLElement>(".raster-gauge")!;
+    expect(root.style.getPropertyValue("--gauge-value-size")).toMatch(/^\d+(\.\d+)?px$/);
+    // No inline font-size on the text: an author's `.raster-gauge__value { font-size }` beats the stylesheet's.
+    expect(container.querySelector<HTMLElement>(".raster-gauge__value")!.style.fontSize).toBe("");
+    expect(container.querySelector<HTMLElement>(".raster-gauge__label")!.style.fontSize).toBe("");
+    const css = readFileSync(join(import.meta.dirname, "..", "..", "styles.css"), "utf8");
+    expect(css).toMatch(/\.raster-gauge__value\s*{[^}]*font-size:\s*var\(--gauge-value-size/);
+    expect(css).toMatch(/\.raster-gauge__label\s*{[^}]*font-size:\s*var\(--gauge-label-size/);
+  });
+
   it("scales the value font with the inner radius and shrinks it for long text", () => {
-    const small = render(<Gauge value={5} max={9} title="T" size={100} />);
-    const big = render(<Gauge value={5} max={9} title="T" size={300} />);
-    const fs = (el: HTMLElement) =>
-      parseFloat((el.querySelector(".raster-gauge__value") as HTMLElement).style.fontSize);
-    expect(fs(big.container)).toBeGreaterThan(fs(small.container));
-    const long = render(<Gauge value={1200} max={2000} title="T" size={100} />);
-    expect(fs(long.container)).toBeLessThan(fs(small.container));
-    const none = render(<Gauge value={NaN} max={2000} title="T" size={100} />);
-    expect(fs(none.container)).toBeLessThan(fs(small.container));
+    const small = sizes(render(<Gauge value={5} max={9} title="T" size={100} />).container);
+    const big = sizes(render(<Gauge value={5} max={9} title="T" size={300} />).container);
+    expect(big.value).toBeGreaterThan(small.value);
+    const long = sizes(
+      render(<Gauge value={1200000} max={2000000} title="T" size={150} />).container,
+    );
+    const short = sizes(render(<Gauge value={5} max={9} title="T" size={150} />).container);
+    expect(long.value).toBeLessThan(short.value);
+  });
+
+  it("never goes below 11px for the value or 10px for the title, even where the text won't fit", () => {
+    for (const size of [40, 80, 100]) {
+      for (const value of [NaN, 1200000]) {
+        const s = sizes(
+          render(<Gauge value={value} max={2000000} title="T" size={size} />).container,
+        );
+        expect(s.value).toBeGreaterThanOrEqual(11);
+        expect(s.label).toBeGreaterThanOrEqual(10);
+      }
+    }
   });
 });

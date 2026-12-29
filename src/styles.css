@@ -611,6 +611,11 @@
   overflow: visible;
 }
 
+/* Text that can't fit at the smallest readable size overflows the box rather than being clipped. */
+.raster-gauge__svg foreignObject {
+  overflow: visible;
+}
+
 .raster-gauge__track {
   opacity: 0.15;
 }
@@ -633,7 +638,8 @@
 .raster-gauge__value {
   max-width: 100%;
   white-space: nowrap;
-  font-size: 1.5rem; /* the component sets a size from the ring's inner radius */
+  /* The component sets a size from the ring's inner radius; a font-size rule of yours wins. */
+  font-size: var(--gauge-value-size, 1.5rem);
   font-weight: 700;
   color: var(--raster-text, currentColor);
   line-height: 1;
@@ -648,7 +654,7 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   line-clamp: 2;
-  font-size: 0.75rem;
+  font-size: var(--gauge-label-size, 0.75rem);
   color: var(--raster-text-subtle, var(--raster-text, currentColor));
 }
 
