@@ -312,9 +312,10 @@ export function GeoChart({
     counts: [regions.length, markers.length],
     itemKeys: HORIZONTAL_KEYS,
     rowKeys: VERTICAL_KEYS,
+    // Both are defined together (or neither).
     onActivate:
-      activateRegion || activateMarker
-        ? (row, i) => (row === 0 ? activateRegion : activateMarker)?.(i)
+      activateRegion && activateMarker
+        ? (row, i) => (row === 0 ? activateRegion : activateMarker)(i)
         : undefined,
   });
 
