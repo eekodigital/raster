@@ -17,6 +17,8 @@ export type ValuesFixture = {
   values: Value[];
   /** How many categories the chart has, where it differs from `values.length`. */
   categories?: number;
+  /** The names of the categories, axes or segments, where they should not be a, b, c… (the awkward `LABELS`, or repeats). */
+  labels?: string[];
 };
 
 /** The five kinds of missing value. Each should give the same output (#186). */
@@ -67,9 +69,6 @@ export const MISSING = {
   longSeries: { values: [12, 30, 7, 22, 15, 9, 40, 3], categories: 6 },
 } satisfies Record<string, ValuesFixture>;
 
-/** Every value fixture, by name. */
-export const VALUE_FIXTURES: Record<string, ValuesFixture> = { ...VALUES, ...MISSING };
-
 /** Category labels that are hard to fit, read or escape. */
 export const LABELS = {
   latinShort: ["Jan", "Feb", "Mar", "Apr", "May", "Jun"],
@@ -89,6 +88,33 @@ export const LABELS = {
   markup: ['<b>&"', "a < b", "x & y"],
 } satisfies Record<string, string[]>;
 
+const SIX = [12, 30, 7, 22, 15, 9];
+
+/**
+ * Names that are hard to fit, read or escape, over values to match (one per name): the labels of
+ * `LABELS`, and names repeated (two "North"s, two "East"s), which must still be named apart by
+ * their place, and keyed apart.
+ */
+export const LABELLED: Record<string, ValuesFixture> = {
+  ...Object.fromEntries(
+    Object.entries(LABELS).map(([name, labels]) => [
+      `labels: ${name}`,
+      { values: SIX.slice(0, labels.length), labels },
+    ]),
+  ),
+  "labels: repeated": {
+    values: SIX,
+    labels: ["North", "North", "South", "North", "South", "South"],
+  },
+  "labels: repeated with a gap": {
+    values: [12, null, 7, 22, null, 9],
+    labels: ["East", "East", "East", "West", "West", "West"],
+  },
+};
+
+/** Every value fixture, by name. */
+export const VALUE_FIXTURES: Record<string, ValuesFixture> = { ...VALUES, ...MISSING, ...LABELLED };
+
 /** Categories a, b, c… (then a1, b1…) for `count` values. */
 export function categoryNames(count: number): string[] {
   return Array.from(
@@ -98,7 +124,8 @@ export function categoryNames(count: number): string[] {
 }
 
 /** The categories a fixture is drawn over. */
-export const categoriesOf = (f: ValuesFixture) => categoryNames(f.categories ?? f.values.length);
+export const categoriesOf = (f: ValuesFixture) =>
+  f.labels ?? categoryNames(f.categories ?? f.values.length);
 
 /** Named series, as LineChart, BarChart and RadarChart take them. */
 export type SeriesFixture = {

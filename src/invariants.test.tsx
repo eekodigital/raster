@@ -23,17 +23,20 @@ import { ScatterChart } from "./components/ScatterChart/ScatterChart.js";
 import { Sparkline } from "./components/Sparkline/Sparkline.js";
 import {
   GAUGES,
+  LOCALES,
   VALUE_FIXTURES,
   categoriesOf,
   isMissing,
   squaresTopology,
 } from "./test-utils/fixtures.js";
+import { capturing, reactSays } from "./test-utils/console.js";
 import type { GaugeFixture, ValuesFixture } from "./test-utils/fixtures.js";
 import {
   drawnAsNamed,
   insidePlot,
   insideViewBox,
   missingLabelsClear,
+  namesDistinct,
   markNames,
   nameParts,
   namesAgree,
@@ -97,6 +100,7 @@ function cumulativeExtent(rows: (number | null)[][], count: number): [number, nu
 
 type Check =
   | "sound"
+  | "distinct"
   | "labels"
   | "plot"
   | "drawn"
@@ -144,6 +148,7 @@ function categoryChecks(
     hideNegative && v < 0 ? `${format(v)}, cannot be drawn` : format(v);
   return {
     sound: () => sound(root),
+    distinct: () => namesDistinct(root),
     plot: () => insidePlot(root),
     labels: () => missingLabelsClear(root),
     ...(drawn && {
@@ -292,7 +297,11 @@ const MODES: Record<string, Mode> = {
     render: (f) => (
       <DonutChart
         title="T"
-        data={f.values.map((v, i) => ({ label: `d${i}`, value: v as number, color: "red" }))}
+        data={f.values.map((v, i) => ({
+          label: f.labels?.[i] ?? `d${i}`,
+          value: v as number,
+          color: "red",
+        }))}
       />
     ),
     checks: donutChecks,
@@ -310,6 +319,7 @@ const MODES: Record<string, Mode> = {
       const values = over(f);
       return {
         sound: () => sound(root),
+        distinct: () => namesDistinct(root),
         plot: () => insideViewBox(root),
         table: () =>
           tableAgrees(
@@ -350,6 +360,7 @@ function scatterChecks(root: HTMLElement, f: ValuesFixture, axis: "x" | "y"): Ch
   const e = extentOf(complete);
   return {
     sound: () => sound(root),
+    distinct: () => namesDistinct(root),
     plot: () => insidePlot(root),
     drawn: () => drawnAsNamed(root, { marks: complete.filter((v) => v !== null).length }),
     table: () =>
@@ -393,6 +404,7 @@ function donutChecks(root: HTMLElement, f: ValuesFixture): Checks {
   return {
     sound: () => sound(root),
     plot: () => insideViewBox(root),
+    distinct: () => namesDistinct(root),
     drawn: shares,
     table: () =>
       tableRows(root).flatMap((row, i) =>
@@ -430,6 +442,22 @@ function donutChecks(root: HTMLElement, f: ValuesFixture): Checks {
  */
 const KNOWN: [string, string[], string[]][] = [];
 
+/**
+ * The development warnings a chart should log for a fixture, in order: values with no category
+ * or axis to sit on are ignored, and a negative value a radar or donut cannot draw is said once.
+ */
+function expectedWarnings(mode: string, f: ValuesFixture): RegExp[] {
+  const extra = f.categories !== undefined && f.values.length > f.categories;
+  const negatives = over(f).filter((v) => v !== null && v < 0).length;
+  const each = (n: number, re: RegExp) => Array.from({ length: n }, () => re);
+  if (mode === "DonutChart") return each(negatives, /a donut cannot draw a negative value/);
+  const ignored = extra ? [/the extra \d+ (is|are) ignored/] : [];
+  // A radar says the ignored values first, then each negative as it draws.
+  return mode === "RadarChart"
+    ? [...ignored, ...each(negatives, /the scale starts at 0/)]
+    : ignored;
+}
+
 const knownIssue = (mode: string, fixture: string) =>
   KNOWN.find(([, modes, fixtures]) => modes.includes(mode) && fixtures.includes(fixture))?.[0];
 
@@ -440,8 +468,22 @@ describe.each(Object.entries(MODES))("%s", (modeName, mode) => {
   const holding = fixtures.filter(([name]) => !knownIssue(modeName, name));
   const known = fixtures.filter(([name]) => knownIssue(modeName, name));
   it.each(holding)("%s", (_, f) => {
-    const checks = mode.checks(serverRender(mode.render(f)), f);
+    const { result: root, errors, warnings } = capturing(() => serverRender(mode.render(f)));
+    // I11: React logs nothing (no repeated key, no invalid prop); the library warns only where it should.
+    expect(errors).toEqual([]);
+    const expected = expectedWarnings(modeName, f);
+    expect(warnings).toHaveLength(expected.length);
+    for (const [i, warning] of warnings.entries()) expect(warning).toMatch(expected[i]);
+    const checks = mode.checks(root, f);
     expect(Object.values(checks).flatMap((check) => check())).toEqual([]);
+  });
+  // I11: in a browser, React renders it (no repeated key) and hydrates it (no mismatch) quietly.
+  it.each(holding)("%s: renders and hydrates with no React warning", async (_, f) => {
+    const { errors, warnings } = await reactSays(mode.render(f));
+    expect(errors).toEqual([]);
+    // Each render repeats the library's warnings; none but the expected kinds.
+    const expected = expectedWarnings(modeName, f);
+    for (const warning of warnings) expect(expected.some((re) => re.test(warning))).toBe(true);
   });
   // Known failures, in their own `it.fails` so they flip when fixed.
   if (known.length)
@@ -452,6 +494,103 @@ describe.each(Object.entries(MODES))("%s", (modeName, mode) => {
         expect(Object.values(checks).flatMap((check) => check())).toEqual([]);
       },
     );
+});
+
+/**
+ * A number as `locale` writes it, read back: its own digits, group and decimal marks, and either
+ * minus sign. `NaN` when it isn't one.
+ */
+function parseLocaleNumber(text: string, locale: string): number {
+  const f = new Intl.NumberFormat(locale, { useGrouping: true });
+  const digit = new Map(Array.from({ length: 10 }, (_, d) => [f.format(d), String(d)]));
+  const parts = new Intl.NumberFormat(locale).formatToParts(-12345.5);
+  const symbol = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
+  const [group, decimal] = [symbol("group"), symbol("decimal")];
+  let negative = false;
+  let out = "";
+  for (const ch of text.replace(/[\u200e\u200f\u061c]/g, "")) {
+    if (digit.has(ch)) out += digit.get(ch);
+    else if (ch === "-" || ch === "\u2212") negative = true;
+    else if (ch === decimal) out += ".";
+    else if (ch !== group && ch !== " " && ch !== "\u00a0" && ch !== "\u202f") return NaN;
+  }
+  return out ? (negative ? -1 : 1) * Number(out) : NaN;
+}
+
+/** I6 in every locale: names write a negative with U+2212, the table with a hyphen-minus, and both read back. */
+describe.each(LOCALES)("numbers in %s", (locale) => {
+  const display = numberFormatter(locale);
+  const plain = plainNumberFormatter(locale);
+  const renders: [string, (f: ValuesFixture) => ReactElement][] = [
+    [
+      "LineChart",
+      (f) => (
+        <LineChart
+          title="T"
+          labels={{ locale }}
+          categories={categoriesOf(f)}
+          series={[{ name: "s", data: f.values as number[] }]}
+        />
+      ),
+    ],
+    [
+      "BarChart",
+      (f) => (
+        <BarChart
+          title="T"
+          labels={{ locale }}
+          data={f.values.map((v, i) => ({ label: categoriesOf(f)[i], value: v as number }))}
+        />
+      ),
+    ],
+    [
+      "BarChart horizontal",
+      (f) => (
+        <BarChart
+          title="T"
+          direction="horizontal"
+          labels={{ locale }}
+          data={f.values.map((v, i) => ({ label: categoriesOf(f)[i], value: v as number }))}
+        />
+      ),
+    ],
+  ];
+  describe.each(renders)("%s", (_, render) => {
+    it.each(["mixedSign", "allNegative", "fractional", "huge", "tiny", "withNull"])(
+      "%s",
+      (name) => {
+        const f = VALUE_FIXTURES[name];
+        const root = serverRender(render(f));
+        const values = over(f);
+        expect(sound(root)).toEqual([]);
+        expect(namesAgree(root, values, { format: display, missingNamed: true })).toEqual([]);
+        // Names: U+2212 for a negative, never the hyphen-minus.
+        for (const [i, v] of values.entries()) {
+          const name = markNames(root).find(
+            (n) =>
+              n.startsWith(`${categoriesOf(f)[i]}: `) || n.includes(`, ${categoriesOf(f)[i]}: `),
+          )!;
+          if (v !== null && v < 0) {
+            expect(name).toContain("\u2212");
+            expect(name).not.toContain("-");
+          }
+        }
+        // The table: a hyphen-minus, and the cell reads back as the value.
+        for (const [i, row] of tableRows(root).entries()) {
+          const v = values[i];
+          if (v === null) continue;
+          const text = row[1];
+          expect(text, text).not.toContain("\u2212");
+          if (v < 0) expect(text).toContain("-");
+          expect(text).toBe(plain(v));
+          const read = parseLocaleNumber(text, locale);
+          expect(Math.abs(read - v), `${text} for ${v}`).toBeLessThanOrEqual(
+            Math.abs(v) * 0.01 + 1e-12,
+          );
+        }
+      },
+    );
+  });
 });
 
 /** I7: a chart with nothing to draw has no axis, so a reference line has nothing to sit on: none is drawn or said. */

@@ -314,11 +314,27 @@ export function parseNumber(text: string): number {
   return t === "" ? NaN : Number(t);
 }
 
-/** A mark's name split into its parts: "{series, }{x}: {value}, {k} of {n}". */
+/** `text` with any script's decimal digits (Arabic-Indic, Persian…) as 0 to 9. */
+function asciiDigits(text: string): string {
+  return text.replace(/\p{Nd}/gu, (ch) => {
+    // Digits come in runs of ten: count from the start of the run.
+    const cp = ch.codePointAt(0)!;
+    let start = cp;
+    while (/\p{Nd}/u.test(String.fromCodePoint(start - 1))) start--;
+    return String((cp - start) % 10);
+  });
+}
+
+/** A mark's name split into its parts: "{series, }{x}: {value}, {k} of {n}" (k and n in the locale's digits). */
 export function nameParts(name: string) {
-  const m = /^(.*): (.*), ([\d,]+) of ([\d,]+)$/.exec(name);
+  const m = /^(.*): (.*), ([\p{Nd},.\u066c\u066b\s]+) of ([\p{Nd},.\u066c\u066b\s]+)$/u.exec(name);
   return m
-    ? { x: m[1], value: m[2], index: parseNumber(m[3]) - 1, count: parseNumber(m[4]) }
+    ? {
+        x: m[1],
+        value: m[2],
+        index: parseNumber(asciiDigits(m[3])) - 1,
+        count: parseNumber(asciiDigits(m[4])),
+      }
     : null;
 }
 
@@ -694,6 +710,17 @@ export function summaryAgrees(
     if (!summary.includes(said)) out.push(`I7: summary "${summary}" doesn't say "${said}"`);
   }
   return out;
+}
+
+/**
+ * I8: no two marks share a name, however alike their labels (two "North"s are told apart by
+ * their place, "1 of 3" and "2 of 3"), so a screen reader user can tell them apart.
+ */
+export function namesDistinct(root: Element): string[] {
+  const names = markNames(root);
+  return [...new Set(names.filter((n, i) => names.indexOf(n) !== i))].map(
+    (n) => `I8: more than one mark is named "${n}"`,
+  );
 }
 
 /** I8: one tab stop when the chart has marks, none when it has none; every focusable element named. */
