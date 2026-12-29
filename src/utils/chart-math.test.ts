@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
   arcPath,
+  fitInCircle,
   categoryTicks,
   ticksFit,
   truncateLabel,
   valueAxisMargin,
-  catmullRomPath,
   compactPath,
   decimate,
   nearestIndex,
@@ -17,6 +17,7 @@ import {
   niceExtent,
   MARKER_SHAPES,
   markerPath,
+  monotonePath,
   strokeArcPath,
   extent,
   fitExtent,
@@ -214,7 +215,7 @@ describe("markerPath", () => {
   });
 });
 
-describe("polylinePath and catmullRomPath", () => {
+describe("polylinePath and monotonePath", () => {
   it("draws straight segments, and a move for a single point", () => {
     expect(polylinePath([{ x: 0, y: 1 }])).toBe("M 0 1");
     expect(
@@ -225,21 +226,51 @@ describe("polylinePath and catmullRomPath", () => {
     ).toBe("M 0 1 L 2 3");
   });
 
-  it("curves three or more points and draws fewer as straight lines", () => {
-    expect(catmullRomPath([{ x: 0, y: 1 }])).toBe("M 0 1");
+  it("draws a single point as a move and two as a straight line", () => {
+    expect(monotonePath([{ x: 0, y: 1 }])).toBe("M 0 1");
     expect(
-      catmullRomPath([
+      monotonePath([
         { x: 0, y: 1 },
         { x: 2, y: 3 },
       ]),
     ).toBe("M 0 1 L 2 3");
+  });
+
+  it("peaks and troughs sit on the data, with level control points", () => {
     expect(
-      catmullRomPath([
+      monotonePath([
         { x: 0, y: 0 },
-        { x: 1, y: 1 },
-        { x: 2, y: 0 },
+        { x: 3, y: 9 },
+        { x: 6, y: 0 },
       ]),
-    ).toMatch(/^M 0 0 C .* C .*, 2 0$/);
+    ).toBe("M 0 0 C 1 3, 2 9, 3 9 C 4 9, 5 3, 6 0");
+  });
+
+  it("holds a flat run flat, and a step to its level", () => {
+    expect(
+      monotonePath([
+        { x: 0, y: 5 },
+        { x: 3, y: 5 },
+        { x: 6, y: 5 },
+      ]),
+    ).toBe("M 0 5 C 1 5, 2 5, 3 5 C 4 5, 5 5, 6 5");
+  });
+
+  it("copes with points that share an x, and with x running backwards", () => {
+    expect(
+      monotonePath([
+        { x: 0, y: 0 },
+        { x: 0, y: 4 },
+        { x: 3, y: 4 },
+      ]),
+    ).not.toMatch(/NaN|Infinity/);
+    expect(
+      monotonePath([
+        { x: 6, y: 0 },
+        { x: 3, y: 9 },
+        { x: 0, y: 0 },
+      ]),
+    ).toBe("M 6 0 C 5 3, 4 9, 3 9 C 2 9, 1 3, 0 0");
   });
 });
 
@@ -354,27 +385,6 @@ describe("niceExtent", () => {
   });
 });
 
-/** A seeded random number generator (mulberry32), so property tests are repeatable. */
-function random(seed: number) {
-  return () => {
-    seed = (seed + 0x6d2b79f5) | 0;
-    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-/** Random data: a magnitude from 1e-12 to 1e15, either sign, a relative span from 1e-9 to 10. */
-function randomRanges(count: number, seed: number): [number, number][] {
-  const r = random(seed);
-  return Array.from({ length: count }, () => {
-    const magnitude = 10 ** (r() * 27 - 12) * (r() < 0.3 ? -1 : 1);
-    const span = Math.abs(magnitude) * 10 ** (r() * 10 - 9);
-    const lo = magnitude + (r() < 0.1 ? -span / 2 : 0);
-    return [lo, lo + span];
-  });
-}
-
 describe("niceExtent and ticks at any scale", () => {
   it("rounds to the step, not to a fixed number of decimals", () => {
     // A fixed 10 decimals gave these ticks 0.018992545 three times, then 0.0189925451 three times.
@@ -386,19 +396,7 @@ describe("niceExtent and ticks at any scale", () => {
     expect(ticks(0.00001, 0.000035, 4)[0]).toBe(0.00001);
     expect(niceExtent(0.1 + 0.2, 0.7, 4)).toEqual([0.3, 0.7]);
   });
-
-  it("always contains the range, ends on ticks and never repeats a tick", () => {
-    for (const [min, max] of randomRanges(20_000, 1)) {
-      const [lo, hi] = niceExtent(min, max, 4);
-      expect(lo, `${min}..${max}`).toBeLessThanOrEqual(min);
-      expect(hi, `${min}..${max}`).toBeGreaterThanOrEqual(max);
-      const t = ticks(lo, hi, 4);
-      expect(t[0], `${min}..${max}`).toBe(lo);
-      expect(t.at(-1), `${min}..${max}`).toBe(hi);
-      expect(new Set(t).size, `${min}..${max}`).toBe(t.length);
-      expect(t.length, `${min}..${max}`).toBeGreaterThanOrEqual(3);
-    }
-  });
+  // Containment, ends and unique ticks at any scale: chart-math.property.test.ts.
 });
 
 describe("fitExtent", () => {
@@ -440,28 +438,45 @@ describe("fitExtent", () => {
     expect(fitExtent([100, 104, NaN, 115], 4, 0.04)).toEqual(fitExtent([100, 104, 115], 4, 0.04));
   });
 
-  it("keeps every value inside and off the ends, with unique ticks ending on the axis ends", () => {
-    const r = random(2);
-    for (const [min, max] of randomRanges(20_000, 3)) {
-      const room = r() * 0.1;
-      const values = [min, max, min + (max - min) * r()];
-      const [lo, hi] = fitExtent(values, 4, room);
-      const label = `${values.join(", ")} (room ${room})`;
-      expect(Number.isFinite(lo) && Number.isFinite(hi) && hi > lo, label).toBe(true);
-      for (const v of values) {
-        expect(v, label).toBeGreaterThanOrEqual(lo);
-        expect(v, label).toBeLessThanOrEqual(hi);
+  // Every value inside and off the ends, at any scale: chart-math.property.test.ts.
+});
+
+describe("fitInCircle", () => {
+  const TEXTS = ["No data", "All values are 0", "2 points cannot be drawn", "Alle Werte sind 0"];
+  const RADII = [0, 10, 22, 34, 46, 60, 80, 120, 400];
+
+  it("keeps every word, in order, at any size", () => {
+    for (const text of TEXTS)
+      for (const r of RADII) expect(fitInCircle(text, r).lines.join(" "), `${r}`).toBe(text);
+  });
+
+  it("is on one line at the tick font's size when the circle is roomy", () => {
+    for (const text of TEXTS)
+      expect(fitInCircle(text, 400)).toEqual({ lines: [text], fontSize: 12 });
+  });
+
+  it("wraps before it shrinks, and never shrinks below 10px", () => {
+    for (const text of TEXTS) {
+      let last = { lines: 1, fontSize: 12 };
+      // From a roomy circle down to none: lines are only added, size only lost.
+      for (const r of [...RADII].reverse()) {
+        const { lines, fontSize } = fitInCircle(text, r);
+        expect(fontSize, `${text} in ${r}`).toBeGreaterThanOrEqual(10);
+        expect(fontSize).toBeLessThanOrEqual(last.fontSize);
+        if (fontSize === last.fontSize) expect(lines.length).toBeGreaterThanOrEqual(last.lines);
+        // It shrinks only once it is on more than one line (when it has more than one word).
+        if (fontSize < 12 && text.includes(" ")) expect(lines.length).toBeGreaterThan(1);
+        last = { lines: lines.length, fontSize };
       }
-      // Off both ends by `room` of the axis, except where the axis stops at 0.
-      if (lo !== 0) expect(min - lo, label).toBeGreaterThanOrEqual(room * (hi - lo) * (1 - 1e-9));
-      if (hi !== 0) expect(hi - max, label).toBeGreaterThanOrEqual(room * (hi - lo) * (1 - 1e-9));
-      // Never crosses 0 unless the values do.
-      if (min >= 0) expect(lo, label).toBeGreaterThanOrEqual(0);
-      if (max <= 0) expect(hi, label).toBeLessThanOrEqual(0);
-      const t = ticks(lo, hi, 4);
-      expect(t[0], label).toBe(lo);
-      expect(t.at(-1), label).toBe(hi);
-      expect(new Set(t).size, label).toBe(t.length);
     }
+  });
+
+  it("splits a sentence where the lines come out even, not one word a line", () => {
+    // Three lines are needed in a 46px circle; five would be one word each.
+    expect(fitInCircle("2 points cannot be drawn", 46).lines).toHaveLength(3);
+  });
+
+  it("leaves a single word whole, however small the circle", () => {
+    expect(fitInCircle("Donnerwetter", 5)).toEqual({ lines: ["Donnerwetter"], fontSize: 10 });
   });
 });

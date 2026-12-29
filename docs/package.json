@@ -7,12 +7,15 @@
     "build": "astro build",
     "dev": "astro dev",
     "preview": "astro preview --port 4322",
-    "test:e2e": "playwright test",
+    "test:e2e": "playwright test --project=chromium",
+    "test:e2e:engines": "playwright test --project=webkit --project=firefox",
+    "test:e2e:full": "playwright test",
     "typecheck": "astro check"
   },
   "dependencies": {
     "@astrojs/check": "^0.9.12",
     "@astrojs/react": "^7.1.11",
+    "@astrojs/sitemap": "^3.7.4",
     "@astrojs/starlight": "^0.43.4",
     "@eekodigital/raster": "workspace:*",
     "astro": "^7.5.3",

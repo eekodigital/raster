@@ -1,5 +1,8 @@
-/** Formats a number for display. */
-export type NumberFormat = (value: number) => string;
+import { GAUGE_LABELS } from "./gauge-labels.js";
+import { numberFormatter } from "./number-format.js";
+import type { NumberFormat } from "./number-format.js";
+export type { NumberFormat } from "./number-format.js";
+export { numberFormatter } from "./number-format.js";
 
 export type ChartType = "line" | "bar" | "donut" | "scatter" | "radar" | "map" | "sparkline";
 
@@ -8,12 +11,45 @@ export type MarkLabelParts = {
   series?: string;
   /** Category, axis or position, already formatted. */
   x: string;
-  /** Value, already formatted; omitted for marks with no value (e.g. map markers). */
+  /** The formatted value, or `labels.noData` for a missing one; omitted for marks with no value (e.g. map markers). */
+  value?: string;
+  /**
+   * The value with its state and share composed in English, as 4.1 passed it: "40 (25%)" for a
+   * donut segment, "−20, cannot be drawn" for a value the chart cannot draw, "No data" for a
+   * missing one. Kept so a 4.1 custom `mark` still conveys everything.
+   * @deprecated Compose `value`, `state` and `share` instead. Removed in 5.0.
+   */
   y?: string;
+  /** `labels.cannotDraw`, when the mark has a real value the chart cannot draw. */
+  state?: string;
+  /** A donut segment's share of the whole, already formatted ("25%"); omitted elsewhere. */
+  share?: string;
   /** Zero-based position within the series. */
   index: number;
   /** Number of marks in the series. */
   count: number;
+};
+
+/** The parts of a mark's name, with the deprecated `y` composed from `value`, `state` and `share`. */
+export function markParts(parts: Omit<MarkLabelParts, "y">): MarkLabelParts {
+  const { value, state, share } = parts;
+  return {
+    ...parts,
+    y:
+      value === undefined
+        ? undefined
+        : `${value}${state ? `, ${state}` : ""}${share ? ` (${share})` : ""}`,
+  };
+}
+
+/** What `labels.gaugeValue` receives: the value and its scale, each already formatted. */
+export type GaugeValueParts = {
+  /** The real value, also when the gauge pins it at an end of the scale. */
+  value: string;
+  min: string;
+  max: string;
+  /** The scale starts at 0, so "60 of 100" says it all. */
+  fromZero: boolean;
 };
 
 /**
@@ -25,13 +61,20 @@ export type SummaryParts = (
   | { type?: undefined; name: string }
 ) & {
   series: number;
-  /** Total number of marks. */
+  /**
+   * The points drawn, in the chart's full view. A missing value and a value that cannot be drawn
+   * aren't points (`missing` and `cannotDraw` count them); a donut's zero is one.
+   */
   points: number;
+  /** How many points have no data (missing); said in the summary when there are any. */
+  missing?: number;
+  /** How many points cannot be drawn (a negative donut or radar value, or a radar value above an author-set `max`); said in the summary when there are any. */
+  cannotDraw?: number;
   /** First and last category, or the x range, formatted. */
   x?: [string, string];
   /** Smallest and largest value, formatted. */
   y?: [string, string];
-  /** The value axis's ends, formatted, when the axis doesn't include 0. */
+  /** The value axis's ends, formatted, when the axis doesn't include 0, and on every radar ("0" to its max). */
   yAxis?: [string, string];
   first?: string;
   last?: string;
@@ -40,7 +83,11 @@ export type SummaryParts = (
 };
 
 /** What `labels.summary` receives: the parts, with the chart's `name` worked out. */
-export type ResolvedSummaryParts = SummaryParts & { name: string };
+export type ResolvedSummaryParts = SummaryParts & {
+  name: string;
+  /** `labels.noData`, for a chart with no values to describe. */
+  noData: string;
+};
 
 /**
  * Every string a chart generates. Pass a partial object as the `labels` prop to
@@ -59,8 +106,26 @@ export type ChartLabels = {
   selected: string;
   /** Announced (off focus) when Escape clears a selection. */
   selectionCleared: string;
-  /** Map regions without a value, in marks and the data table. */
+  /** A value that is missing (`null`, `undefined`, `NaN`, `±Infinity`) or a map region without one: in marks, the data table, the summary and the plot. */
   noData: string;
+  /** DonutChart only: centred in the empty ring when every value is 0 (and none cannot be drawn): "All values are 0". */
+  allZero: string;
+  /** Follows the real value of a mark that isn't drawn because the chart cannot draw it (a negative donut or radar value, or a radar value above an author-set `max`): "−20, cannot be drawn". */
+  cannotDraw: string;
+  /**
+   * The sentence for `count` missing points, without its full stop (the summary adds it, and
+   * the plot's centred text uses it as it is): "No data for 2 points"
+   * Wording a term in English means rewording its sentence too; translations build
+   * theirs with `Intl.PluralRules`.
+   */
+  noDataCount: (count: number, n: NumberFormat) => string;
+  /** The sentence for `count` points that cannot be drawn, without its full stop: "1 point cannot be drawn". */
+  cannotDrawCount: (count: number, n: NumberFormat) => string;
+  /**
+   * A gauge's value against its scale, in `aria-valuetext` only (the visible text is the value
+   * alone): "60 of 100", or "45 on a scale of 20 to 100" when the scale doesn't start at 0.
+   */
+  gaugeValue: (parts: GaugeValueParts, n: NumberFormat) => string;
   /** Map: names of the region and marker groups, and the table's Type column. */
   regions: string;
   markers: string;
@@ -93,7 +158,7 @@ export type ChartLabels = {
    * The text summary. `name` is already worked out (from `chartNames`, or the
    * name a wrapped chart gives), so translations word it once, in `chartNames`.
    */
-  summary: (parts: ResolvedSummaryParts, n: NumberFormat) => string;
+  summary: (parts: ResolvedSummaryParts, n: NumberFormat, labels: ChartLabels) => string;
 };
 
 const CHART_NAMES: Record<ChartType, string> = {
@@ -106,18 +171,24 @@ const CHART_NAMES: Record<ChartType, string> = {
   sparkline: "Sparkline",
 };
 
+const englishPlurals = new Intl.PluralRules("en");
 const points = (count: number, n: NumberFormat) =>
-  `${n(count)} ${count === 1 ? "point" : "points"}`;
+  `${n(count)} ${englishPlurals.select(count) === "one" ? "point" : "points"}`;
 
 export const DEFAULT_LABELS: ChartLabels = {
-  locale: "en",
+  locale: GAUGE_LABELS.locale,
   chart: "chart",
   showTable: "Show data table",
   hideTable: "Hide data table",
   tableCaption: (title) => `Data for ${title}`,
   selected: "selected",
   selectionCleared: "Selection cleared",
-  noData: "No data",
+  noData: GAUGE_LABELS.noData,
+  allZero: "All values are 0",
+  cannotDraw: "cannot be drawn",
+  noDataCount: (count, n) => `No data for ${points(count, n)}`,
+  cannotDrawCount: (count, n) => `${points(count, n)} cannot be drawn`,
+  gaugeValue: GAUGE_LABELS.gaugeValue,
   regions: "Regions",
   markers: "Markers",
   region: "Region",
@@ -138,18 +209,41 @@ export const DEFAULT_LABELS: ChartLabels = {
   referenceNote: (caption, lines) =>
     `${caption}, with ${lines.length === 1 ? "a reference line" : "reference lines"} (${lines.join("; ")})`,
   series: (name, count, n) => `${name}, ${points(count, n)}`,
-  mark: ({ series, x, y, index, count }, n) =>
-    `${series ? `${series}, ` : ""}${x}${y === undefined ? "" : `: ${y}`}, ${n(index + 1)} of ${n(count)}`,
+  mark: ({ series, x, value, state, share, index, count }, n) =>
+    `${series ? `${series}, ` : ""}${x}${value === undefined ? "" : `: ${value}`}${state ? `, ${state}` : ""}${share ? ` (${share})` : ""}, ${n(index + 1)} of ${n(count)}`,
   chartNames: CHART_NAMES,
-  summary: ({ name, series, points: count, x, y, yAxis, first, last, references = [] }, n) =>
+  summary: (
+    {
+      name,
+      series,
+      points: count,
+      missing = 0,
+      cannotDraw = 0,
+      noData,
+      x,
+      y,
+      yAxis,
+      first,
+      last,
+      references = [],
+    },
+    n,
+    labels = DEFAULT_LABELS,
+  ) =>
     [
-      `${[name, series > 1 && `${n(series)} series`, points(count, n)]
-        .filter(Boolean)
-        .join(", ")}.`,
-      x && `${x[0]} to ${x[1]}.`,
-      y && `Values from ${y[0]} to ${y[1]}.`,
+      // Only a chart whose every point is missing (or that has none) says a bare "No data".
+      // Points that exist but cannot be drawn are counted below, and are not "no data".
+      count === 0 && cannotDraw === 0
+        ? `${[name, series > 1 && `${n(series)} series`].filter(Boolean).join(", ")}. ${noData}.`
+        : `${[name, series > 1 && `${n(series)} series`, count > 0 && points(count, n)]
+            .filter(Boolean)
+            .join(", ")}.`,
+      missing > 0 && (count > 0 || cannotDraw > 0) && `${labels.noDataCount(missing, n)}.`,
+      cannotDraw > 0 && `${labels.cannotDrawCount(cannotDraw, n)}.`,
+      count > 0 && x && `${x[0]} to ${x[1]}.`,
+      count > 0 && y && `Values from ${y[0]} to ${y[1]}.`,
       yAxis && `Value axis from ${yAxis[0]} to ${yAxis[1]}.`,
-      first !== undefined && `First ${first}, last ${last}.`,
+      count > 0 && first !== undefined && `First ${first}, last ${last}.`,
       ...references.map((r) => `${r}.`),
     ]
       .filter(Boolean)
@@ -168,8 +262,8 @@ export function resolveLabels(overrides?: ChartLabelOverrides): ChartLabels {
   return overrides
     ? {
         ...DEFAULT_LABELS,
-        ...overrides,
-        // A name left undefined (say, a missing translation) keeps its default.
+        // A label left undefined (say, a missing translation) keeps its default.
+        ...Object.fromEntries(Object.entries(overrides).filter(([, label]) => label !== undefined)),
         chartNames: {
           ...DEFAULT_LABELS.chartNames,
           ...Object.fromEntries(
@@ -183,7 +277,7 @@ export function resolveLabels(overrides?: ChartLabelOverrides): ChartLabels {
 /** A chart's summary in `labels`' words, with its name worked out. */
 export function summarize(parts: SummaryParts, labels: ChartLabels, n: NumberFormat): string {
   const name = parts.name ?? (parts.type && labels.chartNames[parts.type]) ?? labels.chart;
-  return labels.summary({ ...parts, name }, n);
+  return labels.summary({ ...parts, name, noData: labels.noData }, n, labels);
 }
 
 /**
@@ -194,16 +288,4 @@ export function summarize(parts: SummaryParts, labels: ChartLabels, n: NumberFor
 export function describeChart(parts: SummaryParts, labels?: ChartLabelOverrides): string {
   const resolved = resolveLabels(labels);
   return summarize(parts, resolved, numberFormatter(resolved.locale));
-}
-
-const formatters = new Map<string, NumberFormat>();
-
-/** Cached `Intl.NumberFormat(locale).format`. */
-export function numberFormatter(locale: string): NumberFormat {
-  let f = formatters.get(locale);
-  if (!f) {
-    f = new Intl.NumberFormat(locale).format;
-    formatters.set(locale, f);
-  }
-  return f;
 }

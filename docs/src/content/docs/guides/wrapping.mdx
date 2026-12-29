@@ -20,7 +20,7 @@ import { FrameDemo } from "../../../components/FrameDemo.tsx";
   <FrameDemo client:load />
 </Example>
 
-`ChartFrame`, `ChartDataTable` and `describeChart` are at `@eekodigital/raster/frame` (about 1.6 KB) and in the main entry.
+`ChartFrame`, `ChartDataTable` and `describeChart` are at `@eekodigital/raster/frame` (about 2.3 KB) and in the main entry.
 
 - **Table cells are shown as given.** Format numbers before passing them (`value.toLocaleString(locale)`), so the table matches the summary.
 - **React Server Components:** `@eekodigital/raster/frame` starts with `"use client"`, so a Server Component can render `ChartFrame` directly, and it's still server-rendered. To build the summary on the server, import `describeChart` from `@eekodigital/raster/labels`, which isn't marked. See [Server rendering and React Server Components](/guides/getting-started/#server-rendering-and-react-server-components).
@@ -59,7 +59,7 @@ import { Chart } from "@tanstack/charts/react";
 
 ## `describeChart`
 
-`describeChart(parts, labels?)` writes the summary in raster's words, from the same parts raster's charts use: `type`, `series`, `points`, and the `x` and `y` ranges already formatted. `type` is one of raster's chart types, worded by `labels.chartNames`. For any other chart, give a `name` instead: `describeChart({ name: "Heatmap", series: 1, points: 120 })` gives "Heatmap, 120 points.". Counts are formatted in `labels.locale`, and `labels.summary` rewords or translates it, exactly as for raster's charts. See [Accessibility](/guides/accessibility/).
+`describeChart(parts, labels?)` writes the summary in raster's words, from the same parts raster's charts use: `type`, `series`, `points` (the points drawn: leave out any that are missing or cannot be drawn), `missing` and `cannotDraw` (counts of those left out) and the `x` and `y` ranges already formatted. `type` is one of raster's chart types, worded by `labels.chartNames`. For any other chart, give a `name` instead: `describeChart({ name: "Heatmap", series: 1, points: 120 })` gives "Heatmap, 120 points.". Counts are formatted in `labels.locale`, and `labels.summary` rewords or translates it, exactly as for raster's charts. See [Accessibility](/guides/accessibility/).
 
 ## Props
 

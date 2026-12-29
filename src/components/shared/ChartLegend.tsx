@@ -47,7 +47,7 @@ export function ChartLegend({
   return (
     <div className="raster-legend">
       {items.map((item, i) => (
-        <span key={item.label} className="raster-legend__item">
+        <span key={i} className="raster-legend__item">
           <svg
             className={className}
             width={wide ? 32 : line ? 16 : 8}

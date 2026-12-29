@@ -111,7 +111,7 @@
     "test": "vp test run",
     "test:coverage": "vp test run --coverage",
     "test:watch": "vp test",
-    "size": "node scripts/check-size.ts",
+    "check:dist": "node scripts/check-dist.ts",
     "version-packages": "changeset version && vp check --fix"
   },
   "devDependencies": {
@@ -126,10 +126,10 @@
     "@vitest/coverage-v8": "catalog:",
     "axe-core": "^4.14.0",
     "concurrently": "^10.1.0",
+    "fast-check": "^5.0.1",
     "happy-dom": "^21.0.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "rolldown": "~1.5.1",
     "topojson-client": "^3.1.0",
     "typescript": "^7.1.2",
     "vite": "catalog:",

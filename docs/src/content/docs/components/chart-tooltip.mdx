@@ -41,18 +41,46 @@ export function Dots({ values }: { values: number[] }) {
 Returns:
 
 - `tooltipId`: a stable id for the tooltip element.
-- `tooltipProps`: `{ visible, x, y, content }` to spread onto `ChartTooltip`.
-- `handlers(content)`: `onMouseEnter`, `onMouseLeave`, `onFocus`, `onBlur` and `aria-describedby` for a mark.
-- `show(content, rect, containerRect)` and `hide()`, for positioning it yourself.
+- `tooltipProps`: `{ visible, x, y, yBelow, beside, bridge, content, onMouseEnter, onMouseLeave }` to spread onto `ChartTooltip`. The two handlers are the tooltip's own: the pointer on the tooltip keeps it open, and leaving it hides it after a moment.
+- `handlers(content, reach?)`: `onMouseEnter`, `onMouseLeave`, `onFocus`, `onBlur` and `aria-describedby` for a mark. Hover and focus show the tooltip. Leaving a mark hides it after 150 ms, so the pointer has time to reach the tooltip (WCAG 1.4.13, hoverable); blur hides it at once.
+- `show(content, rect, containerRect, reach?)` and `hide()`, for positioning it yourself: `rect` is the mark's and `containerRect` the chart container's bounding box.
+
+### `reach`
+
+A tooltip normally sits above its mark, so the pointer can cross the gap to it. When other marks lie in that gap, as the bars of a bar chart do, their own tooltips would replace it on the way. `reach` (the exported type `TooltipReach`) says how to deal with that:
+
+- `"bridged"`: the gap between the mark and the tooltip belongs to the tooltip, so the marks beneath it don't take the pointer.
+- `"beside"`: bridged, and the tooltip sits to the mark's side instead of above it, level with it. Use it for a mark in a vertical stack, where above would cover the rest of the stack and the segments stacked over it would lie between the pointer and the tooltip.
+
+Leave `reach` out for isolated marks such as points: a bridge would keep the pointer from a point just above.
+
+## Placement
+
+The tooltip is kept inside its chart (the nearest `[data-chart-container]`, which is its parent element). It's placed from its measured size:
+
+1. Above the mark, centred on `x`, when it fits there.
+2. Below the mark, when it doesn't fit above and `yBelow` is given and it fits below.
+3. Otherwise at the top of the chart (never above it), over the mark. This is also where it goes when it doesn't fit above and no `yBelow` is given. The pointer is then already on the tooltip, which keeps it open, and a click on it is passed on to what lies under it, so the mark can still be clicked and selected.
+
+With `beside`, it goes to the right of the mark, or to the left when there's no room on the right, centred on `beside.y`; with no room on either side it lies over the mark (and passes a click on to it). It is moved sideways wherever it would cross the chart's edge, wraps at 20rem (and never wider than the chart), and breaks a long word rather than run out of its box.
+
+## Escape
+
+While a tooltip is showing because of focus or the pointer (focus is in its chart, or the pointer is on it), Escape dismisses it wherever focus is, and that is all the key press does: the listener is on the window, capturing, so the press is cancelled and stopped before it reaches a dialog around the chart. A press inside the tooltip's own chart still reaches the chart, which clears its selection. Otherwise the key is left alone: with no tooltip showing, or with one that a selection keeps up after focus and pointer have gone, an Escape belongs to whatever else is open on the page, such as a menu or a dialog.
 
 ## `ChartTooltip`
 
-| Prop         | Type      | Description                                                                                                                          |
-| ------------ | --------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `id`         | `string`  | Element id (use `tooltipId`).                                                                                                        |
-| `visible`    | `boolean` | Whether it's shown. When hidden or empty it drops `role="tooltip"` and is `aria-hidden`.                                             |
-| `x`, `y`     | `number`  | Position in px relative to the container; the tooltip centres above this point, shifting sideways to stay inside its parent element. |
-| `content`    | `string`  | Text to show.                                                                                                                        |
-| `decorative` | `boolean` | Always `aria-hidden`, for when the marks' accessible names already carry the text (raster's own charts do this).                     |
+| Prop           | Type                                         | Description                                                                                                                                                         |
+| -------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`           | `string`                                     | Element id (use `tooltipId`).                                                                                                                                       |
+| `visible`      | `boolean`                                    | Whether it's shown. When hidden or empty it drops `role="tooltip"` and is `aria-hidden`.                                                                            |
+| `x`, `y`       | `number`                                     | Position in px relative to the container: the tooltip centres on `x`, and its bottom edge is at `y` (above the mark).                                               |
+| `yBelow`       | `number`                                     | Where its top edge sits if there's no room above `y`, when it fits there. Without it, or with no room below either, it goes to the top of the chart, over the mark. |
+| `beside`       | `{ left: number; right: number; y: number }` | Places it beside the mark: its left edge at `right`, or with no room there its right edge at `left`, centred on `y`.                                                |
+| `bridge`       | `boolean`                                    | Makes the gap between it and its mark part of the tooltip, so the pointer can cross to it over other marks.                                                         |
+| `content`      | `string`                                     | Text to show.                                                                                                                                                       |
+| `onMouseEnter` | `() => void`                                 | The pointer reached the tooltip. Use `tooltipProps.onMouseEnter`, which keeps it open.                                                                              |
+| `onMouseLeave` | `() => void`                                 | The pointer left it. Use `tooltipProps.onMouseLeave`, which hides it after 150 ms.                                                                                  |
+| `decorative`   | `boolean`                                    | Always `aria-hidden`, for when the marks' accessible names already carry the text (raster's own charts do this).                                                    |
 
 It's styled by the `.raster-tooltip` rule in `styles.css` and themed with `--raster-tooltip-bg` and `--raster-tooltip-text`.

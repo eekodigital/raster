@@ -10,14 +10,14 @@ Docs: [raster.eeko.digital](https://raster.eeko.digital)
 
 ## Design goals
 
-| Goal                                          | Where it stands                                                                                                                                                                                                                                                                                                                                                        |
-| --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Light.** No feature bloat.                  | Zero runtime dependencies. Each chart is its own entry point, mostly 5–7 KB min+gzip including the shared accessibility layer (LineChart about 9 KB, Sparkline about 2 KB). Date axes, export and the accessibility frame are opt-in entries. GeoChart and its `topojson-client` peer are at `@eekodigital/raster/geo`. CI checks every entry against a size tripwire. |
-| **Themable enough for our apps.**             | Charts read a documented `--raster-*` contract, with fallbacks for every property. Per-series and per-datum `color` props override it.                                                                                                                                                                                                                                 |
-| **SVG, for accessibility and interactivity.** | Each chart is a labelled figure with a generated summary, a "Show data table" disclosure, and SVG marks with accessible names, reached with one Tab stop and arrow keys. Tooltips show on hover and focus.                                                                                                                                                             |
-| **Not based on d3.**                          | Scales, ticks, curves and arcs come from raster's own `chart-math`.                                                                                                                                                                                                                                                                                                    |
-| **TypeScript native.**                        | Types ship with the package.                                                                                                                                                                                                                                                                                                                                           |
-| **Responsive.**                               | Every chart fills its container unless given a fixed size. Cartesian charts take a `height` or an `aspectRatio`, sized in CSS so server-rendered and hydrated layouts match, and thin or rotate labels to fit.                                                                                                                                                         |
+| Goal                                          | Where it stands                                                                                                                                                                                                                                                                                                                                            |
+| --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Light.** No feature bloat.                  | Zero runtime dependencies. Each chart is its own entry point, mostly 7–9 KB min+gzip including the shared accessibility layer (LineChart about 11 KB, Sparkline about 2.5 KB, the gauges about 2 KB and 1 KB). Date axes, export and the accessibility frame are opt-in entries. GeoChart and its `topojson-client` peer are at `@eekodigital/raster/geo`. |
+| **Themable enough for our apps.**             | Charts read a documented `--raster-*` contract, with fallbacks for every property. Per-series and per-datum `color` props override it.                                                                                                                                                                                                                     |
+| **SVG, for accessibility and interactivity.** | Each chart is a labelled figure with a generated summary, a "Show data table" disclosure, and SVG marks with accessible names, reached with one Tab stop and arrow keys. Tooltips show on hover and focus.                                                                                                                                                 |
+| **Not based on d3.**                          | Scales, ticks, curves and arcs come from raster's own `chart-math`.                                                                                                                                                                                                                                                                                        |
+| **TypeScript native.**                        | Types ship with the package.                                                                                                                                                                                                                                                                                                                               |
+| **Responsive.**                               | Every chart fills its container unless given a fixed size. Cartesian charts take a `height` or an `aspectRatio`, sized in CSS so server-rendered and hydrated layouts match, and thin or rotate labels to fit.                                                                                                                                             |
 
 ## Install
 
@@ -71,6 +71,10 @@ Entries with components start with `"use client"`, so a Server Component (e.g. t
 
 For dates, pass `xAxis={timeAxis(dates, { interval: "day" })}` from `/time` instead of `categories`. Points are spaced by elapsed time, ticks fall on days, weeks, months or years, and the line breaks where a day is missing. Dates are worded in `labels.locale`, which is `"en"` (US order, "October 3, 2026") by default: pass `labels={{ locale: "en-GB" }}` for "3 October 2026". See [Dates](https://raster.eeko.digital/components/line-chart/#dates).
 
+## Browser support
+
+Raster supports the current stable release of Chromium (Chrome and Edge), WebKit (Safari) and Firefox. Its end-to-end tests, which cover keyboard use, the data table, forced colours, reduced motion and axe, run in all three engines before each release. Older versions aren't tested, so they may work but aren't supported.
+
 ## Theming
 
 Map your tokens onto the chart contract once, where your theme switches:
@@ -94,10 +98,10 @@ Give a chart a `ref` and pass it to `exportSVG` or `exportPNG` from `@eekodigita
 
 ```sh
 pnpm install
-pnpm build   # build dist/ (JS entries + styles.css)
-pnpm test    # unit tests
-pnpm size    # per-entry bundle-size budget (after build)
-pnpm dev     # library watch + docs site
+pnpm build       # build dist/ (JS entries + styles.css)
+pnpm test        # unit tests
+pnpm check:dist  # checks on the built package (after build)
+pnpm dev         # library watch + docs site
 ```
 
 ### Releasing

@@ -4,6 +4,16 @@ import { axe } from "../../test-utils/axe.js";
 import { focusedName, openTable, press, tableText, tabStops } from "../../test-utils/chart.js";
 import { timeAxis } from "../../utils/time.js";
 import { ScatterChart } from "./ScatterChart.js";
+import type { ScatterPoint } from "./ScatterChart.js";
+import {
+  markNames,
+  serverRender,
+  sound,
+  summaryText,
+  tableRows,
+  valueAxis,
+} from "../../test-utils/invariants.js";
+import { eachMissing } from "../../test-utils/known.js";
 
 const POINTS = [
   { x: 30, y: 5 },
@@ -229,5 +239,232 @@ describe("ScatterChart with a date axis", () => {
       /^Scatter chart, 3 points\. 1 October 2026 to 4 October 2026\./,
     );
     expect(tableText(openTable())[1]).toEqual(["1 October 2026", "3"]);
+  });
+});
+
+// Known bugs, written red first (#219). Each `it.fails` names its issue and
+// flips when the fix lands: then make it a plain `it`.
+describe("ScatterChart missing values (#186)", () => {
+  const draw = (missing: number) =>
+    serverRender(
+      <ScatterChart
+        title="T"
+        data={[
+          { x: 0, y: 12 },
+          { x: 1, y: missing },
+          { x: 2, y: 7 },
+        ]}
+      />,
+    );
+  const drawn = (root: Element) =>
+    [...root.querySelectorAll(".raster-scatter__point")].filter((m) => m.getAttribute("d"));
+
+  eachMissing("is sound", undefined, (m) => {
+    expect(sound(draw(m))).toEqual([]);
+  });
+
+  eachMissing("says No data in the table", undefined, (m) => {
+    expect(tableRows(draw(m))[1]).toEqual(["1", "No data"]);
+  });
+
+  eachMissing("draws no point for it, and never names it as a number", undefined, (m) => {
+    const root = draw(m);
+    expect(drawn(root)).toHaveLength(2);
+    for (const name of markNames(root)) expect(name).not.toMatch(/: (0|NaN|-?∞),/);
+  });
+
+  eachMissing("leaves it out of the summary's range", undefined, (m) => {
+    expect(summaryText(draw(m))).toContain("Values from 7 to 12.");
+  });
+
+  eachMissing("counts it as missing in the summary", undefined, (m) => {
+    expect(summaryText(draw(m))).toBe(
+      "Scatter chart, 2 points. No data for 1 point. 0 to 2. Values from 7 to 12.",
+    );
+  });
+
+  eachMissing("leaves it out of the tab order, not focusable", undefined, (m) => {
+    const root = draw(m);
+    expect(markNames(root)).toEqual(["0: 12, 1 of 2", "2: 7, 2 of 2"]);
+    expect(root.querySelectorAll("[tabindex='0']")).toHaveLength(1);
+  });
+
+  eachMissing("reads No data in the table for a missing x, too", undefined, (m) => {
+    const root = serverRender(
+      <ScatterChart
+        title="T"
+        data={[
+          { x: 1, y: 2 },
+          { x: m, y: 3 },
+        ]}
+      />,
+    );
+    expect(tableRows(root)).toEqual([
+      ["1", "2"],
+      ["No data", "3"],
+    ]);
+    expect(markNames(root)).toHaveLength(1);
+  });
+
+  it("says No data in the plot and the summary when no point is complete", () => {
+    const root = serverRender(
+      <ScatterChart
+        title="T"
+        data={[
+          { x: 1, y: null },
+          { x: NaN, y: 2 },
+        ]}
+      />,
+    );
+    expect(root.querySelector(".raster-chart__no-data")?.textContent).toBe("No data");
+    expect(summaryText(root)).toBe("Scatter chart. No data.");
+    expect(sound(root)).toEqual([]);
+    // No axes, ticks or gridlines to read: only the one No data.
+    expect(root.querySelectorAll(".raster-chart__grid, .raster-chart__axis")).toHaveLength(0);
+    expect([...root.querySelectorAll("text.raster-chart__tick")].map((t) => t.textContent)).toEqual(
+      ["No data"],
+    );
+    const none = serverRender(<ScatterChart title="T" data={[]} />);
+    expect(summaryText(none)).toBe("Scatter chart. No data.");
+  });
+
+  it("accepts null for a coordinate in the types", () => {
+    const p: ScatterPoint = { x: null, y: null };
+    expect(p.x).toBeNull();
+  });
+});
+
+describe("ScatterChart degenerate extents (#227)", () => {
+  /** Distinct tick labels on each axis. */
+  const ticks = (root: Element) => ({
+    y: new Set(valueAxis(root)?.ticks.map((t) => t.text) ?? []).size,
+    x: new Set(
+      [...root.querySelectorAll("svg > g > text.raster-chart__tick")].map((t) => t.textContent),
+    ).size,
+  });
+
+  it("gives each axis at least two ticks for one point, and for identical points", () => {
+    for (const data of [
+      [{ x: 3, y: 5 }],
+      [
+        { x: 3, y: 5 },
+        { x: 3, y: 5 },
+      ],
+    ]) {
+      const t = ticks(serverRender(<ScatterChart title="T" data={data} />));
+      expect(t.x).toBeGreaterThanOrEqual(2);
+      expect(t.y).toBeGreaterThanOrEqual(2);
+    }
+  });
+
+  it("opens a zero-width extent at 0 too", () => {
+    const t = ticks(serverRender(<ScatterChart title="T" data={[{ x: 0, y: 0 }]} />));
+    expect(t.x).toBeGreaterThanOrEqual(2);
+    expect(t.y).toBeGreaterThanOrEqual(2);
+  });
+});
+
+describe("ScatterChart duplicate series names (#227)", () => {
+  it("draws both series, with no duplicate-key warning", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const { container } = render(
+        <ScatterChart
+          title="D"
+          series={[
+            { name: "Sales", data: [{ x: 1, y: 2 }] },
+            { name: "Sales", data: [{ x: 3, y: 4 }] },
+          ]}
+        />,
+      );
+      expect(container.querySelectorAll("path.raster-scatter__point")).toHaveLength(2);
+      expect(error).not.toHaveBeenCalled();
+    } finally {
+      error.mockRestore();
+    }
+  });
+});
+
+describe("ScatterChart single series names (#175)", () => {
+  it("leaves the series out of a mark's name when one named series is passed", () => {
+    const root = serverRender(
+      <ScatterChart title="T" series={[{ name: "Load", data: [{ x: 1, y: 2 }] }]} />,
+    );
+    expect(markNames(root)).toEqual(["1: 2, 1 of 1"]);
+  });
+});
+
+describe("ScatterChart indices with missing points and unsorted x", () => {
+  // Drawn in x order for the keyboard, but reported by the author's own indices.
+  const series = [
+    {
+      name: "A",
+      data: [
+        { x: 3, y: 1 },
+        { x: null as unknown as number, y: 9 },
+        { x: 1, y: 2 },
+        { x: 2, y: 3 },
+      ],
+    },
+    {
+      name: "B",
+      data: [
+        { x: 5, y: 4 },
+        { x: 4, y: NaN },
+        { x: 0, y: 6 },
+      ],
+    },
+  ];
+
+  it("names the points in x order, and counts only those drawn", () => {
+    const root = serverRender(<ScatterChart title="T" series={series} />);
+    expect(markNames(root)).toEqual([
+      "A, 1: 2, 1 of 3",
+      "A, 2: 3, 2 of 3",
+      "A, 3: 1, 3 of 3",
+      "B, 0: 6, 1 of 2",
+      "B, 5: 4, 2 of 2",
+    ]);
+  });
+
+  it.each([
+    ["A, 1: 2, 1 of 3", { series: 0, point: 2 }, 2],
+    ["A, 2: 3, 2 of 3", { series: 0, point: 3 }, 3],
+    ["A, 3: 1, 3 of 3", { series: 0, point: 0 }, 1],
+    ["B, 0: 6, 1 of 2", { series: 1, point: 2 }, 6],
+    ["B, 5: 4, 2 of 2", { series: 1, point: 0 }, 4],
+  ])("%s reports the author's index", (name, index, value) => {
+    const onMarkClick = vi.fn();
+    const onSelect = vi.fn();
+    render(
+      <ScatterChart title="T" series={series} onMarkClick={onMarkClick} onSelect={onSelect} />,
+    );
+    fireEvent.click(screen.getByRole("button", { name }));
+    expect(onSelect).toHaveBeenCalledWith(index);
+    expect(onMarkClick).toHaveBeenCalledWith({
+      index,
+      value,
+      datum: series[index.series].data[index.point],
+    });
+  });
+
+  it("reports the same index from the keyboard", () => {
+    const onSelect = vi.fn();
+    render(<ScatterChart title="T" series={series} onSelect={onSelect} />);
+    const first = screen.getByRole("button", { name: "A, 1: 2, 1 of 3" });
+    press(first, "ArrowRight");
+    expect(focusedName()).toBe("A, 2: 3, 2 of 3");
+    press(document.activeElement!, "Enter");
+    expect(onSelect).toHaveBeenLastCalledWith({ series: 0, point: 3 });
+  });
+
+  it("selects by the author's index too", () => {
+    render(<ScatterChart title="T" series={series} selectedIndex={{ series: 1, point: 2 }} />);
+    expect(
+      screen.getByRole("button", { name: "B, 0: 6, 1 of 2" }).getAttribute("aria-pressed"),
+    ).toBe("true");
+    expect(
+      screen.getByRole("button", { name: "A, 1: 2, 1 of 3" }).getAttribute("aria-pressed"),
+    ).toBe("false");
   });
 });

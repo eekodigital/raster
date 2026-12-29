@@ -25,6 +25,10 @@ import "@eekodigital/raster/styles.css";
 
 No chart imports CSS itself, so the package's `sideEffects` lists only the stylesheet: bundlers can drop any chart you don't use, but keep the stylesheet import. If the stylesheet is missing, charts still render: marks get their colours from attributes, and the visually hidden summary and title keep an inline visually-hidden style (the data table stays hidden until its button is pressed). Animations, focus rings and the default grid and axis styling do need it.
 
+## Browser support
+
+Raster supports the current stable release of Chromium (Chrome and Edge), WebKit (Safari) and Firefox. Its end-to-end tests run in all three engines before each release. Older versions aren't tested, so they may work but aren't supported.
+
 ## Entry points
 
 Import from the main entry, or from a chart's own entry if you'd rather be explicit about what you pull in. Both tree-shake the same way.
@@ -74,6 +78,16 @@ export default defineConfig({
     include: ["@eekodigital/raster", "@eekodigital/raster/time", "@eekodigital/raster/export"],
   },
 });
+```
+
+## Render a chart once its data has arrived
+
+A chart with no values says so: an empty array, or every value missing, reads "No data" in the plot, the summary and the table. While data is still loading, or after it failed to load, that would be false, and a reader of a screen reader would be told there is none. Raster has no loading or error state of its own, so render the chart only once the data has arrived, and show your own loading or error message (with `role="status"` or `role="alert"`, as suits) in its place:
+
+```tsx
+if (error) return <p role="alert">The figures could not be loaded.</p>;
+if (!data) return <p role="status">Loading the figures…</p>;
+return <BarChart title="Sales by month" data={data} />;
 ```
 
 ## Fonts, colour and spacing

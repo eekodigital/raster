@@ -39,6 +39,8 @@ For several series, pass `series` (`{ name, data }`, as on LineChart) with `cate
   <BarChartSelectDemo client:load />
 </Example>
 
+A known exception: in a stacked chart a missing value is counted as 0, so the stack is shorter by what it would have added, and the segments above it drop to close the gap. That draws a fall in the total that the data doesn't have. The segment's name still says "No data", and the table and summary count it as missing, but the picture is wrong. This will be fixed in 5.0.
+
 ## Reference lines
 
 `referenceLines` draws dashed, labelled lines across the value axis: vertical for `direction="horizontal"`. The value scale stretches to include each line. They're named in the summary and the table caption, and aren't focusable. See [LineChart's reference lines](/components/line-chart/#reference-lines) for wording and styling.
@@ -49,9 +51,17 @@ For several series, pass `series` (`{ name, data }`, as on LineChart) with `cate
   <BarChartReferenceDemo client:load />
 </Example>
 
+## Missing values
+
+A value may be `null` (or `undefined`, `NaN` or `±Infinity`): it means missing, never 0. No bar is drawn for it. A small "No data" sits in its slot at the zero line, the table says "No data", and the summary counts the points drawn and says how many have no data ("No data for 2 points."), second, after what the chart is. A stacked bar counts a missing segment as 0: see [stacked charts](#stacked-with-selection).
+
+The keyboard still stops on a missing bar, which is announced "No data", and `onSelect` is called for it; `onMarkClick` is not, as there is no value to give it. When every value is missing, the value axis, its ticks and the gridlines are left out, the category labels stay, and one "No data" is centred in the plot. Reword it with `labels.noData`.
+
+Render the chart once its data has arrived, and show your own loading or error state until then: an empty array reads "No data", which is false while the data is still on its way (see [Getting started](/guides/getting-started/#render-a-chart-once-its-data-has-arrived)).
+
 ## Accessibility
 
-- A `role="figure"` named by the visible `title` and described by a generated summary (chart type, series and point counts, range).
+- A `role="figure"` named by the visible `title` and described by a generated summary (chart type, series and the points drawn, then how many have no data or cannot be drawn, then the range).
 - The SVG is a `role="group"` with `aria-roledescription="chart"`; no `graphics-*` roles.
 - Each bar is labelled `{x}: {y}, 2 of 4` (several series: `{series}, {x}: {y}, 2 of 4`, inside a `role="group"` per series). With `onSelect`, `selectedIndex` or a click handler, marks are `role="button"` with `aria-pressed`; otherwise they're static `role="img"`.
 - A visible **Show data table** disclosure (a native `<details>`/`<summary>`, so it opens without JavaScript) reveals a real table captioned `Data for {title}`, with `th scope` headers and values run through `formatValue`.
@@ -165,10 +175,11 @@ See the <a href="/guides/accessibility/">Accessibility guide</a> for the shared 
       <td>
         <code>"horizontal" | "vertical" | "both" | "none"</code>
         <div class="props-table__default">
-          Default: <code>"horizontal"</code>
+          Default: <code>"horizontal"</code> for vertical bars, <code>"vertical"</code> for
+          horizontal bars
         </div>
       </td>
-      <td>Grid lines.</td>
+      <td>Grid lines. By default they follow the value axis.</td>
     </tr>
     <tr>
       <td>

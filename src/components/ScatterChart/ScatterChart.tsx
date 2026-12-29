@@ -7,7 +7,8 @@ import {
   ticks,
   valueAxisMargin,
 } from "../../utils/chart-math.js";
-import type { NumberFormat } from "../../utils/labels.js";
+import { isPresent } from "../../utils/data.js";
+import { markParts, type NumberFormat } from "../../utils/labels.js";
 import type { XAxis, XTick } from "../../utils/time.js";
 import { seriesColor } from "../../utils/palette.js";
 
@@ -30,8 +31,9 @@ import { markProps, useChart } from "../shared/use-chart.js";
 import type { MarkClick } from "../shared/use-chart.js";
 
 export type ScatterPoint = {
-  x: number;
-  y: number;
+  /** A missing coordinate (`null`, `undefined`, `NaN` or `±Infinity`) leaves the point undrawn and not focusable; the table reads "No data" for it. */
+  x: number | null;
+  y: number | null;
   label?: string;
 };
 
@@ -88,6 +90,12 @@ const MARGIN = { top: 8, right: 8, bottom: 40 };
  * zero), rounded out to whole ticks, so no point sits on an axis.
  */
 function padded(min: number, max: number): [number, number] {
+  // One value, or identical values, have no width: open it around the value
+  // (by half of it, or by 1 at zero) so the axis still has two distinct ticks.
+  if (min === max) {
+    const half = Math.abs(min) / 2 || 1;
+    [min, max] = [min - half, max + half];
+  }
   const pad = (max - min) * 0.04;
   return niceExtent(
     min >= 0 ? Math.max(0, min - pad) : min - pad,
@@ -114,19 +122,28 @@ export function ScatterChart({
   referenceLines = [],
   ...frame
 }: ScatterChartProps) {
-  const { plotRef, labels, n, format, tooltip, describe } = useChart(labelOverrides, formatValue);
+  const { plotRef, labels, n, format, tableFormat, tickFormat, tooltip, describe } = useChart(
+    labelOverrides,
+    formatValue,
+  );
   const selection = useSelection<ScatterPointIndex>(selectedIndex, onSelect, labels);
   const interactive = !!(onMarkClick || onSelect || selectedIndex !== undefined);
 
   const fx = xAxis ? (v: number) => xAxis.format(v, labels.locale) : (formatX ?? format);
   const series: ScatterSeries[] = seriesProp ?? (data ? [{ name: "Data", data }] : []);
   const named = !!seriesProp;
-  const allPoints = series.flatMap((s) => s.data);
-  const hasPointLabels = allPoints.some((p) => p.label);
+  const hasPointLabels = series.some((s) => s.data.some((p) => p.label));
+  // A point with a missing coordinate isn't drawn or focusable, and is counted as missing.
+  const isDrawn = (p: ScatterPoint) => isPresent(p.x) && isPresent(p.y);
   // Keyboard order follows x, so Left/Right match the drawing.
   const order = series.map((s) =>
-    s.data.map((_, i) => i).sort((a, b) => s.data[a].x - s.data[b].x),
+    s.data
+      .map((_, i) => i)
+      .filter((i) => isDrawn(s.data[i]))
+      .sort((a, b) => s.data[a].x! - s.data[b].x!),
   );
+  const allPoints = series.flatMap((s) => s.data.filter(isDrawn)) as { x: number; y: number }[];
+  const missing = series.reduce((total, s) => total + s.data.length, 0) - allPoints.length;
 
   // The data's range (for the summary), and the scales' range, which also
   // reaches every reference line.
@@ -142,7 +159,8 @@ export function ScatterChart({
     ...extent([dataYMin, dataYMax, ...referenceValues(referenceLines, "y")]),
   );
   const yTicks = ticks(yMin, yMax, 5);
-  const left = valueAxisMargin(yTicks.map(format), yLabel);
+  const tickText = tickFormat(yTicks);
+  const left = valueAxisMargin(yTicks.map(tickText), yLabel);
 
   const size = plotSize(useContainerWidth(plotRef, 720), { height, aspectRatio }, 240);
   const plotWidth = size.width - left - MARGIN.right;
@@ -154,18 +172,20 @@ export function ScatterChart({
     : linearScale([xMin, xMax], [0, plotWidth]);
   const yScale = linearScale([yMin, yMax], [plotHeight, 0]);
   const xTicks = xAxis ? [] : ticks(xMin, xMax, 5);
+  const fxTick = formatX ?? (xAxis ? fx : tickFormat(xTicks));
+  const fxTable = formatX ?? (xAxis ? fx : tableFormat);
   // Custom x labels (e.g. dates) can be wider than numbers: thin by their
   // estimated width (7 px a character, plus a gap).
   const xTickSkip = labelSkip(
     xTicks.length,
     plotWidth,
-    formatX ? Math.max(40, ...xTicks.map((t) => fx(t).length * 7 + 12)) : 40,
+    formatX ? Math.max(40, ...xTicks.map((t) => fxTick(t).length * 7 + 12)) : 40,
   );
   const xLabels: XTick[] = xAxis
     ? xAxis.ticks(plotWidth, labels.locale)
     : xTicks
         .filter((_, i) => i % xTickSkip === 0)
-        .map((t) => ({ x: xScale(t), text: fx(t), anchor: "middle" }));
+        .map((t) => ({ x: xScale(t), text: fxTick(t), anchor: "middle" }));
   const xGrid = xAxis ? xLabels.map((t) => t.x) : xTicks.map(xScale);
 
   const showHGrid = grid === "horizontal" || grid === "both";
@@ -176,19 +196,21 @@ export function ScatterChart({
         const pi = order[si][item];
         selection.toggle({ series: si, point: pi });
         const p = series[si].data[pi];
-        onMarkClick?.({ index: { series: si, point: pi }, value: p.y, datum: p });
+        onMarkClick?.({ index: { series: si, point: pi }, value: p.y!, datum: p });
       }
     : undefined;
 
   const roving = useRovingFocus({
-    counts: series.map((s) => s.data.length),
+    counts: order.map((o) => o.length),
     itemKeys: HORIZONTAL_KEYS,
     rowKeys: VERTICAL_KEYS,
     onActivate: activate,
   });
 
   const references = placeReferences(
-    referenceLines,
+    "ScatterChart",
+    // With no point there is no axis for a line to sit on.
+    allPoints.length === 0 ? [] : referenceLines,
     (r) =>
       Number.isFinite(r.value)
         ? r.axis === "x"
@@ -205,6 +227,7 @@ export function ScatterChart({
     type: "scatter",
     series: series.length,
     points: allPoints.length,
+    missing,
     x: allPoints.length ? [fx(dataXMin), fx(dataXMax)] : undefined,
     y: allPoints.length ? [format(dataYMin), format(dataYMax)] : undefined,
     references: referenceTexts,
@@ -247,24 +270,25 @@ export function ScatterChart({
             cells: [
               ...(series.length > 1 ? [s.name] : []),
               ...(hasPointLabels ? [p.label ?? ""] : []),
-              fx(p.x),
-              format(p.y),
+              isPresent(p.x) ? fxTable(p.x) : labels.noData,
+              isPresent(p.y) ? tableFormat(p.y) : labels.noData,
             ],
           })),
         ),
       }}
     >
       <g transform={`translate(${left}, ${MARGIN.top})`}>
-        {yTicks.map((tick) => (
+        {(allPoints.length === 0 ? [] : yTicks).map((tick) => (
           <g key={`y-${tick}`} transform={`translate(0, ${yScale(tick)})`}>
             {showHGrid && <line x1={0} x2={plotWidth} className="raster-chart__grid" />}
             <text x={-8} dy="0.35em" textAnchor="end" className="raster-chart__tick">
-              {format(tick)}
+              {tickText(tick)}
             </text>
           </g>
         ))}
 
         {showVGrid &&
+          allPoints.length > 0 &&
           xGrid.map((gx, i) => (
             <line
               key={`xg-${i}`}
@@ -275,7 +299,7 @@ export function ScatterChart({
               className="raster-chart__grid"
             />
           ))}
-        {xLabels.map((t, i) => (
+        {(allPoints.length === 0 ? [] : xLabels).map((t, i) => (
           <text
             key={`x-${i}`}
             x={t.x}
@@ -287,16 +311,21 @@ export function ScatterChart({
           </text>
         ))}
 
-        <line
-          x1={0}
-          x2={plotWidth}
-          y1={plotHeight}
-          y2={plotHeight}
-          className="raster-chart__axis"
-        />
-        <line x1={0} x2={0} y1={0} y2={plotHeight} className="raster-chart__axis" />
+        {/* With no point there is nothing to scale: no axes, ticks, gridlines or titles. */}
+        {allPoints.length > 0 && (
+          <>
+            <line
+              x1={0}
+              x2={plotWidth}
+              y1={plotHeight}
+              y2={plotHeight}
+              className="raster-chart__axis"
+            />
+            <line x1={0} x2={0} y1={0} y2={plotHeight} className="raster-chart__axis" />
+          </>
+        )}
 
-        {xLabel && (
+        {xLabel && allPoints.length > 0 && (
           <text
             x={plotWidth / 2}
             y={plotHeight + 32}
@@ -306,7 +335,7 @@ export function ScatterChart({
             {xLabel}
           </text>
         )}
-        {yLabel && (
+        {yLabel && allPoints.length > 0 && (
           <text
             x={-plotHeight / 2}
             y={12 - left}
@@ -321,7 +350,7 @@ export function ScatterChart({
         {series.map((s, si) => {
           const color = s.color ?? seriesColor(si);
           const points = order[si].map((pi, item) => {
-            const p = s.data[pi];
+            const p = s.data[pi] as { x: number; y: number; label?: string };
             const x = fx(p.x);
             const selected = selection.isSelected({ series: si, point: pi });
             return (
@@ -333,13 +362,13 @@ export function ScatterChart({
                 style={{ animationDelay: `${Math.min(pi, 50) * 20}ms` }}
                 {...markProps({
                   label: labels.mark(
-                    {
-                      series: named ? s.name : undefined,
+                    markParts({
+                      series: series.length > 1 ? s.name : undefined,
                       x: p.label ? `${p.label} (${x})` : x,
-                      y: format(p.y),
+                      value: format(p.y),
                       index: item,
-                      count: s.data.length,
-                    },
+                      count: order[si].length,
+                    }),
                     n,
                   ),
                   row: si,
@@ -357,7 +386,7 @@ export function ScatterChart({
             <g
               key={si}
               role="group"
-              aria-label={labels.series(s.name, s.data.length, n)}
+              aria-label={labels.series(s.name, order[si].length, n)}
               data-series={(si % 8) + 1}
             >
               {points}
@@ -368,17 +397,25 @@ export function ScatterChart({
             </g>
           );
         })}
+        {allPoints.length === 0 && (
+          <text
+            x={plotWidth / 2}
+            y={plotHeight / 2}
+            textAnchor="middle"
+            className="raster-chart__tick raster-chart__no-data"
+          >
+            {labels.noData}
+          </text>
+        )}
         <ReferenceLines
           lines={references}
           plotWidth={plotWidth}
           plotHeight={plotHeight}
           avoid={{
-            boxes: series.flatMap((s) =>
-              s.data.map((p): Box => {
-                const [x, y] = [xScale(p.x), yScale(p.y)];
-                return [x - 4, y - 4, x + 4, y + 4];
-              }),
-            ),
+            boxes: allPoints.map((p): Box => {
+              const [x, y] = [xScale(p.x), yScale(p.y)];
+              return [x - 4, y - 4, x + 4, y + 4];
+            }),
           }}
         />
       </g>

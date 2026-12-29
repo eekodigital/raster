@@ -117,13 +117,13 @@ Only the first and last categories anchor to the plot edges; every other tick ce
   <LineChartDatesDemo client:load />
 </Example>
 
-`timeAxis` lives at `@eekodigital/raster/time` (about 1 KB), so charts with categories don't carry date code.
+`timeAxis` lives at `@eekodigital/raster/time` (about 1.4 KB), so charts with categories don't carry date code.
 
 - **Values** are `Date`s, ISO strings or epoch milliseconds, in ascending order, one per data point. Date-only strings like `"2026-10-03"` are UTC midnight.
 - **Ticks** fall on calendar boundaries: days for short ranges, Mondays for medium ones, then months, quarters and years, chosen to fit the width. Month ticks name the year on January and on the first tick.
 - **Gaps:** `interval` (`"day"`, `"week"`, `"month"`, `"quarter"` or `"year"`) is the data's cadence. Where a point is more than one interval after the previous one, the line and area break. Without it, the line joins every point.
 - **Time zone:** ticks and names use UTC unless you pass `timeZone`, e.g. `"Europe/London"`. Server and client render the same thing, because the zone is named rather than taken from the machine.
-- **Names:** points, the summary and the data table use the long date in `labels.locale`: "Views, 3 October 2026: 42, 3 of 12" in `en-GB`, "October 3, 2026" in `en`. The default locale is `en` (US order), so set `labels={{ locale: "en-GB" }}` (or your users' locale) for day-first dates. Points that aren't at midnight add the time. Pass `format` (`Intl.DateTimeFormatOptions` or a function) to change it. The table's first column is headed `labels.dateColumn` ("Date").
+- **Names:** points, the summary and the data table use the long date in `labels.locale`: "3 October 2026: 42, 3 of 12" in `en-GB`, "October 3, 2026" in `en`. The default locale is `en` (US order), so set `labels={{ locale: "en-GB" }}` (or your users' locale) for day-first dates. Points that aren't at midnight add the time. Pass `format` (`Intl.DateTimeFormatOptions` or a function) to change it. The table's first column is headed `labels.dateColumn` ("Date").
 
 `xTickFilter` and `formatXTick` work on date ticks too: they get each tick's index and text ("3 Oct"), so you can thin or reword them. `xLabelMinSpacing` sets the minimum px between date ticks, which `timeAxis` otherwise estimates from the width of the locale's labels.
 
@@ -160,12 +160,20 @@ Above 200 points in a series, LineChart switches to dense mode. Each series is d
 - `curve="smooth"` is drawn straight in dense mode, because curves can't be seen at that density and cost about three times the bytes.
 - `dense={false}` keeps per-point marks, `dense` forces dense mode, and `dense={500}` changes the threshold.
 
+## Missing values
+
+A value in a series may be `null` (or `undefined`, `NaN` or `±Infinity`): it means missing, never 0. The line breaks there and no point is drawn. A small "No data" is centred in each gap (over the missing categories at the start or end), clear of the lines and points. It turns to read upwards in a narrow gap, and is left out where there's no room at all and on dense lines. The table says "No data" and the summary says how many points have no data ("No data for 2 points."). A stacked series counts a missing value as 0, so the layers above it drop: a known exception, to be fixed in 5.0.
+
+The keyboard still stops on a missing point, announced "No data", and `onSelect` is called for it; `onMarkClick` is not, as there is no value to give it. When every value is missing, the value axis, its ticks and the gridlines are left out, the category labels stay, and one "No data" is centred in the plot. Reword it with `labels.noData`.
+
+Render the chart once its data has arrived, and show your own loading or error state until then: an empty array reads "No data", which is false while the data is still on its way (see [Getting started](/guides/getting-started/#render-a-chart-once-its-data-has-arrived)).
+
 ## Accessibility
 
-- A `role="figure"` named by the visible `title` and described by a generated summary (chart type, series and point counts, range).
+- A `role="figure"` named by the visible `title` and described by a generated summary (chart type, series and the points drawn, then how many have no data or cannot be drawn, then the range).
 - The SVG is a `role="group"` with `aria-roledescription="chart"`; no `graphics-*` roles.
 - Each series is a `role="group"` named `{series}, {n} points`.
-- Each point is labelled `{series}, {x}: {y}, 3 of 12`. With `onSelect`, `selectedIndex` or a click handler, marks are `role="button"` with `aria-pressed`; otherwise they're static `role="img"`.
+- Each point is labelled `{x}: {y}, 3 of 12` (several series: `{series}, {x}: {y}, 3 of 12`). With `onSelect`, `selectedIndex` or a click handler, marks are `role="button"` with `aria-pressed`; otherwise they're static `role="img"`.
 - Points use a different marker shape per series (circle, square, triangle…) as well as colour.
 - A visible **Show data table** disclosure (a native `<details>`/`<summary>`, so it opens without JavaScript) reveals a real table captioned `Data for {title}`, with `th scope` headers and values run through `formatValue`.
 - Escape (inside the chart only) clears the selection and announces it in a polite live region; it doesn't close a surrounding dialog.

@@ -1,6 +1,5 @@
 import {
   bandScale,
-  extent,
   linearScale,
   ticks,
   valueAxisMargin,
@@ -10,7 +9,9 @@ import {
   labelSkip,
   niceExtent,
 } from "../../utils/chart-math.js";
-import type { NumberFormat } from "../../utils/labels.js";
+import { domain, isPresent, normalise, presentOf } from "../../utils/data.js";
+import type { Maybe } from "../../utils/data.js";
+import { markParts, type NumberFormat } from "../../utils/labels.js";
 import { seriesColor } from "../../utils/palette.js";
 
 export type { NumericReferenceLine };
@@ -33,15 +34,16 @@ import type { MarkClick } from "../shared/use-chart.js";
 
 export type BarDatum = {
   label: string;
-  value: number;
+  /** A missing value (`null`, `undefined`, `NaN` or `±Infinity`) draws no bar and reads "No data". */
+  value: number | null;
   /** The bar's colour. Default: the palette, one colour per bar. */
   color?: string;
 };
 
 export type BarSeries = {
   name: string;
-  /** One value per category. */
-  data: number[];
+  /** One value per category. A missing value (`null`, `undefined`, `NaN` or `±Infinity`) draws no bar and reads "No data"; values beyond the categories are ignored. */
+  data: (number | null)[];
   color?: string;
 };
 
@@ -106,7 +108,7 @@ export function BarChart({
   stacked = false,
   xLabel,
   yLabel,
-  grid = "horizontal",
+  grid: gridProp,
   formatValue,
   onMarkClick,
   selectedIndex,
@@ -117,7 +119,10 @@ export function BarChart({
   referenceLines = [],
   ...frame
 }: BarChartProps) {
-  const { plotRef, labels, n, format, tooltip, describe } = useChart(labelOverrides, formatValue);
+  const { plotRef, labels, n, format, tableFormat, tickFormat, tooltip, describe } = useChart(
+    labelOverrides,
+    formatValue,
+  );
   const selection = useSelection<BarPointIndex>(selectedIndex, onSelect, labels);
   const interactive = !!(onMarkClick || onSelect || selectedIndex !== undefined);
 
@@ -127,29 +132,45 @@ export function BarChart({
   const categories = seriesProp ? (categoriesProp ?? []) : (data ?? []).map((d) => d.label);
   const rows: BarSeries[] = seriesProp ?? [{ name: "", data: (data ?? []).map((d) => d.value) }];
   const count = categories.length;
-  const cell = (si: number, i: number) => rows[si].data[i] ?? 0;
+  // Each series over exactly the categories: a missing value is null.
+  const values = rows.map((r) =>
+    normalise(r.data as Maybe[], count, `BarChart series "${r.name}"`),
+  );
+  const cell = (si: number, i: number) => values[si][i];
   const color = (si: number, i: number) =>
     multi ? (rows[si].color ?? seriesColor(si)) : (data?.[i]?.color ?? seriesColor(i));
 
-  const barValues = rows.flatMap((r) => categories.map((_, i) => r.data[i] ?? 0));
-  // The value scale reaches every reference line.
-  const maxVal = Math.max(
-    ...(stacked ? categories.map((_, i) => sum(rows.map((_, si) => cell(si, i)))) : barValues),
+  const barValues = presentOf(values.flat());
+  const missing = values.flat().length - barValues.length;
+  // With no value at all there is nothing to scale: no value axis, ticks or gridlines, only categories.
+  const noValues = barValues.length === 0;
+  // Stacks grow from zero both ways: positives up, negatives down; a missing value counts as nothing.
+  const stackEnds = (i: number) => {
+    const column = presentOf(rows.map((_, si) => cell(si, i)));
+    return [sum(column.filter((v) => v >= 0)), sum(column.filter((v) => v < 0))];
+  };
+  // The value scale holds zero, every present bar and every reference line.
+  const reach = [
+    ...(stacked ? categories.flatMap((_, i) => stackEnds(i)) : barValues),
     ...referenceValues(referenceLines, "y"),
-    1,
-  );
+  ].filter(isPresent);
+  const [reachMin, reachMax] = domain(reach) ?? [0, 0];
+  const valueMin0 = Math.min(0, reachMin);
+  // With nothing above zero and something below it, the axis ends at zero.
+  const valueMax0 = Math.max(valueMin0 < 0 ? 0 : 1, reachMax);
   // Rounded out to whole ticks, so no bar is beyond the last gridline.
-  const valueMax = niceExtent(0, maxVal, 4)[1];
-  const valueTicks = ticks(0, valueMax, 4);
+  const [valueMin, valueMax] = niceExtent(valueMin0, valueMax0, 4);
+  const valueTicks = ticks(valueMin, valueMax, 4);
 
   const isHorizontal = direction === "horizontal";
   const width = useContainerWidth(plotRef, 720);
   // Category labels by their estimated width: rotated when they're wider than
   // a bar's slot (vertical), or given a left margin to fit (horizontal), up to
   // a limit past which they're cut with an ellipsis.
-  const longest = Math.max(0, ...categories.map((c) => c.length)) * TICK_CHAR;
+  const longest = categories.reduce((most, c) => Math.max(most, c.length), 0) * TICK_CHAR;
   // Vertical bars: the left margin fits the value axis's labels.
-  const valueLeft = valueAxisMargin(valueTicks.map(format), yLabel);
+  const tickText = tickFormat(valueTicks);
+  const valueLeft = valueAxisMargin(valueTicks.map(tickText), yLabel);
   const rotateLabels =
     !isHorizontal && count > 1 && longest + 8 > (width - valueLeft - MARGIN_V.right) / count;
   const labelRoom = isHorizontal
@@ -174,10 +195,16 @@ export function BarChart({
   const plotHeight = size.height - MARGIN.top - MARGIN.bottom;
 
   const categoryScale = bandScale(count, [0, isHorizontal ? plotHeight : plotWidth], 0.2);
-  const valueScale = linearScale([0, valueMax], isHorizontal ? [0, plotWidth] : [plotHeight, 0]);
-  // Lines below zero fall off the plot (bars start at 0) and are left out.
+  const valueScale = linearScale(
+    [valueMin, valueMax],
+    isHorizontal ? [0, plotWidth] : [plotHeight, 0],
+  );
   const references = placeReferences(
-    referenceLines.map((r) => ({ ...r, axis: isHorizontal ? ("x" as const) : undefined })),
+    "BarChart",
+    // With nothing to draw there is no axis for a line to sit on.
+    noValues
+      ? []
+      : referenceLines.map((r) => ({ ...r, axis: isHorizontal ? ("x" as const) : undefined })),
     (r) => (Number.isFinite(r.value) ? [valueScale(r.value), format(r.value)] : null),
     plotWidth,
     plotHeight,
@@ -194,12 +221,15 @@ export function BarChart({
     ? (si: number, i: number) => {
         const index = { series: si, point: i };
         selection.toggle(index);
-        onMarkClick?.({
-          index,
-          value: cell(si, i),
-          // A single series gives back your own datum; several, the bar's { label, value }.
-          datum: multi ? { label: categories[i], value: cell(si, i) } : data![i],
-        });
+        const value = cell(si, i);
+        // A missing value is selectable, but has no value to report.
+        if (value !== null)
+          onMarkClick?.({
+            index,
+            value,
+            // A single series gives back your own datum; several, the bar's { label, value }.
+            datum: multi ? { label: categories[i], value } : data![i],
+          });
       }
     : undefined;
 
@@ -218,79 +248,144 @@ export function BarChart({
     onActivate: activate,
   });
 
-  const [minVal, maxBar] = barValues.length ? extent(barValues) : [0, 0];
+  const range = domain(barValues);
   const summary = describe({
     type: "bar",
     series: rows.length,
     points: barValues.length,
+    missing,
     x: count ? [categories[0], categories[count - 1]] : undefined,
-    y: barValues.length ? [format(minVal), format(maxBar)] : undefined,
+    y: range ? [format(range[0]), format(range[1])] : undefined,
     references: referenceTexts,
   });
 
   const subBarWidth = categoryScale.bandwidth / (stacked ? 1 : rows.length);
   /** A bar's rectangle in plot px. */
   const barRect = (si: number, i: number) => {
-    const v = cell(si, i);
-    let below = 0;
-    if (stacked) for (let s = 0; s < si; s++) below += cell(s, i);
+    // Only bars with a value are drawn: a missing one has no rectangle.
+    const v = cell(si, i) ?? 0;
+    // Stacks: positives and negatives each pile up from zero, apart.
+    let from = 0;
+    if (stacked)
+      for (let s = 0; s < si; s++) {
+        const u = cell(s, i);
+        if (u !== null && (v < 0 ? u < 0 : u >= 0)) from += u;
+      }
     const band = multi && !stacked ? Math.max(subBarWidth - 1, 0) : categoryScale.bandwidth;
     const bandStart = categoryScale.offset(i) + (stacked ? 0 : si * subBarWidth);
-    const from = stacked ? below : 0;
+    const [p, q] = [valueScale(from), valueScale(from + v)];
+    // A bar runs from `p` (the zero line, or the stack so far) to `q`, whichever way that points.
     return isHorizontal
-      ? {
-          x: valueScale(from),
-          y: bandStart,
-          width: valueScale(from + v) - valueScale(from),
-          height: band,
-        }
-      : {
-          x: bandStart,
-          y: valueScale(from + v),
-          width: band,
-          height: valueScale(from) - valueScale(from + v),
-        };
+      ? { x: Math.min(p, q), y: bandStart, width: Math.abs(q - p), height: band }
+      : { x: bandStart, y: Math.min(p, q), width: band, height: Math.abs(q - p) };
+  };
+  // Where the zero line is, and which side of it a missing value's label goes: the roomy one.
+  const zero = valueScale(0);
+  const roomAfter = valueMax > 0;
+  /** The "No data" label of a missing value: in the empty slot, at the zero line. */
+  const missingLabel = (si: number, i: number) => {
+    const r = barRect(si, i);
+    const text = labels.noData;
+    if (isHorizontal) {
+      return {
+        x: zero + (roomAfter ? 4 : -4),
+        y: r.y + r.height / 2,
+        dy: "0.35em",
+        textAnchor: roomAfter ? "start" : "end",
+        text,
+      } as const;
+    }
+    const mid = r.x + r.width / 2;
+    // A slot too narrow for the words turns the label to read along the bar's direction.
+    if (r.width < text.length * TICK_CHAR) {
+      const x = mid;
+      const y = zero + (roomAfter ? -5 : 5);
+      return {
+        x,
+        y,
+        dy: "0.35em",
+        textAnchor: roomAfter ? "start" : "end",
+        transform: `rotate(-90, ${x}, ${y})`,
+        text,
+      } as const;
+    }
+    return { x: mid, y: zero + (roomAfter ? -5 : 13), textAnchor: "middle", text } as const;
   };
   const bars = rows.map((row, si) => {
     const marks = categories.map((label, i) => {
       const selected = selection.isSelected({ series: si, point: i });
+      const v = cell(si, i);
+      const markName = labels.mark(
+        markParts({
+          series: rows.length > 1 ? row.name : undefined,
+          x: label,
+          value: v === null ? labels.noData : format(v),
+          index: i,
+          count,
+        }),
+        n,
+      );
+      const shared = markProps({
+        label: markName,
+        row: si,
+        item: i,
+        roving,
+        tooltip,
+        onActivate: activate,
+        selected,
+        dimmed: selection.selected !== null && !selected,
+        // A vertical stack's bars sit one on another: a tooltip above one would cover the rest of
+        // its stack, and have them between it and the pointer. It goes beside the stack. Elsewhere
+        // it is above the bar, across a gap that the next row of horizontal bars can lie in.
+        tipReach: stacked && multi && !isHorizontal ? "beside" : "bridged",
+      });
+      // A missing value's stop is a guide along its category, with no label of its own, when
+      // there is no room for one: nothing at all drawn, or a stack, whose slot is shared with the
+      // values stacked there (one label per column, when the whole column is missing).
+      const labelled =
+        !stacked ||
+        (si === rows.findIndex((_, s) => cell(s, i) === null) &&
+          rows.every((_, s) => cell(s, i) === null));
+      if (v === null && (noValues || !labelled)) {
+        const r = barRect(si, i);
+        const d = isHorizontal
+          ? `M0 ${r.y + r.height / 2}H${plotWidth}`
+          : `M${r.x + r.width / 2} 0V${plotHeight}`;
+        return <path key={i} d={d} className="raster-missing" {...shared} />;
+      }
+      if (v === null) {
+        const { text, ...at } = missingLabel(si, i);
+        return (
+          <text key={i} {...at} className="raster-chart__tick raster-bar__missing" {...shared}>
+            {text}
+          </text>
+        );
+      }
       return (
         <rect
           key={i}
           {...barRect(si, i)}
-          className={
-            isHorizontal ? "raster-bar__bar raster-bar__bar--horizontal" : "raster-bar__bar"
-          }
+          className={[
+            "raster-bar__bar",
+            isHorizontal && "raster-bar__bar--horizontal",
+            v < 0 && "raster-bar__bar--negative",
+            // Touching bars: the stylesheet draws the separator.
+            stacked && rows.length > 1 && "raster-bar__bar--stacked",
+          ]
+            .filter(Boolean)
+            .join(" ")}
           style={{ animationDelay: `${(i * rows.length + si) * 40}ms` }}
           fill={color(si, i)}
           rx={stacked && si < rows.length - 1 ? 0 : 2}
-          {...markProps({
-            label: labels.mark(
-              {
-                series: multi ? row.name : undefined,
-                x: label,
-                y: format(cell(si, i)),
-                index: i,
-                count,
-              },
-              n,
-            ),
-            row: si,
-            item: i,
-            roving,
-            tooltip,
-            onActivate: activate,
-            selected,
-            dimmed: selection.selected !== null && !selected,
-          })}
+          {...shared}
         />
       );
     });
     return multi ? (
       <g
-        key={row.name}
+        key={si}
         role="group"
-        aria-label={labels.series(row.name, count, n)}
+        aria-label={labels.series(row.name, presentOf(values[si]).length, n)}
         data-series={(si % 8) + 1}
       >
         {marks}
@@ -300,6 +395,10 @@ export function BarChart({
     );
   });
 
+  // A solid zero line wherever the axis reaches below zero; the axis stays at the edge.
+  const crosses = valueMin < 0;
+  // Gridlines follow the value axis unless the author chooses.
+  const grid = gridProp ?? (isHorizontal ? "vertical" : "horizontal");
   const showHGrid = grid === "horizontal" || grid === "both";
   const showVGrid = grid === "vertical" || grid === "both";
 
@@ -327,48 +426,44 @@ export function BarChart({
         ],
         rows: categories.map((label, i) => ({
           key: i,
-          cells: [label, ...rows.map((_, si) => format(cell(si, i)))],
+          cells: [
+            label,
+            ...rows.map((_, si) => {
+              const v = cell(si, i);
+              return v === null ? labels.noData : tableFormat(v);
+            }),
+          ],
         })),
       }}
     >
       <g transform={`translate(${MARGIN.left}, ${MARGIN.top})`}>
-        {valueTicks.map((tick) => {
+        {(noValues ? [] : valueTicks).map((tick) => {
           if (isHorizontal) {
             const x = valueScale(tick);
             return (
               <g key={tick}>
-                {showVGrid && (
+                {showVGrid && !(crosses && (tick === 0 || tick === valueMin)) && (
                   <line x1={x} x2={x} y1={0} y2={plotHeight} className="raster-chart__grid" />
                 )}
                 <text x={x} y={plotHeight + 16} textAnchor="middle" className="raster-chart__tick">
-                  {format(tick)}
+                  {tickText(tick)}
                 </text>
               </g>
             );
           }
           return (
             <g key={tick} transform={`translate(0, ${valueScale(tick)})`}>
-              {showHGrid && <line x1={0} x2={plotWidth} className="raster-chart__grid" />}
+              {showHGrid && !(crosses && (tick === 0 || tick === valueMin)) && (
+                <line x1={0} x2={plotWidth} className="raster-chart__grid" />
+              )}
               <text x={-8} dy="0.35em" textAnchor="end" className="raster-chart__tick">
-                {format(tick)}
+                {tickText(tick)}
               </text>
             </g>
           );
         })}
 
-        {isHorizontal ? (
-          <line x1={0} x2={0} y1={0} y2={plotHeight} className="raster-chart__axis" />
-        ) : (
-          <line
-            x1={0}
-            x2={plotWidth}
-            y1={plotHeight}
-            y2={plotHeight}
-            className="raster-chart__axis"
-          />
-        )}
-
-        {xLabel && (
+        {xLabel && !(noValues && isHorizontal) && (
           <text
             x={plotWidth / 2}
             y={plotHeight + 28}
@@ -378,7 +473,7 @@ export function BarChart({
             {xLabel}
           </text>
         )}
-        {yLabel && (
+        {yLabel && !(noValues && !isHorizontal) && (
           <text
             x={-plotHeight / 2}
             y={12 - MARGIN.left}
@@ -420,15 +515,67 @@ export function BarChart({
         })}
 
         {bars}
+
+        {/* The axis and the zero line go over the bars: a stack's separator would erase them. */}
+        {crosses &&
+          (isHorizontal ? (
+            <line
+              x1={valueScale(0)}
+              x2={valueScale(0)}
+              y1={0}
+              y2={plotHeight}
+              className="raster-chart__grid raster-chart__grid--zero"
+            />
+          ) : (
+            <line
+              x1={0}
+              x2={plotWidth}
+              y1={valueScale(0)}
+              y2={valueScale(0)}
+              className="raster-chart__grid raster-chart__grid--zero"
+            />
+          ))}
+
+        {/* Below zero the zero line is the only solid one; the plot edge is an ordinary gridline,
+            drawn only when the value axis has gridlines. */}
+        {crosses && !(isHorizontal ? showVGrid : showHGrid) ? null : isHorizontal ? (
+          <line
+            x1={0}
+            x2={0}
+            y1={0}
+            y2={plotHeight}
+            className={crosses ? "raster-chart__grid raster-chart__edge" : "raster-chart__axis"}
+          />
+        ) : (
+          <line
+            x1={0}
+            x2={plotWidth}
+            y1={plotHeight}
+            y2={plotHeight}
+            className={crosses ? "raster-chart__grid raster-chart__edge" : "raster-chart__axis"}
+          />
+        )}
+
+        {noValues && (
+          <text
+            x={plotWidth / 2}
+            y={plotHeight / 2}
+            textAnchor="middle"
+            className="raster-chart__tick raster-chart__no-data"
+          >
+            {labels.noData}
+          </text>
+        )}
         <ReferenceLines
           lines={references}
           plotWidth={plotWidth}
           plotHeight={plotHeight}
           avoid={{
             boxes: rows.flatMap((_, si) =>
-              categories.map((_, i): Box => {
+              categories.flatMap((_, i): Box[] => {
+                if (cell(si, i) === null) return [];
                 const r = barRect(si, i);
-                return [r.x, r.y, r.x + r.width, r.y + r.height];
+                return [[r.x, r.y, r.x + r.width, r.y + r.height]];
               }),
             ),
           }}

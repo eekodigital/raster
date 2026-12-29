@@ -1,11 +1,27 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { axe } from "../../test-utils/axe.js";
 import { focusedName, openTable, press, tableText, tabStops } from "../../test-utils/chart.js";
 import { renderToString } from "react-dom/server";
 import { timeAxis } from "../../utils/time.js";
+import { SERIES as FIXTURE_SERIES, VALUES } from "../../test-utils/fixtures.js";
+import {
+  at,
+  insidePlot,
+  markNames,
+  markerCentre,
+  pathPoints,
+  serverRender,
+  sound,
+  summaryText,
+  tableRows,
+  valueAxis,
+} from "../../test-utils/invariants.js";
+import { eachMissing } from "../../test-utils/known.js";
 import { LineChart } from "./LineChart.js";
 import type { LineSeries, ReferenceLine } from "./LineChart.js";
+
+const SAME = FIXTURE_SERIES.sameName;
 
 const SERIES = [{ name: "Assessed", data: [10, 25, 40, 60, 86] }];
 const CATEGORIES = ["Week 1", "Week 2", "Week 3", "Week 4", "Week 5"];
@@ -38,8 +54,8 @@ describe("LineChart structure", () => {
 
   it("labels static marks as images: {series}, {x}: {y}, n of m", () => {
     render(<LineChart series={SERIES} categories={CATEGORIES} title="Progress" />);
-    screen.getByRole("img", { name: "Assessed, Week 1: 10, 1 of 5" });
-    screen.getByRole("img", { name: "Assessed, Week 5: 86, 5 of 5" });
+    screen.getByRole("img", { name: "Week 1: 10, 1 of 5" });
+    screen.getByRole("img", { name: "Week 5: 86, 5 of 5" });
     expect(screen.queryAllByRole("button", { name: /Assessed/ })).toHaveLength(0);
   });
 
@@ -48,7 +64,7 @@ describe("LineChart structure", () => {
     render(
       <LineChart series={SERIES} categories={CATEGORIES} title="Progress" onSelect={onSelect} />,
     );
-    const mark = screen.getByRole("button", { name: "Assessed, Week 3: 40, 3 of 5" });
+    const mark = screen.getByRole("button", { name: "Week 3: 40, 3 of 5" });
     expect(mark.getAttribute("aria-pressed")).toBe("false");
     fireEvent.click(mark);
     expect(mark.getAttribute("aria-pressed")).toBe("true");
@@ -63,7 +79,7 @@ describe("LineChart structure", () => {
     render(
       <LineChart series={SERIES} categories={CATEGORIES} title="Click" onMarkClick={onClick} />,
     );
-    fireEvent.click(screen.getByRole("button", { name: "Assessed, Week 3: 40, 3 of 5" }));
+    fireEvent.click(screen.getByRole("button", { name: "Week 3: 40, 3 of 5" }));
     expect(onClick).toHaveBeenCalledWith({
       index: { series: 0, point: 2 },
       value: 40,
@@ -103,7 +119,7 @@ describe("LineChart structure", () => {
     const mark = screen.getByRole("img", { name: /Week 2/ });
     fireEvent.mouseEnter(mark);
     const tip = container.querySelector(".raster-tooltip")!;
-    expect(tip.textContent).toBe("Assessed, Week 2: 25, 2 of 5");
+    expect(tip.textContent).toBe("Week 2: 25, 2 of 5");
     expect(tip.getAttribute("aria-hidden")).toBe("true");
     fireEvent.mouseLeave(mark);
   });
@@ -133,7 +149,7 @@ describe("LineChart structure", () => {
         title="V"
       />,
     );
-    screen.getByRole("img", { name: "Views, A: 1,200, 1 of 2" });
+    screen.getByRole("img", { name: "A: 1,200, 1 of 2" });
   });
 
   it("takes generated strings and the locale from labels", () => {
@@ -148,11 +164,11 @@ describe("LineChart structure", () => {
           showTable: "Tabelle anzeigen",
           tableCaption: (t) => `Daten für ${t}`,
           mark: ({ series, x, y, index, count }) =>
-            `${series}, ${x}: ${y}, ${index + 1} von ${count}`,
+            `${series ? `${series}, ` : ""}${x}: ${y}, ${index + 1} von ${count}`,
         }}
       />,
     );
-    screen.getByRole("img", { name: "Aufrufe, A: 1.200, 1 von 2" });
+    screen.getByRole("img", { name: "A: 1.200, 1 von 2" });
     fireEvent.click(screen.getByText("Tabelle anzeigen", { selector: "summary" }));
     screen.getByRole("table", { name: "Daten für V" });
   });
@@ -335,7 +351,10 @@ describe("LineChart drawing", () => {
     const { container } = render(
       <LineChart series={SERIES} categories={CATEGORIES} curve="smooth" area title="S" />,
     );
-    expect(container.querySelector(".raster-line__line")?.getAttribute("d")).toContain("C");
+    // One cubic per segment, none straight.
+    const d = container.querySelector(".raster-line__line")!.getAttribute("d")!;
+    expect(d.match(/C/g)).toHaveLength(CATEGORIES.length - 1);
+    expect(d).not.toContain("L");
   });
 
   it("stacks areas, linear and smooth", () => {
@@ -414,7 +433,7 @@ describe("LineChart drawing", () => {
         "2026-09-29",
       ]);
       // A point whose tick is hidden still has its x value.
-      screen.getByRole("img", { name: "Visitors, 2026-09-02: 10, 2 of 30" });
+      screen.getByRole("img", { name: "2026-09-02: 10, 2 of 30" });
       const rows = tableText(openTable());
       expect(rows[2]).toEqual(["2026-09-02", "10"]);
     });
@@ -430,7 +449,7 @@ describe("LineChart drawing", () => {
         />,
       );
       expect(ticksOf(container).map(([t]) => t)).toEqual(["01", "11", "21"]);
-      screen.getByRole("img", { name: "Visitors, 2026-09-11: 100, 11 of 30" });
+      screen.getByRole("img", { name: "2026-09-11: 100, 11 of 30" });
     });
 
     it("anchors only the true first and last categories to the plot edges", () => {
@@ -475,7 +494,7 @@ describe("LineChart drawing", () => {
     const { container } = render(
       <LineChart series={[{ name: "One", data: [3] }]} categories={["Only"]} title="One" />,
     );
-    screen.getByRole("img", { name: "One, Only: 3, 1 of 1" });
+    screen.getByRole("img", { name: "Only: 3, 1 of 1" });
     const { container: empty } = render(<LineChart series={[]} categories={[]} title="Empty" />);
     expect(empty.querySelector("svg")).toBeTruthy();
     expect(container).toBeTruthy();
@@ -518,7 +537,7 @@ describe("LineChart with a time axis", () => {
 
   it("names points, the summary and the table with formatted dates", () => {
     render(<LineChart series={VIEWS} xAxis={timeAxis(DATES)} title="Views" labels={GB} />);
-    screen.getByRole("img", { name: "Views, 2 October 2026: 20, 2 of 3" });
+    screen.getByRole("img", { name: "2 October 2026: 20, 2 of 3" });
     const figure = screen.getByRole("figure", { name: "Views" });
     expect(document.getElementById(figure.getAttribute("aria-describedby")!)?.textContent).toBe(
       "Line chart, 3 points. 1 October 2026 to 4 October 2026. Values from 10 to 30.",
@@ -629,13 +648,13 @@ describe("LineChart with a time axis", () => {
         labels={GB}
       />,
     );
-    expect(tabStops(container)).toEqual(["Views, 1 October 2026: 10, 1 of 3"]);
+    expect(tabStops(container)).toEqual(["1 October 2026: 10, 1 of 3"]);
     press(screen.getByRole("img", { name: /1 of 3/ }), "ArrowRight");
-    expect(focusedName()).toBe("Views, 2 October 2026: 20, 2 of 3");
+    expect(focusedName()).toBe("2 October 2026: 20, 2 of 3");
     press(document.activeElement!, "ArrowRight");
-    expect(focusedName()).toBe("Views, 4 October 2026: 30, 3 of 3");
+    expect(focusedName()).toBe("4 October 2026: 30, 3 of 3");
     press(document.activeElement!, "Home");
-    expect(focusedName()).toBe("Views, 1 October 2026: 10, 1 of 3");
+    expect(focusedName()).toBe("1 October 2026: 10, 1 of 3");
   });
 
   it("server-renders the summary, table, names and one tab stop", () => {
@@ -648,7 +667,7 @@ describe("LineChart with a time axis", () => {
       />,
     );
     expect(html).toContain("1 October 2026 to 4 October 2026. Values from 10 to 30.");
-    expect(html).toContain('aria-label="Views, 4 October 2026: 30, 3 of 3"');
+    expect(html).toContain('aria-label="4 October 2026: 30, 3 of 3"');
     expect(html).toContain('<th scope="row">2 October 2026</th>');
     expect(html.match(/tabindex="0"/g)).toHaveLength(1);
   });
@@ -705,7 +724,7 @@ describe("LineChart dense mode", () => {
     expect(plot.querySelectorAll("input, [tabindex]")).toHaveLength(1);
     expect(slider().value).toBe("0");
     expect(slider().max).toBe("299");
-    expect(valueText()).toBe("Views, Day 1: 100, 1 of 300");
+    expect(valueText()).toBe("Day 1: 100, 1 of 300");
   });
 
   it("moves with the keyboard: arrows, Home/End, PageUp/PageDown, and ↑/↓ between series", () => {
@@ -723,7 +742,8 @@ describe("LineChart dense mode", () => {
     expect(valueText()).toBe("Views, Day 300: 109, 300 of 300");
     key("ArrowDown");
     expect(slider().getAttribute("aria-label")).toBe("Visits");
-    expect(valueText()).toBe("Visits, Day 250: 109, 250 of 250");
+    // A short series has a stop, saying No data, for each category it lacks: positions match the table.
+    expect(valueText()).toBe("Visits, Day 300: No data, 300 of 300");
     key("ArrowUp");
     key("Home");
     expect(valueText()).toBe("Views, Day 1: 100, 1 of 300");
@@ -732,7 +752,7 @@ describe("LineChart dense mode", () => {
   it("follows value changes from assistive technology (e.g. iOS swipes)", () => {
     render(<LineChart series={[big(300)]} categories={days(300)} title="V" />);
     fireEvent.change(slider(), { target: { value: "4" } });
-    expect(valueText()).toBe("Views, Day 5: 104, 5 of 300");
+    expect(valueText()).toBe("Day 5: 104, 5 of 300");
   });
 
   it("shows a marker and tooltip on focus, and hides them on blur", () => {
@@ -774,17 +794,17 @@ describe("LineChart dense mode", () => {
       value: 101,
       datum: undefined,
     });
-    expect(valueText()).toBe("Views, Day 2: 101, 2 of 300, selected");
+    expect(valueText()).toBe("Day 2: 101, 2 of 300, selected");
     expect(container.querySelector(".raster-line__marker[data-selected]")).toBeTruthy();
     fireEvent.keyDown(slider(), { key: "Escape" });
-    expect(valueText()).toBe("Views, Day 2: 101, 2 of 300");
+    expect(valueText()).toBe("Day 2: 101, 2 of 300");
     expect(screen.getByRole("status").textContent).toBe("Selection cleared");
   });
 
   it("ignores Enter when static", () => {
     render(<LineChart series={[big(300)]} categories={days(300)} title="V" />);
     fireEvent.keyDown(slider(), { key: "Enter" });
-    expect(valueText()).toBe("Views, Day 1: 100, 1 of 300");
+    expect(valueText()).toBe("Day 1: 100, 1 of 300");
   });
 
   it("tracks the nearest point under the pointer, and selects it on click", () => {
@@ -813,6 +833,60 @@ describe("LineChart dense mode", () => {
     expect(container.querySelector(".raster-line__marker:not([data-selected])")).toBeNull();
   });
 
+  it("keeps the tooltip a moment after the pointer leaves, so it can be hovered (WCAG 1.4.13)", () => {
+    vi.useFakeTimers();
+    try {
+      const { container } = render(
+        <LineChart series={[big(300)]} categories={days(300)} title="V" />,
+      );
+      const hit = container.querySelector(".raster-line__hit")!;
+      const tip = () => container.querySelector(".raster-line__overlay + .raster-tooltip")!;
+      fireEvent.pointerMove(hit, { clientX: 33 + 341, clientY: 20 });
+      expect(tip().hasAttribute("data-visible")).toBe(true);
+      // Leaving the plot doesn't hide it at once.
+      fireEvent.pointerLeave(hit);
+      expect(tip().hasAttribute("data-visible")).toBe(true);
+      // Reaching the tooltip keeps it open.
+      act(() => void vi.advanceTimersByTime(100));
+      fireEvent.mouseEnter(tip());
+      act(() => void vi.advanceTimersByTime(1000));
+      expect(tip().hasAttribute("data-visible")).toBe(true);
+      // Leaving the tooltip hides it after the delay.
+      fireEvent.mouseLeave(tip());
+      expect(tip().hasAttribute("data-visible")).toBe(true);
+      act(() => void vi.advanceTimersByTime(1000));
+      expect(tip().hasAttribute("data-visible")).toBe(false);
+      // Without going to the tooltip, it hides after the delay too.
+      fireEvent.pointerMove(hit, { clientX: 33 + 341, clientY: 20 });
+      fireEvent.pointerLeave(hit);
+      act(() => void vi.advanceTimersByTime(1000));
+      expect(tip().hasAttribute("data-visible")).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("finds the point under the pointer from the SVG's box when it has no screen transform", () => {
+    const onSelect = vi.fn();
+    const { container } = render(
+      <LineChart
+        series={[big(300), { name: "Low", data: Array(300).fill(0) }]}
+        categories={days(300)}
+        title="V"
+        onSelect={onSelect}
+      />,
+    );
+    const hit = container.querySelector<SVGRectElement>(".raster-line__hit")!;
+    const svg = hit.ownerSVGElement!;
+    // No getScreenCTM (as in an old browser or a detached SVG): the SVG sits at (10, 5) on the page.
+    Object.defineProperty(svg, "getScreenCTM", { value: undefined, configurable: true });
+    svg.getBoundingClientRect = () => ({ left: 10, top: 5 }) as DOMRect;
+    fireEvent.click(hit, { clientX: 10 + 33 + 341, clientY: 5 + 20 });
+    expect(onSelect).toHaveBeenCalledWith({ series: 0, point: 150 });
+    fireEvent.click(hit, { clientX: 10 + 33 + 341, clientY: 5 + 150 });
+    expect(onSelect).toHaveBeenLastCalledWith({ series: 1, point: 150 });
+  });
+
   it("keeps pointer and keyboard apart: hovering doesn't move the slider, blur keeps the hover", () => {
     const { container } = render(
       <LineChart series={[big(300)]} categories={days(300)} title="V" />,
@@ -820,14 +894,14 @@ describe("LineChart dense mode", () => {
     const hit = container.querySelector(".raster-line__hit")!;
     fireEvent.focus(slider());
     fireEvent.pointerMove(hit, { clientX: 33 + 341, clientY: 20 });
-    expect(valueText()).toBe("Views, Day 1: 100, 1 of 300");
+    expect(valueText()).toBe("Day 1: 100, 1 of 300");
     // The focused point and the hovered point both show.
     expect(container.querySelectorAll(".raster-line__marker")).toHaveLength(2);
     fireEvent.blur(slider());
     expect(container.querySelectorAll(".raster-line__marker")).toHaveLength(1);
   });
 
-  it("skips an empty first series, so there's always a slider", () => {
+  it("gives an empty series a stop for each category, saying No data", () => {
     render(
       <LineChart
         series={[{ name: "Empty", data: [] }, big(300, "Visits")]}
@@ -835,13 +909,14 @@ describe("LineChart dense mode", () => {
         title="V"
       />,
     );
-    expect(slider().getAttribute("aria-label")).toBe("Visits");
+    expect(slider().getAttribute("aria-label")).toBe("Empty");
+    expect(valueText()).toBe("Empty, Day 1: No data, 1 of 300");
   });
 
   it("announces selection changes in the live region", () => {
     render(<LineChart series={[big(300)]} categories={days(300)} title="V" onSelect={() => {}} />);
     fireEvent.keyDown(slider(), { key: "Enter" });
-    expect(screen.getByRole("status").textContent).toBe("Views, Day 1: 100, 1 of 300, selected");
+    expect(screen.getByRole("status").textContent).toBe("Day 1: 100, 1 of 300, selected");
     fireEvent.keyDown(slider(), { key: " " });
     expect(screen.getByRole("status").textContent).toBe("Selection cleared");
   });
@@ -893,7 +968,7 @@ describe("LineChart dense mode", () => {
     expect(svg.length).toBeLessThan(20_000);
     expect(html.match(/<input/g)).toHaveLength(1);
     expect(html).not.toMatch(/tabindex="0"/);
-    expect(html).toContain('aria-valuetext="Views, Day 1: 100, 1 of 1,000"');
+    expect(html).toContain('aria-valuetext="Day 1: 100, 1 of 1,000"');
     expect(html).toContain("Line chart, 1,000 points.");
     expect(html.match(/<tr>/g)).toHaveLength(1001);
   });
@@ -1064,16 +1139,14 @@ describe("LineChart yRange option", () => {
     clear(one);
   });
 
-  it("draws a 0–1 axis for no data, and for data with no finite values", () => {
-    expect(axis(draw({ yRange: "data", series: [], categories: [] })).values).toEqual([
-      0, 0.2, 0.4, 0.6, 0.8, 1,
-    ]);
+  it("draws no value axis for no data, and for data with no finite values", () => {
+    expect(axis(draw({ yRange: "data", series: [], categories: [] })).values).toEqual([]);
     const container = draw({
       yRange: "data",
       series: [{ name: "Gaps", data: [NaN, NaN] }],
       categories: ["a", "b"],
     });
-    expect(axis(container).values).toEqual([0, 0.2, 0.4, 0.6, 0.8, 1]);
+    expect(axis(container).values).toEqual([]);
     expect(container.querySelector("[transform*='NaN']")).toBeNull();
   });
 
@@ -1198,7 +1271,7 @@ describe("LineChart yRange option", () => {
 
   it("names marks by their real value and says where a fitted axis starts", () => {
     draw({ yRange: "data" });
-    screen.getByRole("img", { name: /^Price, a: 10000/ });
+    screen.getByRole("img", { name: /^a: 10000/ });
     const figure = screen.getByRole("figure");
     expect(document.getElementById(figure.getAttribute("aria-describedby")!)?.textContent).toBe(
       "Line chart, 4 points. a to d. Values from 10000 to 12500. Value axis from 9000 to 13000.",
@@ -1450,5 +1523,598 @@ describe("LineChart value axis", () => {
         ).container,
       ),
     ).toHaveLength(0);
+  });
+});
+
+// Known bugs, written red first (#219). Each `it.fails` names its issue and
+// flips when the fix lands: then make it a plain `it`.
+describe("LineChart missing values (#186)", () => {
+  const FIVE = ["a", "b", "c", "d", "e"];
+  const abc = (missing: number) =>
+    serverRender(
+      <LineChart
+        title="T"
+        categories={["a", "b", "c"]}
+        series={[{ name: "s", data: [1, missing, 3] }]}
+      />,
+    );
+  const gap = (missing: number, props: Partial<React.ComponentProps<typeof LineChart>> = {}) =>
+    serverRender(
+      <LineChart
+        title="T"
+        categories={FIVE}
+        series={[{ name: "s", data: [1, 2, missing, 4, 5] }]}
+        {...(props as object)}
+      />,
+    );
+  const d = (root: Element, selector = ".raster-line__line") =>
+    root.querySelector(selector)!.getAttribute("d")!;
+  /** Markers with a shape drawn. */
+  const drawnMarkers = (root: Element) =>
+    [...root.querySelectorAll(".raster-line__point")].filter((m) => m.getAttribute("d"));
+
+  eachMissing("is sound", undefined, (m) => {
+    expect(sound(abc(m))).toEqual([]);
+  });
+
+  eachMissing("says No data in the table", undefined, (m) => {
+    expect(tableRows(abc(m))[1]).toEqual(["b", "No data"]);
+  });
+
+  eachMissing("never names it as 0, NaN or ∞", undefined, (m) => {
+    for (const name of markNames(abc(m))) expect(name).not.toMatch(/: 0,|NaN|∞/);
+  });
+
+  eachMissing("leaves it out of the summary", undefined, (m) => {
+    expect(summaryText(abc(m))).toBe(
+      "Line chart, 2 points. No data for 1 point. a to c. Values from 1 to 3.",
+    );
+  });
+
+  eachMissing("breaks the line at it", undefined, (m) => {
+    const runs = d(gap(m)).split("M").filter(Boolean);
+    expect(runs).toHaveLength(2);
+    for (const run of runs) expect(pathPoints(`M${run}`)).toHaveLength(2);
+  });
+
+  eachMissing("draws no marker for it", undefined, (m) => {
+    const markers = drawnMarkers(gap(m)).map((el) => el.getAttribute("aria-label"));
+    expect(markers).toEqual(["a: 1, 1 of 5", "b: 2, 2 of 5", "d: 4, 4 of 5", "e: 5, 5 of 5"]);
+  });
+
+  // Decision D1: the keyboard stops on it and says "No data".
+  eachMissing("stops on it and says No data", undefined, (m) => {
+    render(
+      <LineChart title="T" categories={FIVE} series={[{ name: "s", data: [1, 2, m, 4, 5] }]} />,
+    );
+    press(screen.getByRole("img", { name: /a: 1, 1 of 5$/ }), "ArrowRight");
+    press(document.activeElement!, "ArrowRight");
+    expect(focusedName()).toMatch(/c: No data, 3 of 5$/);
+  });
+
+  eachMissing("closes one area per run", undefined, (m) => {
+    const area = d(gap(m, { area: true }), ".raster-line__area");
+    expect(area.match(/Z/g)).toHaveLength(2);
+  });
+
+  eachMissing("breaks a smooth curve, with nothing drawn across the gap", undefined, (m) => {
+    const root = gap(m, { curve: "smooth" });
+    expect(sound(root)).toEqual([]);
+    const line = d(root);
+    expect(line.match(/M/g)).toHaveLength(2);
+    const xs = drawnMarkers(root).map((el) => markerCentre(el.getAttribute("d")!).x);
+    const [bx, dx] = [xs[1], xs[2]];
+    // Markers and the line share a group, so their x values compare directly.
+    for (const { x } of pathPoints(line))
+      expect(x > bx + 0.5 && x < dx - 0.5, `${x} is in the gap`).toBe(false);
+  });
+
+  // Decision D2: a missing value counts as nothing; the series above rest on what's present.
+  eachMissing("stacks the next series on what is present", undefined, (m) => {
+    const root = serverRender(
+      <LineChart
+        title="T"
+        stacked
+        categories={["a", "b", "c"]}
+        series={[
+          { name: "s", data: [1, m, 3] },
+          { name: "t", data: [4, 5, 6] },
+        ]}
+      />,
+    );
+    expect(sound(root)).toEqual([]);
+    const tb = drawnMarkers(root).find((el) => el.getAttribute("aria-label")!.startsWith("t, b:"))!;
+    expect(markerCentre(tb.getAttribute("d")!).y + at(tb, "y", "y")).toBeCloseTo(
+      valueAxis(root)!.posOf(5),
+      0,
+    );
+  });
+
+  eachMissing("dense: is sound, and dots a point the gap leaves alone", undefined, (m) => {
+    const root = serverRender(
+      <LineChart
+        title="T"
+        dense
+        categories={["a", "b", "c", "d"]}
+        series={[{ name: "s", data: [1, m, 3, 4] }]}
+      />,
+    );
+    expect(sound(root)).toEqual([]);
+    expect(root.querySelector(".raster-line__dots")).not.toBeNull();
+  });
+
+  describe("No data label in a gap", () => {
+    const labelsOf = (root: Element) => [...root.querySelectorAll("text.raster-line__gap")];
+    const plotWidthOf = (root: Element) =>
+      Number(root.querySelector("line.raster-chart__axis")!.getAttribute("x2"));
+    const markerX = (el: Element) => markerCentre(el.getAttribute("d")!).x + at(el, "x", "x");
+    const markerY = (el: Element) => markerCentre(el.getAttribute("d")!).y + at(el, "y", "y");
+    const markerOf = (root: Element, name: RegExp) =>
+      drawnMarkers(root).find((m) => name.test(m.getAttribute("aria-label")!))!;
+    const line = (data: (number | null)[], name = "s") => ({ name, data });
+    const cats = (n: number) => Array.from({ length: n }, (_, i) => `c${i}`);
+
+    it("centres a small No data between the points before and after the gap", () => {
+      const root = serverRender(
+        <LineChart title="T" categories={FIVE} series={[line([1, 2, null, 4, 5])]} />,
+      );
+      const [label] = labelsOf(root);
+      expect(labelsOf(root)).toHaveLength(1);
+      expect(label.textContent).toBe("No data");
+      expect(label.getAttribute("aria-hidden")).toBe("true");
+      expect(label.getAttribute("text-anchor")).toBe("middle");
+      expect(label.getAttribute("class")).toContain("raster-chart__tick");
+      const [before, after] = [markerOf(root, /^b:/), markerOf(root, /^d:/)];
+      expect(at(label, "x", "x")).toBeCloseTo((markerX(before) + markerX(after)) / 2, 0);
+      // In the plot, clear of the axis labels below it.
+      expect(at(label, "y", "y")).toBeLessThan(
+        at(root.querySelector("line.raster-chart__axis")!, "y1", "y"),
+      );
+      expect(sound(root)).toEqual([]);
+      expect(insidePlot(root)).toEqual([]);
+    });
+
+    it("centres it over the missing categories at the start and the end", () => {
+      const root = serverRender(
+        <LineChart
+          title="T"
+          categories={cats(6)}
+          series={[line([null, null, 3, 4, null, null])]}
+        />,
+      );
+      const w = plotWidthOf(root);
+      const [first, last] = labelsOf(root);
+      expect(labelsOf(root)).toHaveLength(2);
+      // Categories 0 and 1 sit at 0 and w / 5; 4 and 5 at 4w / 5 and w.
+      expect(at(first, "x", "x")).toBeCloseTo(
+        at(root.querySelector("line.raster-chart__axis")!, "x1", "x") + w / 10,
+        0,
+      );
+      expect(at(last, "x", "x")).toBeCloseTo(
+        at(root.querySelector("line.raster-chart__axis")!, "x1", "x") + (9 * w) / 10,
+        0,
+      );
+    });
+
+    it("keeps a label for a single missing end category inside the plot", () => {
+      const root = serverRender(
+        <LineChart title="T" categories={cats(6)} series={[line([null, 2, 3, 4, 5, 6])]} />,
+      );
+      const [label] = labelsOf(root);
+      expect(label).toBeDefined();
+      const w = plotWidthOf(root);
+      const x = at(label, "x", "x") - at(root.querySelector("line.raster-chart__axis")!, "x1", "x");
+      expect(x - (7 * 7) / 2).toBeGreaterThanOrEqual(0);
+      expect(x + (7 * 7) / 2).toBeLessThanOrEqual(w / 5);
+    });
+
+    it("says it once when several series are missing the same place", () => {
+      const root = serverRender(
+        <LineChart
+          title="T"
+          categories={cats(6)}
+          series={[line([1, 2, null, null, 5, 6], "a"), line([2, 3, null, null, 6, 7], "b")]}
+        />,
+      );
+      expect(labelsOf(root)).toHaveLength(1);
+    });
+
+    it("keeps different gaps' labels apart", () => {
+      const root = serverRender(
+        <LineChart
+          title="T"
+          categories={cats(8)}
+          series={[line([1, 2, null, 4, 5, 6, 7, 8], "a"), line([2, 3, 4, 5, 6, null, 8, 9], "b")]}
+        />,
+      );
+      expect(labelsOf(root)).toHaveLength(2);
+    });
+
+    it("keeps clear of another series' line", () => {
+      const root = serverRender(
+        <LineChart
+          title="T"
+          categories={FIVE}
+          series={[line([50, 60, null, 40, 50], "a"), line([0, 0, 0, 0, 0], "b")]}
+        />,
+      );
+      const [label] = labelsOf(root);
+      const y = at(label, "y", "y");
+      const lineY = markerY(markerOf(root, /^b, c:/));
+      // The text sits above the baseline of the flat line, not on it.
+      expect(Math.abs(y - lineY)).toBeGreaterThan(12);
+    });
+
+    it("turns the label to read upwards when the gap is too narrow for the words", () => {
+      const root = serverRender(
+        <LineChart
+          title="T"
+          categories={cats(60)}
+          series={[line(Array.from({ length: 60 }, (_, i) => (i === 30 ? null : i)))]}
+        />,
+      );
+      const [label] = labelsOf(root);
+      expect(label.getAttribute("transform")).toMatch(/^rotate\(-90/);
+      expect(sound(root)).toEqual([]);
+    });
+
+    it("leaves the label out when there is no room at all", () => {
+      const root = serverRender(
+        <LineChart
+          title="T"
+          dense={false}
+          categories={cats(200)}
+          series={[line(Array.from({ length: 200 }, (_, i) => (i === 100 ? null : i)))]}
+        />,
+      );
+      expect(labelsOf(root)).toHaveLength(0);
+    });
+
+    it("draws none when every value is missing (one centred No data instead), or nothing is missing", () => {
+      const all = serverRender(
+        <LineChart title="T" categories={FIVE} series={[line([null, null, null, null, null])]} />,
+      );
+      expect(labelsOf(all)).toHaveLength(0);
+      const none = serverRender(
+        <LineChart title="T" categories={FIVE} series={[line([1, 2, 3, 4, 5])]} />,
+      );
+      expect(labelsOf(none)).toHaveLength(0);
+    });
+  });
+
+  it("reads No data for the values a short series lacks", () => {
+    const root = serverRender(
+      <LineChart
+        title="T"
+        categories={["a", "b", "c"]}
+        series={[
+          { name: "s", data: [1, 2, 3] },
+          { name: "t", data: [4] },
+        ]}
+      />,
+    );
+    expect(sound(root)).toEqual([]);
+    expect(tableRows(root)).toEqual([
+      ["a", "1", "4"],
+      ["b", "2", "No data"],
+      ["c", "3", "No data"],
+    ]);
+  });
+
+  it("stacks on a short series soundly", () => {
+    const root = serverRender(
+      <LineChart
+        title="T"
+        stacked
+        area
+        categories={["a", "b", "c"]}
+        series={[
+          { name: "s", data: [1] },
+          { name: "t", data: [4, 5, 6] },
+        ]}
+      />,
+    );
+    expect(sound(root)).toEqual([]);
+  });
+
+  it("draws nothing, soundly, when every value is missing", () => {
+    const root = serverRender(
+      <LineChart
+        title="T"
+        categories={["a", "b", "c"]}
+        series={[{ name: "s", data: [null, NaN, undefined] as (number | null)[] }]}
+      />,
+    );
+    expect(sound(root)).toEqual([]);
+    expect(drawnMarkers(root)).toHaveLength(0);
+  });
+
+  // Decision D3: values beyond the categories are ignored, with a development warning.
+  it("ignores values beyond the categories, and warns in development", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const root = serverRender(
+      <LineChart
+        title="T"
+        categories={["a", "b", "c"]}
+        series={[{ name: "s", data: [1, 2, 3, 4, 5] }]}
+      />,
+    );
+    expect(insidePlot(root)).toEqual([]);
+    expect(markNames(root)).toEqual(["a: 1, 1 of 3", "b: 2, 2 of 3", "c: 3, 3 of 3"]);
+    expect(summaryText(root)).toBe("Line chart, 3 points. a to c. Values from 1 to 3.");
+    expect(warn).toHaveBeenCalledWith(
+      '[raster] LineChart series "s" has 5 values for 3 categories: the extra 2 are ignored.',
+    );
+    warn.mockRestore();
+  });
+
+  it("says No data in the plot and the summary when every value is missing, or there are none", () => {
+    const all = serverRender(
+      <LineChart title="T" categories={["a", "b"]} series={[{ name: "s", data: [null, NaN] }]} />,
+    );
+    expect(all.querySelector(".raster-chart__no-data")?.textContent).toBe("No data");
+    expect(summaryText(all)).toBe("Line chart. No data.");
+    expect(tableRows(all)).toEqual([
+      ["a", "No data"],
+      ["b", "No data"],
+    ]);
+    const none = serverRender(<LineChart title="T" categories={[]} series={[]} />);
+    expect(none.querySelector(".raster-chart__no-data")?.textContent).toBe("No data");
+    expect(summaryText(none)).toBe("Line chart. No data.");
+  });
+
+  it("draws no reference lines when every value is missing", () => {
+    const root = serverRender(
+      <LineChart
+        title="T"
+        categories={["a", "b"]}
+        series={[{ name: "s", data: [null, NaN] }]}
+        referenceLines={[{ value: 5, label: "Target" }]}
+      />,
+    );
+    expect(root.querySelectorAll(".raster-chart__reference-line")).toHaveLength(0);
+    expect(root.textContent).not.toContain("Target");
+  });
+
+  it("draws no value axis, gridlines or ticks when every value is missing, keeping the category labels", () => {
+    const root = serverRender(
+      <LineChart
+        title="T"
+        grid="both"
+        yLabel="Visits"
+        categories={["a", "b"]}
+        series={[{ name: "s", data: [null, NaN] }]}
+      />,
+    );
+    expect(root.querySelectorAll(".raster-chart__grid")).toHaveLength(0);
+    const texts = [...root.querySelectorAll("text.raster-chart__tick")].map((t) => t.textContent);
+    expect(texts.sort()).toEqual(["No data", "a", "b"]);
+    expect(root.querySelectorAll(".raster-chart__no-data")).toHaveLength(1);
+    expect(markNames(root)).toEqual(["a: No data, 1 of 2", "b: No data, 2 of 2"]);
+    expect(sound(root)).toEqual([]);
+  });
+
+  it("reports a missing stop to onSelect, but not to onMarkClick (decision D1)", () => {
+    const onSelect = vi.fn();
+    const onMarkClick = vi.fn();
+    render(
+      <LineChart
+        title="T"
+        categories={["a", "b"]}
+        series={[{ name: "s", data: [1, null] }]}
+        onSelect={onSelect}
+        onMarkClick={onMarkClick}
+      />,
+    );
+    press(screen.getByRole("button", { name: /a: 1, 1 of 2$/ }), "ArrowRight");
+    press(document.activeElement!, "Enter");
+    expect(onSelect).toHaveBeenCalledWith({ series: 0, point: 1 });
+    expect(onMarkClick).not.toHaveBeenCalled();
+    press(document.activeElement!, "ArrowLeft");
+    press(document.activeElement!, "Enter");
+    expect(onMarkClick).toHaveBeenCalledTimes(1);
+    expect(onMarkClick.mock.calls[0][0].value).toBe(1);
+  });
+
+  it("draws a missing first or last value as a line that starts late or ends early", () => {
+    const root = serverRender(
+      <LineChart
+        title="T"
+        categories={FIVE}
+        series={[{ name: "s", data: [null, 2, 3, 4, NaN] }]}
+      />,
+    );
+    expect(d(root).match(/M/g)).toHaveLength(1);
+    expect(pathPoints(d(root))).toHaveLength(3);
+    expect(sound(root)).toEqual([]);
+  });
+
+  it("keeps the dense slider's stop on a missing value, named No data", () => {
+    const root = serverRender(
+      <LineChart
+        title="T"
+        dense
+        categories={["a", "b", "c"]}
+        series={[{ name: "s", data: [1, null, 3] }]}
+      />,
+    );
+    expect(root.querySelector("input[type=range]")?.getAttribute("max")).toBe("2");
+  });
+
+  // Paths are strings, so React doesn't warn of NaN in them (BarChart's numbers it does).
+  it("renders NaN in the browser with no React warning", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      render(
+        <LineChart
+          title="T"
+          categories={["a", "b", "c"]}
+          series={[{ name: "s", data: [1, NaN, 3] }]}
+        />,
+      );
+      expect(error).not.toHaveBeenCalled();
+    } finally {
+      error.mockRestore();
+    }
+  });
+
+  it("accepts null in series data in the types", () => {
+    const s: LineSeries = { name: "s", data: [1, null, 3] };
+    expect(s.data).toHaveLength(3);
+  });
+});
+
+describe("LineChart smooth curves (#230)", () => {
+  // The line and its area use the same monotone curve, whichever run they are.
+  it("draws a smooth line curved, along the top edge of its area", () => {
+    const root = serverRender(
+      <LineChart
+        title="S"
+        categories={CATEGORIES}
+        series={[{ name: "s", data: [10, 80, 15, 90, 20] }]}
+        curve="smooth"
+        area
+      />,
+    );
+    const line = root.querySelector(".raster-line__line")!.getAttribute("d")!;
+    const area = root.querySelector(".raster-line__area")!.getAttribute("d")!;
+    expect(area.startsWith(line)).toBe(true);
+    // A control point off the straight line between its segment's ends.
+    const [, c1y, , , , y1] = line
+      .split(/C/)[2]
+      .match(/-?[\d.]+/g)!
+      .map(Number);
+    const y0 = pathPoints(line.split(/C/).slice(0, 2).join("C")).at(-1)!.y;
+    expect(Math.abs(c1y - (y0 + (y1 - y0) / 3))).toBeGreaterThan(0.5);
+  });
+
+  it("draws every run with the same curve for the same data", () => {
+    // Two runs of identical data, split by a missing value: the same shape, shifted.
+    const root = serverRender(
+      <LineChart
+        title="S"
+        categories={["a", "b", "c", "d", "e", "f", "g"]}
+        series={[{ name: "s", data: [1, 5, 2, null, 1, 5, 2] }]}
+        curve="smooth"
+        area
+      />,
+    );
+    const line = root.querySelector(".raster-line__line")!.getAttribute("d")!;
+    const [first, second] = line.split(/M/).filter(Boolean);
+    const dx = (m: string) => m.match(/-?[\d.]+/g)!.map(Number);
+    const [a, b] = [dx(first), dx(second)];
+    expect(b).toHaveLength(a.length);
+    const shift = b[0] - a[0];
+    b.forEach((v, i) => expect(i % 2 ? v : v - shift).toBeCloseTo(a[i], 6));
+    // Each run's area starts with its own line.
+    const area = root.querySelector(".raster-line__area")!.getAttribute("d")!;
+    expect(area).toContain(`M ${first.trim()}`);
+    expect(area).toContain(`M ${second.trim()}`);
+  });
+
+  it("draws a smooth line in full: its draw-in dash is at least as long as the curve", () => {
+    const root = serverRender(
+      <LineChart
+        title="S"
+        categories={["a", "b", "c", "d", "e", "f", "g"]}
+        series={[{ name: "s", data: [10, 80, 15, 90, 20, 85, 12] }]}
+        curve="smooth"
+      />,
+    );
+    const line = root.querySelector<SVGPathElement>(".raster-line__line")!;
+    const pts = pathPoints(line.getAttribute("d")!).filter((_, i) => i % 3 === 0);
+    // The curve is longer than the straight line through its points.
+    const straight = pts.reduce(
+      (l, p, i) => (i ? l + Math.hypot(p.x - pts[i - 1].x, p.y - pts[i - 1].y) : l),
+      0,
+    );
+    const dash = Number(line.style.strokeDasharray);
+    expect(dash).toBeGreaterThan(straight * 1.05);
+  });
+
+  it("keeps a smooth curve inside the plot", () => {
+    const root = serverRender(
+      <LineChart
+        title="S"
+        categories={["a", "b", "c", "d"]}
+        series={[{ name: "s", data: VALUES.plateau.values }]}
+        curve="smooth"
+        area
+      />,
+    );
+    expect(insidePlot(root)).toEqual([]);
+  });
+});
+
+const groupNames = (root: Element) =>
+  [...root.querySelectorAll("g[role=group]")].map((g) => g.getAttribute("aria-label"));
+
+describe("LineChart series group names", () => {
+  it("count the points drawn, while mark places count every stop", () => {
+    const root = serverRender(
+      <LineChart
+        title="T"
+        categories={["a", "b", "c"]}
+        series={[
+          { name: "s", data: [1, null, 3] },
+          { name: "t", data: [1, 2, 3] },
+        ]}
+      />,
+    );
+    expect(groupNames(root)).toEqual(["s, 2 points", "t, 3 points"]);
+    expect(markNames(root)[1]).toBe("s, b: No data, 2 of 3");
+  });
+});
+
+describe("LineChart duplicate series names (#227)", () => {
+  it("draws both series, with no duplicate-key warning", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const { container } = render(
+        <LineChart title="D" categories={SAME.categories} series={SAME.series as LineSeries[]} />,
+      );
+      expect(container.querySelectorAll("g[role=group]")).toHaveLength(2);
+      expect(tableText(openTable())[0]).toEqual(["Period", "Sales", "Sales"]);
+      expect(error).not.toHaveBeenCalled();
+    } finally {
+      error.mockRestore();
+    }
+  });
+});
+
+describe("LineChart single series names (#175)", () => {
+  it("leaves the series out of a mark's name when there is one series, and keeps it for two", () => {
+    const one = serverRender(
+      <LineChart title="T" categories={["a", "b"]} series={[{ name: "Sales", data: [1, 2] }]} />,
+    );
+    expect(markNames(one)).toEqual(["a: 1, 1 of 2", "b: 2, 2 of 2"]);
+    const two = serverRender(
+      <LineChart
+        title="T"
+        categories={["a"]}
+        series={[
+          { name: "Sales", data: [1] },
+          { name: "Costs", data: [2] },
+        ]}
+      />,
+    );
+    expect(markNames(two)).toEqual(["Sales, a: 1, 1 of 1", "Costs, a: 2, 1 of 1"]);
+  });
+
+  it("passes no series to a custom mark label for one series", () => {
+    const mark = vi.fn(() => "m");
+    serverRender(
+      <LineChart
+        title="T"
+        categories={["a"]}
+        series={[{ name: "Sales", data: [1] }]}
+        labels={{ mark }}
+      />,
+    );
+    expect(mark).toHaveBeenCalled();
+    expect(mark.mock.calls[0]).toEqual([
+      expect.objectContaining({ series: undefined }),
+      expect.anything(),
+    ]);
   });
 });

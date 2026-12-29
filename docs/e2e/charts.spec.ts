@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { LineChart, RadarChart } from "@eekodigital/raster";
 import type { LineStyle } from "@eekodigital/raster";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -14,10 +14,19 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 const figure = (page: Page, name: string) => page.getByRole("figure", { name });
 
+/**
+ * Resolves once the island `chart` is in has hydrated. Until then its markup is there, and can be
+ * focused, but no key or pointer handler is attached: a key pressed straight after `goto` is lost
+ * whenever the page's script is slower than the test, as it is when the tests run in parallel.
+ */
+const hydrated = (chart: Locator) =>
+  chart.locator("xpath=ancestor::astro-island[not(@ssr)]").waitFor({ state: "attached" });
+
 test.describe("keyboard", () => {
   test("LineChart: one tab stop, arrows, selection and Escape", async ({ page }) => {
     await page.goto("/components/line-chart");
     const chart = figure(page, "Results trend (select a point)");
+    await hydrated(chart);
     const first = chart.getByRole("button", { name: "Pass, Jan: 0, 1 of 6" });
     await first.focus();
     await page.keyboard.press("ArrowRight");
@@ -44,6 +53,7 @@ test.describe("keyboard", () => {
   test("LineChart dense mode: one slider, arrows, pointer, selection", async ({ page }) => {
     await page.goto("/components/line-chart");
     const chart = figure(page, "Daily traffic, 2025–2026");
+    await hydrated(chart);
     const slider = chart.getByRole("slider", { name: "Views" });
     await expect(chart.locator('input, [tabindex="0"]')).toHaveCount(1);
 
@@ -86,6 +96,7 @@ test.describe("keyboard", () => {
     await page.goto("/components/bar-chart");
     const chart = figure(page, "Issues fixed this week");
     await chart.scrollIntoViewIfNeeded();
+    await hydrated(chart);
     // The dashed line crosses Thursday's bar (45, over the goal of 40). The
     // line ignores the pointer, so point at the crossing rather than hover it.
     const bar = (await chart.getByRole("img", { name: /^Thu/ }).boundingBox())!;
@@ -98,6 +109,7 @@ test.describe("keyboard", () => {
   test("BarChart: stacked bars are navigable and select a category", async ({ page }) => {
     await page.goto("/components/bar-chart");
     const chart = figure(page, "Sales by region (select a bar)");
+    await hydrated(chart);
     await chart.getByRole("button", { name: "North, Q1: 12, 1 of 3" }).focus();
     await page.keyboard.press("ArrowUp");
     const southQ1 = chart.getByRole("button", { name: "South, Q1: 8, 1 of 3" });
@@ -114,6 +126,7 @@ test.describe("keyboard", () => {
   test("GeoChart: regions are reachable by arrow keys, markers by ArrowDown", async ({ page }) => {
     await page.goto("/components/geo-chart");
     const map = figure(page, "Office locations");
+    await hydrated(map);
     await map.locator('.raster-geo__region[tabindex="0"]').focus();
     const start = await page.evaluate(() => document.activeElement?.getAttribute("aria-label"));
     await page.keyboard.press("ArrowRight");
@@ -247,12 +260,17 @@ test.describe("wrapping other charts", () => {
 test.describe("export", () => {
   test("/export downloads the chart a ref points at", async ({ page }) => {
     await page.goto("/guides/exporting");
+    await hydrated(figure(page, "Visitors this week"));
     const download = page.waitForEvent("download");
     await page.getByRole("button", { name: "Download SVG", exact: true }).click();
     const file = await download;
     expect(file.suggestedFilename()).toBe("visitors.svg");
     const svg = await (await file.createReadStream()).toArray();
-    expect(Buffer.concat(svg).toString()).toMatch(/^<svg[^>]*aria-roledescription="chart"/);
+    const text = Buffer.concat(svg).toString();
+    expect(text).toMatch(/^<svg/);
+    expect(text).toContain('aria-roledescription="chart"');
+    // The title and every legend entry travel with the chart (#193).
+    expect(text).toMatch(/<text[^>]*>Visitors this week<\/text>/);
   });
 });
 
@@ -369,6 +387,112 @@ test.describe("forced colours: bars", () => {
     expect(await style('.raster-legend__swatch[data-series="2"] line', "stroke-dasharray")).toBe(
       bar2,
     );
+  });
+});
+
+/** Parses `rgb(r, g, b)` or `rgba(...)` into 0..255 channels. */
+const rgb = (css: string) =>
+  css
+    .match(/[\d.]+/g)!
+    .slice(0, 3)
+    .map(Number);
+const lum = (css: string) => {
+  const [r, g, b] = rgb(css).map((v) => {
+    const c = v / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const ratio = (a: string, b: string) => {
+  const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+};
+
+test.describe("separators between touching segments (#220)", () => {
+  for (const scheme of ["light", "dark"] as const) {
+    test(`${scheme}: stacked bars are separated by the surface colour, 3:1 against each bar`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.goto("/components/bar-chart");
+      await page.waitForLoadState("networkidle");
+      const bars = figure(page, "Sales by region (select a bar)").locator(
+        ".raster-bar__bar--stacked",
+      );
+      expect(await bars.count()).toBeGreaterThan(1);
+      const surface = await page.evaluate(() => {
+        const probe = document.createElement("span");
+        probe.style.color = "var(--raster-surface, light-dark(#ffffff, #121212))";
+        document.body.append(probe);
+        const c = getComputedStyle(probe).color;
+        probe.remove();
+        return c;
+      });
+      const styles = await bars.evaluateAll((els) =>
+        els.map((el) => {
+          const cs = getComputedStyle(el);
+          return { stroke: cs.stroke, width: cs.strokeWidth, order: cs.paintOrder, fill: cs.fill };
+        }),
+      );
+      for (const bar of styles) {
+        expect(bar.stroke).toBe(surface);
+        expect(bar.width).toBe("2px");
+        expect(bar.order).toMatch(/^stroke/);
+        expect(ratio(bar.stroke, bar.fill)).toBeGreaterThanOrEqual(3);
+      }
+    });
+
+    test(`${scheme}: donut segments leave a gap, and the surface reaches 3:1 against each`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+      await page.goto("/components/donut-chart");
+      await page.waitForLoadState("networkidle");
+      const chart = page.locator(".raster-donut").first();
+      const segments = await chart.locator(".raster-donut__segment").evaluateAll((els) =>
+        els.map((el) => {
+          const path = el as SVGPathElement;
+          const len = path.getTotalLength();
+          const [a, z] = [path.getPointAtLength(0), path.getPointAtLength(len)];
+          return { a: [a.x, a.y], z: [z.x, z.y], fill: getComputedStyle(el).stroke };
+        }),
+      );
+      expect(segments.length).toBeGreaterThan(1);
+      segments.forEach((seg, i) => {
+        const next = segments[(i + 1) % segments.length];
+        // The end of this segment and the start of the next are apart, not touching.
+        expect(Math.hypot(seg.z[0] - next.a[0], seg.z[1] - next.a[1])).toBeGreaterThan(1);
+      });
+    });
+  }
+
+  test("forced colours: stacked bars are separated by Canvas, the series after the first outlined", async ({
+    page,
+  }) => {
+    await page.emulateMedia({ forcedColors: "active", colorScheme: "light" });
+    await page.goto("/components/bar-chart");
+    await page.waitForLoadState("networkidle");
+    const chart = figure(page, "Sales by region (select a bar)");
+    const stroke = (selector: string) =>
+      chart
+        .locator(selector)
+        .first()
+        .evaluate((el) => {
+          const cs = getComputedStyle(el);
+          return { stroke: cs.stroke, order: cs.paintOrder };
+        });
+    const canvas = await page.evaluate(() => {
+      const probe = document.createElement("span");
+      probe.style.color = "Canvas";
+      document.body.append(probe);
+      const c = getComputedStyle(probe).color;
+      probe.remove();
+      return c;
+    });
+    expect((await stroke('[data-series="1"] > .raster-bar__bar')).stroke).toBe(canvas);
+    const outlined = await stroke('[data-series="2"] > .raster-bar__bar');
+    expect(outlined.stroke).not.toBe(canvas);
+    expect(outlined.order).toBe("normal");
   });
 });
 
@@ -552,4 +676,38 @@ test.describe("line styles", () => {
       }
     });
   }
+});
+
+test.describe("tooltip", () => {
+  test("stays inside the chart, and meets WCAG 1.4.13 when hovered (#191)", async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.goto("/components/line-chart");
+    const chart = figure(page, "Results trend by status");
+    const plot = chart.locator("[data-chart-container]");
+    await hydrated(chart);
+    const tip = chart.locator(".raster-tooltip");
+    await plot.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(1200); // let the draw-in finish
+
+    const points = chart.locator(".raster-line__point");
+    for (const i of [0, (await points.count()) - 1]) {
+      await points.nth(i).hover({ force: true });
+      await expect(tip).toHaveAttribute("data-visible", "true");
+      const box = (await plot.boundingBox())!;
+      const t = (await tip.boundingBox())!;
+      expect(t.x).toBeGreaterThanOrEqual(box.x - 1);
+      expect(t.x + t.width).toBeLessThanOrEqual(box.x + box.width + 1);
+      expect(t.y).toBeGreaterThanOrEqual(box.y - 1);
+    }
+
+    // Hoverable: the pointer can travel from the mark onto the tooltip.
+    const t = (await tip.boundingBox())!;
+    await page.mouse.move(t.x + t.width / 2, t.y + t.height / 2);
+    await page.waitForTimeout(400);
+    await expect(tip).toHaveAttribute("data-visible", "true");
+
+    // Dismissible: Escape closes a tooltip opened by hover alone.
+    await page.keyboard.press("Escape");
+    await expect(tip).not.toHaveAttribute("data-visible");
+  });
 });

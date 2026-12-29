@@ -197,6 +197,50 @@ export type AxisTick = { x: number; text: string; anchor: "start" | "middle" | "
 /** Estimated px per character of the 0.75rem tick font. */
 export const TICK_CHAR = 7;
 
+/** `words` on at most `count` lines, in order, the longest line as short as it can be. */
+function wrapWords(words: string[], count: number): string[] {
+  for (let limit = Math.max(...words.map((w) => w.length)); ; limit++) {
+    const lines: string[] = [];
+    for (const word of words) {
+      const last = lines.length - 1;
+      if (last >= 0 && lines[last].length + 1 + word.length <= limit) lines[last] += ` ${word}`;
+      else lines.push(word);
+    }
+    if (lines.length <= count) return lines;
+  }
+}
+
+/** Line height of wrapped text in the plot, in em. */
+export const LINE_HEIGHT = 1.2;
+
+/**
+ * `text` wrapped and sized to sit in the middle of a circle of `radius` px, so that it stays
+ * inside it: at the tick font's 12px on as few lines as fit, else at 11px, else at 10px. Widths
+ * are estimated, as for tick labels. When nothing fits at 10px it is given at 10px on the lines
+ * that reach least far, and runs over: any smaller would not be readable.
+ */
+export function fitInCircle(text: string, radius: number): { lines: string[]; fontSize: number } {
+  const words = text.split(" ");
+  let best: { lines: string[]; fontSize: number; reach: number } | undefined;
+  for (const fontSize of [12, 11, 10]) {
+    for (let count = 1; count <= words.length; count++) {
+      const lines = wrapWords(words, count);
+      // The corner of a line's box that is farthest from the middle of the block.
+      const reach = Math.max(
+        ...lines.map((line, i) =>
+          Math.hypot(
+            (line.length * TICK_CHAR * fontSize) / 24,
+            (Math.abs(i - (lines.length - 1) / 2) * LINE_HEIGHT + 0.5) * fontSize,
+          ),
+        ),
+      );
+      if (reach <= radius) return { lines, fontSize };
+      if (!best || reach < best.reach) best = { lines, fontSize, reach };
+    }
+  }
+  return { lines: best!.lines, fontSize: best!.fontSize };
+}
+
 /** Room for a rotated value-axis title, left of the tick labels. */
 const AXIS_TITLE_ROOM = 18;
 
@@ -329,35 +373,48 @@ export function pieAngles(values: number[]): { start: number; end: number }[] {
   return angles;
 }
 
+type XY = { x: number; y: number };
+
 /** Straight-line SVG path through `points` (just a move for one point). */
 export function polylinePath(points: { x: number; y: number }[]): string {
   return `M ${points.map((p) => `${p.x} ${p.y}`).join(" L ")}`;
 }
 
 /**
- * Generate a smooth SVG path using Catmull-Rom interpolation.
- * Converts a set of points into cubic bezier curves for smooth lines.
- * Tension controls curvature (0 = straight lines, 1 = full catmull-rom).
+ * Smooth SVG path through `points`: a monotone cubic curve in x (Fritsch and
+ * Carlson), so between two neighbouring points it never rises above the higher
+ * or falls below the lower. Peaks and troughs sit on real data. Points run in
+ * order along x, either way. One point is a move, two a straight line.
  */
-export function catmullRomPath(points: { x: number; y: number }[], tension = 0.5): string {
-  if (points.length < 3) return polylinePath(points);
-
-  const parts: string[] = [`M ${points[0].x} ${points[0].y}`];
-
-  for (let i = 0; i < points.length - 1; i++) {
-    const p0 = points[Math.max(i - 1, 0)];
-    const p1 = points[i];
-    const p2 = points[i + 1];
-    const p3 = points[Math.min(i + 2, points.length - 1)];
-
-    const cp1x = p1.x + ((p2.x - p0.x) * tension) / 3;
-    const cp1y = p1.y + ((p2.y - p0.y) * tension) / 3;
-    const cp2x = p2.x - ((p3.x - p1.x) * tension) / 3;
-    const cp2y = p2.y - ((p3.y - p1.y) * tension) / 3;
-
-    parts.push(`C ${cp1x} ${cp1y}, ${cp2x} ${cp2y}, ${p2.x} ${p2.y}`);
+export function monotonePath(points: XY[]): string {
+  const n = points.length;
+  if (n < 3) return polylinePath(points);
+  const dx = points.slice(1).map((p, i) => p.x - points[i].x);
+  // Slope of each segment (0 where two points share an x, or it isn't finite).
+  const s = dx.map((d, i) => {
+    const m = (points[i + 1].y - points[i].y) / d;
+    return Number.isFinite(m) ? m : 0;
+  });
+  // Slope of the curve at each point: the mean of its two segments' slopes, or 0
+  // where they differ in sign (a peak or trough), and the end segments' own at the ends.
+  const t = points.map((_, i) =>
+    !i ? s[0] : i === n - 1 ? s[n - 2] : s[i - 1] * s[i] > 0 ? (s[i - 1] + s[i]) / 2 : 0,
+  );
+  // Keep each segment's two end slopes within 3 times its own, which keeps it monotone. The
+  // slopes are scaled in place, so a point has one slope for both of its segments (no kink).
+  for (let i = 0; i < n - 1; i++) {
+    const r = s[i] ? Math.hypot(t[i], t[i + 1]) / Math.abs(s[i]) : 0;
+    if (r > 3) {
+      t[i] *= 3 / r;
+      t[i + 1] *= 3 / r;
+    }
   }
-
+  const parts = [`M ${points[0].x} ${points[0].y}`];
+  for (let i = 0; i < n - 1; i++) {
+    const h = dx[i] / 3;
+    const [p, q] = [points[i], points[i + 1]];
+    parts.push(`C ${p.x + h} ${p.y + t[i] * h}, ${q.x - h} ${q.y - t[i + 1] * h}, ${q.x} ${q.y}`);
+  }
   return parts.join(" ");
 }
 
@@ -397,8 +454,6 @@ export function markerPath(index: number, x: number, y: number, r: number): stri
   }
   return `${d}Z`;
 }
-
-type XY = { x: number; y: number };
 
 /**
  * Downsamples a line for drawing (M4): keeps the first, lowest, highest and

@@ -10,7 +10,14 @@ export default defineConfig({
     baseURL: "http://localhost:4322",
     trace: "on-first-retry",
   },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  // Raster supports and tests the current stable Chromium, WebKit and Firefox (#228).
+  // The pull request tier runs chromium only (`pnpm test:e2e`); the full tier runs all
+  // three (`pnpm test:e2e:full`, and the "Other browsers" job on pull requests into main).
+  projects: [
+    { name: "chromium", use: { ...devices["Desktop Chrome"] } },
+    { name: "webkit", use: { ...devices["Desktop Safari"] } },
+    { name: "firefox", use: { ...devices["Desktop Firefox"] } },
+  ],
   webServer: {
     // --ignore-lock keeps the server in the foreground: when Astro detects an
     // AI agent it otherwise starts it in the background and exits at once,

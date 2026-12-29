@@ -18,8 +18,11 @@ Different sizes, colours, and format functions.
 
 ## Accessibility
 
-- `role="meter"` with `aria-valuemin`, `aria-valuemax`, `aria-valuenow` and `aria-valuetext` from `format`.
-- Named by the visible `title` through `aria-labelledby`, so what you see is what is announced.
+- `role="meter"` with `aria-valuemin`, `aria-valuemax`, `aria-valuenow` and `aria-valuetext`. `aria-valuetext` says the value against the scale: "60 of 100", or "45 on a scale of 20 to 100" when `min` isn't 0 (`labels.gaugeValue`; `formatValue` formats the numbers). The visible text is the value alone ("60"); the fill shows the scale.
+- A finite value outside `min` to `max` is drawn pinned at the end. `aria-valuenow` is held to the scale, and the real value is in `aria-valuetext` ("120 of 100") and the visible text ("120").
+- With no value (`null`, `NaN`, `±Infinity`) the gauge is not a meter, because a meter must have a value. It is an image named "Title: No data" (`labels.noData`), with "No data" shown and an empty track. Show your own loading or error state until the value has arrived, rather than a gauge with no value.
+- A `min` that is not below `max` is an author error, not missing data. The gauge is not a meter (no valid scale), draws an empty track, and keeps the real value: it is an image named "Title: 60", with "60" shown. Development builds warn, and also when the value is outside `min` to `max`.
+- Named by the visible `title` through `aria-labelledby`, so what you see is what is announced. The title sits below the ring at full width and wraps to as many lines as it needs, so it is never truncated; only the value is inside the ring.
 - The fill transition stops under `prefers-reduced-motion`.
 
 See the <a href="/guides/accessibility/">Accessibility guide</a> for the shared structure, the `labels` prop and screen-reader testing.
@@ -72,7 +75,9 @@ See the <a href="/guides/accessibility/">Accessibility guide</a> for the shared 
       <td>
         <code>string</code>
       </td>
-      <td>Required. Visible title and accessible name.</td>
+      <td>
+        Required. Visible title, shown below the ring and wrapped in full, and the accessible name.
+      </td>
     </tr>
     <tr>
       <td>
@@ -82,7 +87,11 @@ See the <a href="/guides/accessibility/">Accessibility guide</a> for the shared 
         <code>ChartLabelOverrides</code>
       </td>
       <td>
-        <code>locale</code> for the default number format, as on the other charts.
+        <code>locale</code> for the default number format, <code>noData</code> and{" "}
+        <code>gaugeValue</code> (
+        <code>(&#123; value, min, max, fromZero &#125;, n) =&gt; "60 of 100"</code>, or "45 on a
+        scale of 20 to 100" when <code>min</code> isn't 0), which words <code>aria-valuetext</code>{" "}
+        (the visible text is the formatted value alone).
       </td>
     </tr>
     <tr>
@@ -107,7 +116,10 @@ See the <a href="/guides/accessibility/">Accessibility guide</a> for the shared 
       <td>
         <code>number</code>
       </td>
-      <td>Fixed diameter in px. Omit to fill the container's width (square).</td>
+      <td>
+        The ring's fixed diameter in px; the title sits below it, so the gauge is taller. Omit to
+        fill the container's width.
+      </td>
     </tr>
     <tr>
       <td>

@@ -137,6 +137,7 @@
 .raster-chart__axis {
   stroke: var(--raster-axis, currentColor);
   stroke-width: 1;
+  shape-rendering: crispEdges;
 }
 
 .raster-chart__grid {
@@ -145,10 +146,14 @@
   stroke-dasharray: 2 4;
 }
 
-/* Where the value axis crosses 0, that gridline is a solid baseline. */
+/* Where the value axis crosses 0, that gridline is a solid baseline. It snaps to whole device
+   pixels: a 1px line centred between two pixels (its position depends on the data and the
+   container's width) is drawn as two blurred pixels at partial strength, lighter than the same
+   line in the other orientation. */
 .raster-chart__grid--zero {
   stroke: var(--raster-axis, currentColor);
   stroke-dasharray: none;
+  shape-rendering: crispEdges;
 }
 
 /* Reference lines (targets, thresholds): dashed, and longer dashes than the
@@ -236,19 +241,49 @@
 .raster-tooltip {
   position: absolute;
   pointer-events: none;
+  /* Wraps rather than running past the chart: the padding is part of the width. */
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(20rem, 100%);
+  overflow-wrap: anywhere;
   padding: 0.25rem 0.5rem;
   background: var(--raster-tooltip-bg, light-dark(#1f1f1f, #f5f5f5));
   color: var(--raster-tooltip-text, light-dark(#ffffff, #121212));
   font-size: 0.75rem;
   border-radius: 0.25rem;
-  white-space: nowrap;
   z-index: 10;
   opacity: 0;
   transition: opacity 0.15s ease;
 }
 
+/* Hoverable (WCAG 1.4.13): the pointer can move onto it to read it. */
 .raster-tooltip[data-visible] {
+  pointer-events: auto;
   opacity: 1;
+}
+
+/* A bar's tooltip owns the gap between the two (14px above or below the bar, 8px beside it), so
+   the pointer crosses to it without another bar's tooltip taking its place. */
+.raster-tooltip[data-gap]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.raster-tooltip[data-gap="top"]::before {
+  top: -14px;
+}
+
+.raster-tooltip[data-gap="bottom"]::before {
+  bottom: -14px;
+}
+
+.raster-tooltip[data-gap="left"]::before {
+  left: -8px;
+}
+
+.raster-tooltip[data-gap="right"]::before {
+  right: -8px;
 }
 
 /* ── LineChart ──────────────────────────────────────────────────────────── */
@@ -397,6 +432,45 @@
   opacity: 0.3;
 }
 
+/* A missing value. Nothing is drawn for it, but the keyboard stops here and it
+   is named "No data". A bar's is a text label; a line's or radar's is a guide
+   along its category or axis, which shows only on focus. It is transparent to the
+   pointer: it is drawn in a later series' group, over the earlier series' points,
+   and must not take their hover or click. The plot's own "No data" label tells a
+   pointer user where the gap is. */
+.raster-missing {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 12px;
+  pointer-events: none;
+}
+
+.raster-missing:focus,
+.raster-bar__missing:focus {
+  outline: none;
+}
+
+.raster-missing:focus-visible {
+  stroke: var(--raster-focus, currentColor);
+  stroke-width: 2px;
+  stroke-dasharray: 3 3;
+}
+
+.raster-bar__missing:focus-visible {
+  outline: 2px solid var(--raster-focus, currentColor);
+  outline-offset: 2px;
+}
+
+.raster-bar__missing[data-selected] {
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+.raster-missing[data-dimmed],
+.raster-bar__missing[data-dimmed] {
+  opacity: 0.3;
+}
+
 /* ── BarChart ───────────────────────────────────────────────────────────── */
 
 @keyframes raster-bar-grow-up {
@@ -418,7 +492,9 @@
 }
 
 .raster-bar__bar {
-  transition: opacity 0.15s ease;
+  transition:
+    opacity 0.15s ease,
+    filter 0.15s ease;
   transform-box: fill-box;
   transform-origin: bottom;
   animation: raster-bar-grow-up 0.4s ease both;
@@ -429,8 +505,20 @@
   animation-name: raster-bar-grow-right;
 }
 
+/* Negative bars grow from the zero line: their top (or right) edge. */
+.raster-bar__bar--negative {
+  transform-origin: top;
+}
+
+.raster-bar__bar--horizontal.raster-bar__bar--negative {
+  transform-origin: right;
+}
+
+/* Hovering outlines a mark in the text colour, rather than fading it: a faded mark falls
+   below 3:1 against the surface (WCAG 1.4.11). */
 .raster-bar__bar:hover {
-  opacity: 0.8;
+  filter: drop-shadow(0 0 1px var(--raster-text, currentColor))
+    drop-shadow(0 0 1px var(--raster-text, currentColor));
 }
 
 .raster-bar__bar:focus {
@@ -442,9 +530,19 @@
   outline-offset: 1px;
 }
 
+/* Stacked bars touch: a 2px surface-coloured stroke, painted under the fill, leaves a 1px
+   separator on each bar's outside. Every palette colour reaches 3:1 against the surface, so
+   against both neighbours (WCAG 1.4.11). */
+.raster-bar__bar--stacked {
+  stroke: var(--raster-surface, light-dark(#ffffff, #121212));
+  stroke-width: 2px;
+  paint-order: stroke;
+}
+
 .raster-bar__bar[data-selected] {
   stroke: var(--raster-selected, currentColor);
   stroke-width: 2px;
+  paint-order: normal;
 }
 
 .raster-bar__bar[data-dimmed] {
@@ -466,11 +564,13 @@
   animation: raster-donut-draw var(--donut-duration, 0.3s) linear var(--donut-delay, 0s) forwards;
   transition:
     opacity 0.15s ease,
-    stroke-width 0.15s ease;
+    stroke-width 0.15s ease,
+    filter 0.15s ease;
 }
 
 .raster-donut__segment:hover {
-  opacity: 0.8;
+  filter: drop-shadow(0 0 1px var(--raster-text, currentColor))
+    drop-shadow(0 0 1px var(--raster-text, currentColor));
 }
 
 .raster-donut__segment:focus {
@@ -498,6 +598,12 @@
   text-align: center;
   font-size: 0.875rem;
   color: var(--raster-text, currentColor);
+}
+
+/* The chart's own text when nothing is drawn ("No data"), under the author's centre content. */
+.raster-donut__state {
+  font-size: 0.75rem;
+  color: var(--raster-text-subtle, var(--raster-text, currentColor));
 }
 
 /* ── ScatterChart ───────────────────────────────────────────────────────── */
@@ -550,15 +656,20 @@
 
 /* ── Gauge ──────────────────────────────────────────────────────────────── */
 
-/* Fills its container as a square unless given a fixed size. */
+/* The ring fills the container's width as a square unless given a fixed size; the title sits below it. */
 .raster-gauge {
   position: relative;
   width: 100%;
-  aspect-ratio: 1;
 }
 
 .raster-gauge__svg {
   display: block;
+  aspect-ratio: 1;
+  overflow: visible;
+}
+
+/* Text that can't fit at the smallest readable size overflows the box rather than being clipped. */
+.raster-gauge__svg foreignObject {
   overflow: visible;
 }
 
@@ -582,14 +693,21 @@
 }
 
 .raster-gauge__value {
-  font-size: 1.5rem;
+  max-width: 100%;
+  white-space: nowrap;
+  /* The component sets a size from the ring's inner radius; a font-size rule of yours wins. */
+  font-size: var(--gauge-value-size, 1.5rem);
   font-weight: 700;
   color: var(--raster-text, currentColor);
   line-height: 1;
 }
 
+/* The title is never clamped or truncated: it wraps as many lines as it needs. */
 .raster-gauge__label {
-  font-size: 0.75rem;
+  margin-top: 0.25rem;
+  overflow-wrap: anywhere;
+  text-align: center;
+  font-size: var(--gauge-label-size, 0.75rem);
   color: var(--raster-text-subtle, var(--raster-text, currentColor));
 }
 
@@ -650,20 +768,21 @@
 .raster-geo__region {
   stroke: var(--raster-surface, light-dark(#ffffff, #121212));
   stroke-width: 0.5;
-  transition: fill-opacity 0.15s ease;
+  transition: filter 0.15s ease;
   cursor: default;
 }
 
 .raster-geo__marker {
   stroke: var(--raster-surface, light-dark(#ffffff, #121212));
   stroke-width: 1;
-  transition: fill-opacity 0.15s ease;
+  transition: filter 0.15s ease;
   cursor: default;
 }
 
 .raster-geo__region:hover,
 .raster-geo__marker:hover {
-  fill-opacity: 0.8;
+  filter: drop-shadow(0 0 1px var(--raster-text, currentColor))
+    drop-shadow(0 0 1px var(--raster-text, currentColor));
 }
 
 .raster-geo__region:focus,
@@ -800,11 +919,17 @@
     fill: GrayText;
   }
 
+  /* A stacked bar's separator is Canvas. */
+  .raster-bar__bar--stacked {
+    stroke: Canvas;
+  }
+
   /* Bars 2–8: outlined, dashed like their legend line. */
   [data-series]:not([data-series="1"]) > .raster-bar__bar {
     fill: Canvas;
     stroke: CanvasText;
     stroke-width: 2px;
+    paint-order: normal;
   }
 
   .raster-donut__segment[data-series="2"],
@@ -952,6 +1077,7 @@
 
   /* Focus and selection */
   .raster-line__point:focus-visible,
+  .raster-missing:focus-visible,
   .raster-line__ring,
   .raster-scatter__point:focus-visible,
   .raster-radar__point:focus-visible,
@@ -974,6 +1100,7 @@
   }
 
   .raster-bar__bar:focus-visible,
+  .raster-bar__missing:focus-visible,
   .raster-donut__segment:focus-visible,
   .raster-line__point:focus-visible,
   .raster-scatter__point:focus-visible,

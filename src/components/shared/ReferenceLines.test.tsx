@@ -1,9 +1,11 @@
 import { render, screen } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { axe } from "../../test-utils/axe.js";
 import { openTable } from "../../test-utils/chart.js";
+import { DEFAULT_LABELS } from "../../utils/labels.js";
 import { timeAxis } from "../../utils/time.js";
+import { placeReferences } from "./ReferenceLines.js";
 import { BarChart } from "../BarChart/BarChart.js";
 import { LineChart } from "../LineChart/LineChart.js";
 import { ScatterChart } from "../ScatterChart/ScatterChart.js";
@@ -183,17 +185,6 @@ describe("reference lines", () => {
     );
     expect(refs(one.container)).toHaveLength(0);
     one.unmount();
-
-    // Bars start at zero: a negative line would sit below the axis.
-    const bars = render(
-      <BarChart
-        data={[{ label: "A", value: 4 }]}
-        title="Bars"
-        referenceLines={[{ value: -5, label: "Floor" }]}
-      />,
-    );
-    expect(refs(bars.container)).toHaveLength(0);
-    expect(summaryOf("Bars")).not.toMatch(/Floor/);
   });
 
   it("skips x lines on a hand-built axis without `at`, instead of crashing", () => {
@@ -288,5 +279,188 @@ describe("reference lines", () => {
     );
     openTable();
     expect(await axe(container)).toHaveNoViolations();
+  });
+});
+
+describe("reference lines that cannot be placed (development warnings)", () => {
+  const warnings = (fn: () => void) => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      fn();
+      return [...new Set(warn.mock.calls.map((c) => c[0]))];
+    } finally {
+      warn.mockRestore();
+    }
+  };
+  const WEEKS = ["W1", "W2"];
+
+  it.each([
+    ["NaN", NaN, "NaN"],
+    ["Infinity", Infinity, "Infinity"],
+    ["-Infinity", -Infinity, "-Infinity"],
+  ])("LineChart warns for a %s line and draws none", (_, value, text) => {
+    let html = "";
+    expect(
+      warnings(() => {
+        html = renderToString(
+          <LineChart
+            title="P"
+            categories={WEEKS}
+            series={[{ name: "V", data: [1, 2] }]}
+            referenceLines={[{ value, label: "Target" }]}
+          />,
+        );
+      }),
+    ).toEqual([
+      `[raster] LineChart: reference line "Target" is ${text}; it is not a finite number, so it is not drawn.`,
+    ]);
+    expect(html).not.toContain("raster-chart__reference-line");
+  });
+
+  it("BarChart warns for a non-finite line", () => {
+    expect(
+      warnings(() => {
+        renderToString(
+          <BarChart
+            title="P"
+            data={[{ label: "a", value: 1 }]}
+            referenceLines={[{ value: NaN, label: "Floor" }]}
+          />,
+        );
+      }),
+    ).toEqual([
+      '[raster] BarChart: reference line "Floor" is NaN; it is not a finite number, so it is not drawn.',
+    ]);
+  });
+
+  it("ScatterChart warns for a non-finite line, on either axis", () => {
+    expect(
+      warnings(() => {
+        renderToString(
+          <ScatterChart
+            title="P"
+            data={[{ x: 1, y: 2 }]}
+            referenceLines={[
+              { value: Infinity, label: "Cap", axis: "x" },
+              { value: NaN, label: "Goal" },
+            ]}
+          />,
+        );
+      }),
+    ).toEqual([
+      '[raster] ScatterChart: reference line "Cap" is Infinity; it is not a finite number, so it is not drawn.',
+      '[raster] ScatterChart: reference line "Goal" is NaN; it is not a finite number, so it is not drawn.',
+    ]);
+  });
+
+  it("LineChart warns for a line off the plot", () => {
+    expect(
+      warnings(() => {
+        renderToString(
+          <LineChart
+            title="P"
+            xAxis={timeAxis(["2026-10-01", "2026-10-02"])}
+            series={[{ name: "V", data: [1, 2] }]}
+            referenceLines={[{ value: "2030-01-01", label: "Later", axis: "x" }]}
+          />,
+        );
+      }),
+    ).toEqual([
+      '[raster] LineChart: reference line "Later" is 2030-01-01; it is off the plot, so it is not drawn.',
+    ]);
+  });
+
+  it("LineChart warns for an x line with no time axis to place it", () => {
+    expect(
+      warnings(() => {
+        renderToString(
+          <LineChart
+            title="P"
+            categories={WEEKS}
+            series={[{ name: "V", data: [1, 2] }]}
+            referenceLines={[{ value: "2026-10-02", label: "Launch", axis: "x" }]}
+          />,
+        );
+      }),
+    ).toEqual([
+      '[raster] LineChart: reference line "Launch" is 2026-10-02; it has no axis to sit on, so it is not drawn.',
+    ]);
+  });
+
+  it("does not warn for lines on the plot, or when no value is drawn", () => {
+    expect(
+      warnings(() => {
+        renderToString(
+          <LineChart
+            title="P"
+            categories={WEEKS}
+            series={[{ name: "V", data: [1, 2] }]}
+            referenceLines={[{ value: 5, label: "Target" }]}
+          />,
+        );
+        renderToString(
+          <LineChart
+            title="P"
+            categories={WEEKS}
+            series={[{ name: "V", data: [null, null] }]}
+            referenceLines={[{ value: 5, label: "Target" }]}
+          />,
+        );
+      }),
+    ).toEqual([]);
+  });
+});
+
+describe("placeReferences, line by line", () => {
+  const warned = (lines: { value: unknown; label: string; axis?: "x" | "y" }[], at: number) => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const placed = placeReferences("Chart", lines, () => [at, "v"], 100, 100, DEFAULT_LABELS);
+      return { placed, said: warn.mock.calls.map((c) => c[0]) };
+    } finally {
+      warn.mockRestore();
+    }
+  };
+  const nowhere = () => null;
+  const placeNone = (value: unknown) => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      placeReferences("Chart", [{ value, label: "L" }], nowhere, 100, 100, DEFAULT_LABELS);
+      return warn.mock.calls.map((c) => c[0]);
+    } finally {
+      warn.mockRestore();
+    }
+  };
+
+  it("says a line it cannot place has no axis, for a date, a string or a number", () => {
+    expect(placeNone(new Date("2026-10-02T00:00:00Z"))).toEqual([
+      '[raster] Chart: reference line "L" is 2026-10-02T00:00:00.000Z; it has no axis to sit on, so it is not drawn.',
+    ]);
+    expect(placeNone("2026-10-02")).toEqual([
+      '[raster] Chart: reference line "L" is 2026-10-02; it has no axis to sit on, so it is not drawn.',
+    ]);
+    expect(placeNone(5)).toEqual([
+      '[raster] Chart: reference line "L" is 5; it has no axis to sit on, so it is not drawn.',
+    ]);
+  });
+
+  it("says an invalid date is not a finite number", () => {
+    expect(placeNone(new Date("nonsense"))).toEqual([
+      '[raster] Chart: reference line "L" is Invalid Date; it is not a finite number, so it is not drawn.',
+    ]);
+  });
+
+  it("says a line placed at a position that is not finite cannot be placed", () => {
+    const { placed, said } = warned([{ value: 5, label: "L" }], NaN);
+    expect(placed).toEqual([]);
+    expect(said).toEqual([
+      '[raster] Chart: reference line "L" is 5; it cannot be placed, so it is not drawn.',
+    ]);
+  });
+
+  it("draws a line inside the plot and says nothing", () => {
+    const { placed, said } = warned([{ value: 5, label: "Goal" }], 40);
+    expect(placed).toEqual([{ at: 40, text: "Goal: v", vertical: false }]);
+    expect(said).toEqual([]);
   });
 });

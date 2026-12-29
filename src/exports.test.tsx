@@ -88,7 +88,9 @@ describe("@eekodigital/raster/export with a chart ref", () => {
     );
     expect(ref.current?.getAttribute("role")).toBe("figure");
     exportSVG(ref.current, "t.svg");
-    expect(await blobs[0].text()).toMatch(/^<svg[^>]*aria-roledescription="chart"/);
+    const out = await blobs[0].text();
+    expect(out).toMatch(/^<svg/);
+    expect(out).toContain('aria-roledescription="chart"');
   });
 
   it("leaves a dense chart's overlay out of the file", async () => {

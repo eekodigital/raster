@@ -174,7 +174,8 @@ export type SvgChartFrameProps = Omit<ChartFrameOptions, "labels"> & {
  * (`svg[role=group][aria-roledescription=chart]`), with the tooltip and live
  * region. Escape inside the figure dismisses the tooltip and clears the
  * selection, and stops there when it did either, so a surrounding dialog
- * stays open.
+ * stays open (see `useChartTooltip` for a native one, which closes unless the
+ * key press is cancelled).
  */
 export function SvgChartFrame({
   width,
@@ -191,8 +192,10 @@ export function SvgChartFrame({
       {...props}
       onKeyDown={(e) => {
         if (e.key !== "Escape") return;
-        const hadTip = !!tooltip?.tooltipProps.visible;
-        if (hadTip) tooltip.hide();
+        // A showing tooltip hears Escape first, on the window: it has dismissed itself and
+        // cancelled the event by the time the event gets here.
+        const hadTip = e.defaultPrevented || !!tooltip?.tooltipProps.visible;
+        if (hadTip) tooltip?.hide();
         const cleared = !!selection?.clear();
         if (hadTip || cleared) e.stopPropagation();
       }}
