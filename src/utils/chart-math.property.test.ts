@@ -252,6 +252,36 @@ describe("paths", () => {
     );
   });
 
+  it("a smooth path has one slope at each point, whichever side it is read from", async () => {
+    const distinct = fc
+      .uniqueArray(finite(0, 1000), {
+        minLength: 3,
+        maxLength: 20,
+        comparator: (a, b) => Math.abs(a - b) < 1e-3,
+      })
+      .chain((xs) =>
+        fc
+          .array(finite(-1000, 1000), { minLength: xs.length, maxLength: xs.length })
+          .map((ys) => xs.toSorted((a, b) => a - b).map((x, i) => ({ x, y: ys[i] }))),
+      );
+    await fc.assert(
+      fc.property(distinct, (pts) => {
+        const nums = monotonePath(pts)
+          .match(/-?[\d.]+(?:e-?\d+)?/g)!
+          .map(Number);
+        for (let i = 1; i < pts.length - 1; i++) {
+          // Segment i-1 ends at point i; segment i starts there.
+          const [, , c2x, c2y, ex, ey] = nums.slice(2 + (i - 1) * 6, 8 + (i - 1) * 6);
+          const [c1x, c1y] = nums.slice(2 + i * 6, 8 + i * 6);
+          const left = (ey - c2y) / (ex - c2x);
+          const right = (c1y - pts[i].y) / (c1x - pts[i].x);
+          expect(Math.abs(left - right)).toBeLessThanOrEqual(1e-6 * (1 + Math.abs(left)));
+        }
+      }),
+      MANY,
+    );
+  });
+
   it("markers are centred on their point, for every shape", async () => {
     await fc.assert(
       fc.property(

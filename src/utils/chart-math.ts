@@ -356,16 +356,20 @@ export function monotonePath(points: XY[]): string {
   const t = points.map((_, i) =>
     !i ? s[0] : i === n - 1 ? s[n - 2] : s[i - 1] * s[i] > 0 ? (s[i - 1] + s[i]) / 2 : 0,
   );
+  // Keep each segment's two end slopes within 3 times its own, which keeps it monotone. The
+  // slopes are scaled in place, so a point has one slope for both of its segments (no kink).
+  for (let i = 0; i < n - 1; i++) {
+    const r = s[i] ? Math.hypot(t[i], t[i + 1]) / Math.abs(s[i]) : 0;
+    if (r > 3) {
+      t[i] *= 3 / r;
+      t[i + 1] *= 3 / r;
+    }
+  }
   const parts = [`M ${points[0].x} ${points[0].y}`];
   for (let i = 0; i < n - 1; i++) {
-    // Keep both slopes within 3 times the segment's, which keeps it monotone.
-    const r = s[i] ? Math.hypot(t[i], t[i + 1]) / Math.abs(s[i]) : 0;
-    const k = r > 3 ? 3 / r : 1;
     const h = dx[i] / 3;
     const [p, q] = [points[i], points[i + 1]];
-    parts.push(
-      `C ${p.x + h} ${p.y + t[i] * k * h}, ${q.x - h} ${q.y - t[i + 1] * k * h}, ${q.x} ${q.y}`,
-    );
+    parts.push(`C ${p.x + h} ${p.y + t[i] * h}, ${q.x - h} ${q.y - t[i + 1] * h}, ${q.x} ${q.y}`);
   }
   return parts.join(" ");
 }
