@@ -146,12 +146,16 @@ describe("bandScale", () => {
         (count, width, padding) => {
           const { offset, bandwidth } = bandScale(count, [0, width], padding);
           const tol = width * 1e-9;
-          expect(bandwidth).toBeGreaterThan(0);
+          // Plain comparisons, not an `expect` per band: up to 1,500 assertions a case made this
+          // the slowest test after the smooth-path one, and it timed out under parallel load.
           for (let i = 0; i < count; i++) {
-            expect(offset(i)).toBeGreaterThanOrEqual(-tol);
-            expect(offset(i) + bandwidth).toBeLessThanOrEqual(width + tol);
-            if (i) expect(offset(i)).toBeGreaterThanOrEqual(offset(i - 1) + bandwidth - tol);
+            const ok =
+              offset(i) >= -tol &&
+              offset(i) + bandwidth <= width + tol &&
+              (!i || offset(i) >= offset(i - 1) + bandwidth - tol);
+            if (!ok) throw new Error(`band ${i} of ${count} in 0 to ${width}, padding ${padding}`);
           }
+          return bandwidth > 0;
         },
       ),
       RUNS,
