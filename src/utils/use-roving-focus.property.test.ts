@@ -26,8 +26,8 @@ const exists = (c: readonly number[], p: { row: number; item: number }) =>
   p.row >= 0 && p.row < c.length && p.item >= 0 && p.item < c[p.row];
 
 describe("movePosition and clampPosition", () => {
-  it("clampPosition lands on a mark that exists whenever there is one", () => {
-    fc.assert(
+  it("clampPosition lands on a mark that exists whenever there is one", async () => {
+    await fc.assert(
       fc.property(counts, fc.nat(20), fc.nat(40), (c, row, item) => {
         const p = clampPosition(c, { row, item });
         if (c.some((n) => n > 0)) expect(exists(c, p)).toBe(true);
@@ -36,8 +36,8 @@ describe("movePosition and clampPosition", () => {
     );
   });
 
-  it("any sequence of keys from a mark stays on marks that exist", () => {
-    fc.assert(
+  it("any sequence of keys from a mark stays on marks that exist", async () => {
+    await fc.assert(
       fc.property(
         counts.filter((c) => c.some((n) => n > 0)),
         fc.array(fc.constantFrom(...KEYS), { maxLength: 30 }),
@@ -58,8 +58,8 @@ describe("movePosition and clampPosition", () => {
     );
   });
 
-  it("within a row, a move and its opposite return to the start (away from the ends)", () => {
-    fc.assert(
+  it("within a row, a move and its opposite return to the start (away from the ends)", async () => {
+    await fc.assert(
       fc.property(fc.integer({ min: 3, max: 30 }), fc.nat(), (count, seed) => {
         const item = 1 + (seed % (count - 2));
         const there = movePosition([count], { row: 0, item }, "ArrowRight", HORIZONTAL_KEYS)!;

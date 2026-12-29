@@ -5,7 +5,7 @@ import type { AxeResults, RunOptions } from "axe-core";
 // `AsymmetricMatchersContaining` extend it.
 declare module "vitest" {
   interface Matchers<R extends void | Promise<void> = void | Promise<void>, T = unknown> {
-    toHaveNoViolations: (results?: T) => Promise<void>;
+    toHaveNoViolations: (results?: T) => void;
   }
 }
 

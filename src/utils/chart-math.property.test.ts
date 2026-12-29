@@ -46,8 +46,8 @@ const range = fc
 const finite = (min = -1e6, max = 1e6) => fc.double({ min, max, noNaN: true });
 
 describe("niceExtent and ticks", () => {
-  it("contain the range, end on ticks and never repeat a tick", () => {
-    fc.assert(
+  it("contain the range, end on ticks and never repeat a tick", async () => {
+    await fc.assert(
       fc.property(range, ([min, max]) => {
         const [lo, hi] = niceExtent(min, max, 4);
         const t = ticks(lo, hi, 4);
@@ -64,8 +64,8 @@ describe("niceExtent and ticks", () => {
     );
   });
 
-  it("ticks are increasing and inside min–max", () => {
-    fc.assert(
+  it("ticks are increasing and inside min–max", async () => {
+    await fc.assert(
       fc.property(range, fc.integer({ min: 1, max: 10 }), ([min, max], count) => {
         const t = ticks(min, max, count);
         // Within a millionth of a step counts as on it (floating-point drift).
@@ -81,8 +81,8 @@ describe("niceExtent and ticks", () => {
 });
 
 describe("fitExtent", () => {
-  it("keeps every value inside and off the ends, with unique ticks ending on the axis ends", () => {
-    fc.assert(
+  it("keeps every value inside and off the ends, with unique ticks ending on the axis ends", async () => {
+    await fc.assert(
       fc.property(
         range,
         fc.double({ min: 0, max: 1, noNaN: true }),
@@ -113,8 +113,8 @@ describe("fitExtent", () => {
 });
 
 describe("linearScale", () => {
-  it("maps the domain's ends to the range's ends, and keeps order", () => {
-    fc.assert(
+  it("maps the domain's ends to the range's ends, and keeps order", async () => {
+    await fc.assert(
       fc.property(
         range,
         finite(),
@@ -137,8 +137,8 @@ describe("linearScale", () => {
 });
 
 describe("bandScale", () => {
-  it("gives bands of positive width, in order, inside the range and not overlapping", () => {
-    fc.assert(
+  it("gives bands of positive width, in order, inside the range and not overlapping", async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 1, max: 500 }),
         fc.double({ min: 1, max: 10_000, noNaN: true }),
@@ -164,8 +164,8 @@ describe("bandScale", () => {
 });
 
 describe("pieAngles", () => {
-  it("gives each value a sweep in proportion, in order, summing to a full turn", () => {
-    fc.assert(
+  it("gives each value a sweep in proportion, in order, summing to a full turn", async () => {
+    await fc.assert(
       fc.property(
         fc.array(fc.double({ min: 0, max: 1e6, noNaN: true }), { minLength: 1, maxLength: 30 }),
         (values) => {
@@ -192,8 +192,8 @@ describe("paths", () => {
     maxLength: 30,
   });
 
-  it("straight and smooth paths pass through every point, in order", () => {
-    fc.assert(
+  it("straight and smooth paths pass through every point, in order", async () => {
+    await fc.assert(
       fc.property(points, (pts) => {
         for (const d of [polylinePath(pts), monotonePath(pts)]) {
           const drawn = pathPoints(d);
@@ -211,7 +211,7 @@ describe("paths", () => {
     );
   });
 
-  it("a smooth path never leaves the range of its two neighbouring points", () => {
+  it("a smooth path never leaves the range of its two neighbouring points", async () => {
     // Points in order along x, either way (areas close back along a reversed baseline).
     const sorted = fc
       .array(fc.record({ x: finite(0, 1000), y: finite(-1000, 1000) }), {
@@ -221,7 +221,7 @@ describe("paths", () => {
       .chain((pts) =>
         fc.boolean().map((rev) => pts.toSorted((a, b) => (rev ? b.x - a.x : a.x - b.x))),
       );
-    fc.assert(
+    await fc.assert(
       fc.property(sorted, (pts) => {
         if (pts.length < 3) return; // straight lines
         const d = monotonePath(pts);
@@ -252,8 +252,8 @@ describe("paths", () => {
     );
   });
 
-  it("markers are centred on their point, for every shape", () => {
-    fc.assert(
+  it("markers are centred on their point, for every shape", async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 0, max: 20 }),
         finite(0, 1000),
@@ -279,8 +279,8 @@ describe("dense series helpers", () => {
       return steps.map(({ dx, y }) => ({ x: (x += dx), y }));
     });
 
-  it("decimate keeps the first and last point and each column's lowest and highest, in order", () => {
-    fc.assert(
+  it("decimate keeps the first and last point and each column's lowest and highest, in order", async () => {
+    await fc.assert(
       fc.property(series, (pts) => {
         const out = decimate(pts);
         expect(out[0]).toBe(pts[0]);
@@ -304,8 +304,8 @@ describe("dense series helpers", () => {
     );
   });
 
-  it("nearestIndex agrees with a linear search", () => {
-    fc.assert(
+  it("nearestIndex agrees with a linear search", async () => {
+    await fc.assert(
       fc.property(
         fc.array(finite(-1000, 1000), { minLength: 1, maxLength: 100 }),
         finite(-1200, 1200),
@@ -321,8 +321,8 @@ describe("dense series helpers", () => {
 });
 
 describe("truncateLabel", () => {
-  it("never returns more characters than fit, and leaves a label that fits alone", () => {
-    fc.assert(
+  it("never returns more characters than fit, and leaves a label that fits alone", async () => {
+    await fc.assert(
       fc.property(fc.string({ maxLength: 60 }), fc.integer({ min: 0, max: 400 }), (text, px) => {
         const room = Math.max(1, Math.floor(px / TICK_CHAR));
         const out = truncateLabel(text, px);

@@ -6,6 +6,17 @@ import { minifyCss } from "./src/utils/minify-css.ts";
 
 export default defineConfig({
   plugins: [react()],
+  lint: {
+    options: { typeAware: true },
+    // fast-check 5's `fc.assert` returns a promise: unawaited, a failed property fails nothing.
+    rules: {
+      "typescript/no-floating-promises": "error",
+      // Type-aware linting turns these on as warnings; they are not what it is here for.
+      "typescript/unbound-method": "off",
+      "typescript/restrict-template-expressions": "off",
+      "typescript/no-useless-default-assignment": "off",
+    },
+  },
   pack: {
     entry: entries,
     format: ["esm"],

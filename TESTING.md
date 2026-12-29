@@ -25,7 +25,7 @@ Checked by the helpers in `src/test-utils/invariants.ts`, on server-rendered cha
 
 - **Awkward data**, `src/test-utils/fixtures.ts`: negative, all-negative, crossing zero, flat, huge, tiny, fractional, the five kinds of missing value (`null`, `undefined`, `NaN`, `Infinity`, `-Infinity`), short and long series, awkward labels, duplicate names, sizes and locales. A case one chart learned the hard way goes here, so every chart is tried on it.
 - **The invariant matrix**, `src/invariants.test.tsx`: every chart, in every mode, on every value fixture, against the invariants. Gauges are checked for valid ARIA that agrees with the drawing.
-- **Property tests**, `*.property.test.ts`, with fast-check: 100 cases with a fixed seed in the pull request tier, so a pull request is never failed by luck. `FC_RUNS=2000 FC_SEED=random vp test run` runs the full tier. A failure prints its seed and smallest case: add that case to the fixtures.
+- **Property tests**, `*.property.test.ts`, with fast-check: 100 cases with a fixed seed in the pull request tier, so a pull request is never failed by luck. `FC_RUNS=2000 FC_SEED=random vp test run` runs the full tier. A failure prints its seed and smallest case: add that case to the fixtures. In fast-check 5 `fc.assert` returns a promise: make the test `async` and `await` it, or a failing property fails nothing (it surfaces only as an unhandled rejection, and the test passes). Lint enforces it (`typescript/no-floating-promises`, in `vite.config.ts`).
 - **Scenarios**: each chart's test file has blocks for its known bugs, named by issue.
 
 ## Known failures
