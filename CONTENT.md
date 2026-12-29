@@ -125,6 +125,8 @@ The donut legend becomes the visible list of its items, each with its value and 
 
 ### Gauges
 
+The title sits below the ring, full width, and wraps to as many lines as it needs: it is never clamped or ellipsised, because a truncated title hides words the accessible name still says (principle 6). Only the value (or `No data`) is inside the ring, so it can use the inner space. `size` is the ring's diameter; the gauge is taller by the title's height. The accessible name is the full title.
+
 `aria-valuetext` gives the real value, also when it is pinned. A gauge with a finite value outside the scale clamps `aria-valuenow` to `min` or `max` and puts the real value in `aria-valuetext`.
 
 A gauge with no value (missing or non-finite) is not a meter. It is `role="img"` named `{title}: No data`, with `No data` as its visible text and an empty track. WAI-ARIA says not to set `aria-valuenow` when the value is unknown, yet a meter requires it, so the only valid answer is not to be a meter.

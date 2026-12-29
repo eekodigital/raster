@@ -19,11 +19,11 @@ export type GaugeProps = {
   value: number;
   min?: number;
   max: number;
-  /** Visible title; also the meter's accessible name. */
+  /** Visible title, below the ring and wrapped in full; also the meter's accessible name. */
   title: string;
   color?: string;
   trackColor?: string;
-  /** Fixed diameter in px. Omit to fill the container's width. */
+  /** The ring's fixed diameter in px; the title sits below it, so the gauge is taller. Omit to fill the container's width. */
   size?: number;
   thickness?: number;
   /** Formats the value in the visible text, and the value, `min` and `max` in `aria-valuetext`. Default: `Intl.NumberFormat(labels.locale)`. */
@@ -71,14 +71,16 @@ export function Gauge({
   const inner = Math.max(size - 2 * thickness, 0);
   const box = (inner / Math.SQRT2) * 0.85;
   const boxStart = c - box / 2;
-  // The value is bold, about 0.6em a character: shrink it so the longest text fits the box's width,
-  // but not below 11px, and the title not below 10px. Text that can't fit at the floor overflows
-  // the box sideways (the foreignObject doesn't clip it) rather than becoming unreadable.
+  // Only the value is inside the ring, so it can use the inner space. It is bold, about 0.6em a
+  // character: shrink it so the longest text fits the box's width, but not below 11px. Text that
+  // can't fit at the floor overflows the box sideways (the foreignObject doesn't clip it) rather
+  // than becoming unreadable. The title sits below the ring, at a size from the ring's diameter,
+  // not below 10px.
   const valueSize = Math.max(
     11,
-    Math.min(inner * 0.3, box / (Math.max(valueText.length, 3) * 0.6)),
+    Math.min(inner * 0.4, box / (Math.max(valueText.length, 3) * 0.6)),
   );
-  const titleSize = Math.max(10, Math.min(inner * 0.12, valueSize));
+  const titleSize = Math.max(10, Math.min(size * 0.1, 16));
   // Not a meter without a usable value: a meter needs aria-valuenow, and there is none to give.
   const aria = usable
     ? {
@@ -99,7 +101,7 @@ export function Gauge({
       // author's on .raster-gauge__value or __label still wins.
       style={
         {
-          ...(sizeProp ? { width: sizeProp, height: sizeProp } : undefined),
+          ...(sizeProp ? { width: sizeProp } : undefined),
           "--gauge-value-size": `${valueSize}px`,
           "--gauge-label-size": `${titleSize}px`,
         } as React.CSSProperties
@@ -111,7 +113,6 @@ export function Gauge({
         data-raster-chart=""
         className="raster-gauge__svg"
         width="100%"
-        height="100%"
         viewBox={`0 0 ${size} ${size}`}
       >
         <circle
@@ -141,12 +142,12 @@ export function Gauge({
         <foreignObject x={boxStart} y={boxStart} width={box} height={box}>
           <div className="raster-gauge__centre">
             <span className="raster-gauge__value">{valueText}</span>
-            <span id={labelId} className="raster-gauge__label">
-              {title}
-            </span>
           </div>
         </foreignObject>
       </svg>
+      <div id={labelId} className="raster-gauge__label">
+        {title}
+      </div>
     </div>
   );
 }

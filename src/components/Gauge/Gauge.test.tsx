@@ -63,6 +63,36 @@ describe("Gauge", () => {
   });
 });
 
+describe("Gauge title", () => {
+  it("sits below the ring, outside the svg, so only the value is in the ring", () => {
+    const { container } = render(
+      <Gauge value={5} max={9} title="Households assessed" size={100} />,
+    );
+    const root = container.querySelector<HTMLElement>(".raster-gauge")!;
+    const label = root.querySelector<HTMLElement>(".raster-gauge__label")!;
+    const svg = root.querySelector("svg")!;
+    expect(svg.contains(label)).toBe(false);
+    expect(svg.querySelector("foreignObject")!.textContent).toBe("5");
+    expect(svg.compareDocumentPosition(label) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // The ring stays `size` wide and square; the gauge grows by the title's height.
+    expect(svg.getAttribute("viewBox")).toBe("0 0 100 100");
+    expect(root.style.width).toBe("100px");
+    expect(root.style.height).toBe("");
+  });
+
+  it("keeps the full title as the accessible name, however long", () => {
+    const title = "Households assessed against the national standard in the year to March";
+    render(<Gauge value={5} max={9} title={title} size={100} />);
+    expect(screen.getByRole("meter", { name: title })).toBeTruthy();
+  });
+
+  it("wraps freely: no line clamp, no ellipsis, no hidden overflow", () => {
+    const css = readFileSync(join(import.meta.dirname, "..", "..", "styles.css"), "utf8");
+    const rule = css.match(/\.raster-gauge__label\s*{([^}]*)}/)![1]!;
+    expect(rule).not.toMatch(/line-clamp|text-overflow|overflow:\s*hidden|-webkit-box/);
+  });
+});
+
 describe("Gauge value text", () => {
   const meter = () => screen.getByRole("meter");
 
