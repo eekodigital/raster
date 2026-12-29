@@ -34,7 +34,7 @@ Render the chart once its data has arrived, and show your own loading or error s
 
 ## Negative values
 
-The centre is 0, so the chart cannot draw a negative value. It draws nothing: no point, and the outline breaks at its axis, as for a missing value. Its stop reads the real value with "cannot be drawn" (`s, b: -40, cannot be drawn, 2 of 3`), so does the table, and the summary says "1 point cannot be drawn." Development builds warn. `onSelect` is called for it, `onMarkClick` is not. A negative value is left out of the automatic `max`; `max` must be above 0, otherwise it is ignored (with a warning in development) and the largest value is used. Reword "cannot be drawn" with `labels.cannotDraw`, and its summary sentence with `labels.cannotDrawCount`. When no point can be drawn, that sentence is also the text centred in the chart.
+The centre is 0, so the chart cannot draw a negative value. It draws nothing: no point, and the outline breaks at its axis, as for a missing value. Its stop reads the real value with "cannot be drawn" (`s, b: −40, cannot be drawn, 2 of 3`), and so does the table (`-40, cannot be drawn`, with a hyphen so a paste into a spreadsheet gives a number), and the summary says "1 point cannot be drawn." Development builds warn. `onSelect` is called for it, `onMarkClick` is not. A negative value is left out of the automatic `max`; `max` must be above 0, otherwise it is ignored (with a warning in development) and the largest value is used. Reword "cannot be drawn" with `labels.cannotDraw`, and its summary sentence with `labels.cannotDrawCount`. When no point can be drawn, that sentence is also the text centred in the chart.
 
 ## Values above `max`
 

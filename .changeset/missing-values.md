@@ -4,7 +4,7 @@
 
 **If you override `mark`, `summary` or `series`:**
 
-- `mark`: `y` is what 4.1 gave you, plus the new states: a donut segment's `"40 (25%)"`, a value the chart cannot draw `"-20, cannot be drawn"`, a missing one `"No data"`. A 4.1 custom `mark` keeps working and still conveys everything. Before and after: `({ x, y }) => x + ": " + y` works as it did. To reorder or translate, use `({ x, value, state, share }) => ...`, which gives the value, the state and the share separately. `y` is deprecated and removed in 5.0.
+- `mark`: `y` is what 4.1 gave you, plus the new states: a donut segment's `"40 (25%)"`, a value the chart cannot draw `"−20, cannot be drawn"`, a missing one `"No data"`. A 4.1 custom `mark` keeps working and still conveys everything. Before and after: `({ x, y }) => x + ": " + y` works as it did. To reorder or translate, use `({ x, value, state, share }) => ...`, which gives the value, the state and the share separately. `y` is deprecated and removed in 5.0.
 - `summary`: `points` is now the points drawn (it was every mark), and `missing` and `cannotDraw` are counts. A custom `summary` doesn't say the new state sentences ("No data for 2 points.", "1 point cannot be drawn.") unless it calls `labels.noDataCount` / `labels.cannotDrawCount` (its third argument is the chart's labels) or uses the counts itself.
 - `series`: it is given the points drawn, so it can be lower than the stops in the series.
 - A fully typed `ChartLabels` object needs the new required keys (`allZero`, `cannotDraw`, `noDataCount`, `cannotDrawCount`, `gaugeValue`). `ChartLabelOverrides`, the type of the `labels` prop, is unaffected: leave a key out and it keeps its default.
