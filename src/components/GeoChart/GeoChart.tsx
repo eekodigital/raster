@@ -323,9 +323,10 @@ export function GeoChart({
     y: values.length ? [format(minVal), format(maxVal)] : undefined,
   });
 
+  // A region is "No data" only when the map has data to lack; plain shapes have no value to name.
   const regionValue = (datum: GeoRegionDatum | undefined) => {
     const v = valueOf(datum);
-    return v === undefined ? labels.noData : format(v);
+    return v !== undefined ? format(v) : data.length > 0 ? labels.noData : undefined;
   };
   // A marker's value is optional (not applicable: left out); a non-finite one is missing.
   const markerValue = (value: number | undefined) =>
@@ -387,7 +388,7 @@ export function GeoChart({
         rows: [
           ...regions.map((r) => ({
             key: `r-${r.id}`,
-            cells: [r.name, labels.region, regionValue(r.datum)],
+            cells: [r.name, labels.region, regionValue(r.datum) ?? ""],
           })),
           ...markers.map((m, i) => ({
             key: `m-${i}`,

@@ -318,6 +318,16 @@ describe("GeoChart missing region values", () => {
     expect(summaryText(container)).toBe("Map, 3 points.");
   });
 
+  it("names plain shapes without a value, not No data, and leaves their table value blank", () => {
+    render(<GeoChart topology={TOPOLOGY} title="S" />);
+    const regions = screen.getByRole("group", { name: "Regions, 3 points" });
+    expect(
+      [...regions.querySelectorAll("[role=img]")].map((el) => el.getAttribute("aria-label")),
+    ).toEqual(["United Kingdom, 1 of 3", "France, 2 of 3", "Fiji, 3 of 3"]);
+    const table = openTable();
+    expect(tableText(table)).toContainEqual(["Fiji", "Region", ""]);
+  });
+
   it("says No data when every region's value is missing", () => {
     const data = [
       { id: "GBR", value: NaN },
