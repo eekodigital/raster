@@ -83,7 +83,11 @@ See the <a href="/guides/accessibility/">Accessibility guide</a> for the shared 
         <code>ChartLabelOverrides</code>
       </td>
       <td>
-        <code>locale</code> for the default number format, <code>noData</code> and <code>gaugeValue</code> (<code>(&#123; value, min, max, fromZero &#125;, n) =&gt; "60 of 100"</code>, or "45 on a scale of 20 to 100" when <code>min</code> isn't 0), which words <code>aria-valuetext</code> (the visible text is the formatted value alone).
+        <code>locale</code> for the default number format, <code>noData</code> and{" "}
+        <code>gaugeValue</code> (
+        <code>(&#123; value, min, max, fromZero &#125;, n) =&gt; "60 of 100"</code>, or "45 on a
+        scale of 20 to 100" when <code>min</code> isn't 0), which words <code>aria-valuetext</code>{" "}
+        (the visible text is the formatted value alone).
       </td>
     </tr>
     <tr>
@@ -97,7 +101,8 @@ See the <a href="/guides/accessibility/">Accessibility guide</a> for the shared 
         </div>
       </td>
       <td>
-        Formats the visible value, and the value, <code>min</code> and <code>max</code> in <code>aria-valuetext</code>.
+        Formats the visible value, and the value, <code>min</code> and <code>max</code> in{" "}
+        <code>aria-valuetext</code>.
       </td>
     </tr>
     <tr>
@@ -108,7 +113,8 @@ See the <a href="/guides/accessibility/">Accessibility guide</a> for the shared 
         <code>(value, max) =&gt; string</code>
       </td>
       <td>
-        Visible value text (default: the formatted value, "60"). <code>aria-valuetext</code> keeps <code>labels.gaugeValue</code> ("60 of 100").
+        Visible value text (default: the formatted value, "60"). <code>aria-valuetext</code> keeps{" "}
+        <code>labels.gaugeValue</code> ("60 of 100").
       </td>
     </tr>
     <tr>

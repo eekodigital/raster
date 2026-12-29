@@ -75,7 +75,9 @@ See the <a href="/guides/accessibility/">Accessibility guide</a> for the shared 
       <td>
         <code>string</code>
       </td>
-      <td>Required. Visible title, shown below the ring and wrapped in full, and the accessible name.</td>
+      <td>
+        Required. Visible title, shown below the ring and wrapped in full, and the accessible name.
+      </td>
     </tr>
     <tr>
       <td>
@@ -85,7 +87,11 @@ See the <a href="/guides/accessibility/">Accessibility guide</a> for the shared 
         <code>ChartLabelOverrides</code>
       </td>
       <td>
-        <code>locale</code> for the default number format, <code>noData</code> and <code>gaugeValue</code> (<code>(&#123; value, min, max, fromZero &#125;, n) =&gt; "60 of 100"</code>, or "45 on a scale of 20 to 100" when <code>min</code> isn't 0), which words <code>aria-valuetext</code> (the visible text is the formatted value alone).
+        <code>locale</code> for the default number format, <code>noData</code> and{" "}
+        <code>gaugeValue</code> (
+        <code>(&#123; value, min, max, fromZero &#125;, n) =&gt; "60 of 100"</code>, or "45 on a
+        scale of 20 to 100" when <code>min</code> isn't 0), which words <code>aria-valuetext</code>{" "}
+        (the visible text is the formatted value alone).
       </td>
     </tr>
     <tr>
@@ -110,7 +116,10 @@ See the <a href="/guides/accessibility/">Accessibility guide</a> for the shared 
       <td>
         <code>number</code>
       </td>
-      <td>The ring's fixed diameter in px; the title sits below it, so the gauge is taller. Omit to fill the container's width.</td>
+      <td>
+        The ring's fixed diameter in px; the title sits below it, so the gauge is taller. Omit to
+        fill the container's width.
+      </td>
     </tr>
     <tr>
       <td>
