@@ -21,7 +21,7 @@ describe("LinearGauge", () => {
     expect(meter.getAttribute("aria-valuemax")).toBe("50");
     expect(meter.getAttribute("aria-valuenow")).toBe("30");
     expect(meter.getAttribute("aria-valuetext")).toBe("30 kg on a scale of 10 kg to 50 kg");
-    expect(screen.getByText("30 kg on a scale of 10 kg to 50 kg")).toBeTruthy();
+    expect(screen.getByText("30 kg")).toBeTruthy();
   });
 
   it("fills relative to min and clamps", () => {
@@ -62,16 +62,17 @@ describe("LinearGauge value text", () => {
   it("says the value against the scale, visibly and in aria-valuetext", () => {
     render(<LinearGauge value={60} max={100} title="Score" />);
     expect(meter().getAttribute("aria-valuetext")).toBe("60 of 100");
-    expect(screen.getByText("60 of 100")).toBeTruthy();
+    expect(screen.getByText("60")).toBeTruthy();
+    expect(screen.queryByText("60 of 100")).toBeNull();
   });
 
   it("says the scale when it doesn't start at 0", () => {
     render(<LinearGauge value={45} min={20} max={100} title="Score" />);
     expect(meter().getAttribute("aria-valuetext")).toBe("45 on a scale of 20 to 100");
-    expect(screen.getByText("45 on a scale of 20 to 100")).toBeTruthy();
+    expect(screen.getByText("45")).toBeTruthy();
   });
 
-  it("can be reworded with labels.gaugeValue", () => {
+  it("rewords aria-valuetext with labels.gaugeValue, not the visible text", () => {
     render(
       <LinearGauge
         value={60}
@@ -81,14 +82,14 @@ describe("LinearGauge value text", () => {
       />,
     );
     expect(meter().getAttribute("aria-valuetext")).toBe("100 sur 60");
-    expect(screen.getByText("100 sur 60")).toBeTruthy();
+    expect(screen.getByText("60")).toBeTruthy();
   });
 
   it("pins a value above the scale: aria-valuenow at max, the real value in the text", () => {
     const { container } = render(<LinearGauge value={120} max={100} title="Over" />);
     expect(meter().getAttribute("aria-valuenow")).toBe("100");
     expect(meter().getAttribute("aria-valuetext")).toBe("120 of 100");
-    expect(screen.getByText("120 of 100")).toBeTruthy();
+    expect(screen.getByText("120")).toBeTruthy();
     expect(container.querySelector<HTMLElement>(".raster-linear-gauge__fill")!.style.width).toBe(
       "100%",
     );

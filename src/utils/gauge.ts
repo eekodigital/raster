@@ -8,7 +8,7 @@ export type GaugeLabels = Pick<ChartLabelOverrides, "locale" | "noData" | "gauge
 /**
  * What a gauge shows, worked out from its props. A value that isn't a finite
  * number, or a scale that isn't (`min` below `max`), is no usable value: the
- * gauge is then not a meter, and `text` is `labels.noData`.
+ * gauge is then not a meter, and `valueText` and `text` are `labels.noData`.
  */
 export function gaugeState(
   value: number,
@@ -31,7 +31,9 @@ export function gaugeState(
     noData: labels.noData,
     /** The value held to the scale, for `aria-valuenow` and the drawing. */
     pinned: usable ? clamp(value, min, max) : 0,
-    /** "60 of 100": the real value, also when it is pinned. */
+    /** The visible text: the formatted real value ("60"), also when pinned, or `noData`. */
+    valueText: usable ? format(value) : labels.noData,
+    /** The spoken text for `aria-valuetext` ("60 of 100"), or `noData`. */
     text: usable
       ? labels.gaugeValue(
           { value: format(value), min: format(min), max: format(max), fromZero: min === 0 },

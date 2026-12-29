@@ -19,11 +19,11 @@ export type LinearGaugeProps = {
   title: string;
   color?: string;
   height?: number;
-  /** Formats the value, `min` and `max` in the visible text and `aria-valuetext`. Default: `Intl.NumberFormat(labels.locale)`. */
+  /** Formats the value in the visible text, and the value, `min` and `max` in `aria-valuetext`. Default: `Intl.NumberFormat(labels.locale)`. */
   formatValue?: (value: number) => string;
   /** `locale`, `noData` and `gaugeValue` ("60 of 100"), as for the other charts. */
   labels?: GaugeLabels;
-  /** Visible value text. Default: `labels.gaugeValue` ("60 of 100"). `aria-valuetext` still uses it. */
+  /** Visible value text. Default: the formatted value ("60"). Overrides the visible text only; `aria-valuetext` keeps `labels.gaugeValue` ("60 of 100"). */
   formatLabel?: (value: number, max: number) => string;
   className?: string;
 };
@@ -41,7 +41,13 @@ export function LinearGauge({
   className,
 }: LinearGaugeProps) {
   const labelId = useId();
-  const { usable, pinned, text, noData } = gaugeState(value, min, max, formatValue, labels);
+  const { usable, pinned, text, valueText, noData } = gaugeState(
+    value,
+    min,
+    max,
+    formatValue,
+    labels,
+  );
   const pct = `${fraction(pinned, min, max) * 100}%`;
   // Not a meter without a usable value: a meter needs aria-valuenow, and there is none to give.
   const aria = usable
@@ -61,7 +67,7 @@ export function LinearGauge({
           {title}
         </span>
         <span className="raster-linear-gauge__value">
-          {usable && formatLabel ? formatLabel(value, max) : text}
+          {usable && formatLabel ? formatLabel(value, max) : valueText}
         </span>
       </div>
       <div className="raster-linear-gauge__track" style={{ height }}>

@@ -25,9 +25,9 @@ export type GaugeProps = {
   /** Fixed diameter in px. Omit to fill the container's width. */
   size?: number;
   thickness?: number;
-  /** Formats the value, `min` and `max` in the visible text and `aria-valuetext`. Default: `Intl.NumberFormat(labels.locale)`. */
+  /** Formats the value in the visible text, and the value, `min` and `max` in `aria-valuetext`. Default: `Intl.NumberFormat(labels.locale)`. */
   formatValue?: (value: number) => string;
-  /** `locale`, `noData` and `gaugeValue` ("60 of 100"), as for the other charts. */
+  /** `locale`, `noData` and `gaugeValue` ("60 of 100", for `aria-valuetext`), as for the other charts. */
   labels?: GaugeLabels;
   /** The chart's root element, e.g. for `exportSVG` from `@eekodigital/raster/export`. */
   ref?: React.Ref<HTMLDivElement>;
@@ -55,9 +55,23 @@ export function Gauge({
 
   const radius = (size - thickness) / 2;
   const circumference = 2 * Math.PI * radius;
-  const { usable, pinned, text, noData } = gaugeState(value, min, max, formatValue, labels);
+  const { usable, pinned, text, valueText, noData } = gaugeState(
+    value,
+    min,
+    max,
+    formatValue,
+    labels,
+  );
   const offset = circumference * (1 - fraction(pinned, min, max));
   const c = size / 2;
+  // The centre text sits in a square inscribed in the inner circle (the ring's inside edge), then
+  // shrunk to 85% so there is clear space from the ring: side = inner diameter / sqrt(2) * 0.85.
+  const inner = Math.max(size - 2 * thickness, 0);
+  const box = (inner / Math.SQRT2) * 0.85;
+  const boxStart = c - box / 2;
+  // The value is bold, about 0.6em a character: shrink it so the longest text fits the box's width.
+  const valueSize = Math.min(inner * 0.3, box / (Math.max(valueText.length, 3) * 0.6));
+  const titleSize = Math.min(Math.max(inner * 0.12, 10), valueSize);
   // Not a meter without a usable value: a meter needs aria-valuenow, and there is none to give.
   const aria = usable
     ? {
@@ -109,10 +123,12 @@ export function Gauge({
             transform={`rotate(-90 ${c} ${c})`}
           />
         )}
-        <foreignObject x={0} y={0} width={size} height={size}>
+        <foreignObject x={boxStart} y={boxStart} width={box} height={box}>
           <div className="raster-gauge__centre">
-            <span className="raster-gauge__value">{text}</span>
-            <span id={labelId} className="raster-gauge__label">
+            <span className="raster-gauge__value" style={{ fontSize: valueSize }}>
+              {valueText}
+            </span>
+            <span id={labelId} className="raster-gauge__label" style={{ fontSize: titleSize }}>
               {title}
             </span>
           </div>

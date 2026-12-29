@@ -19,7 +19,8 @@ describe("Gauge", () => {
     expect(meter.getAttribute("aria-valuemin")).toBe("0");
     expect(meter.getAttribute("aria-valuemax")).toBe("1");
     expect(meter.getAttribute("aria-valuetext")).toBe("42% of 100%");
-    expect(screen.getByText("42% of 100%")).toBeTruthy();
+    expect(screen.getByText("42%")).toBeTruthy();
+    expect(screen.queryByText("42% of 100%")).toBeNull();
   });
 
   it("fills relative to min", () => {
@@ -63,16 +64,17 @@ describe("Gauge", () => {
 describe("Gauge value text", () => {
   const meter = () => screen.getByRole("meter");
 
-  it("says the value against the scale, visibly and in aria-valuetext", () => {
+  it("shows only the value visibly, and the scale in aria-valuetext", () => {
     render(<Gauge value={60} max={100} title="Score" />);
     expect(meter().getAttribute("aria-valuetext")).toBe("60 of 100");
-    expect(screen.getByText("60 of 100")).toBeTruthy();
+    expect(screen.getByText("60")).toBeTruthy();
+    expect(screen.queryByText("60 of 100")).toBeNull();
   });
 
   it("says the scale when it doesn't start at 0", () => {
     render(<Gauge value={45} min={20} max={100} title="Score" />);
     expect(meter().getAttribute("aria-valuetext")).toBe("45 on a scale of 20 to 100");
-    expect(screen.getByText("45 on a scale of 20 to 100")).toBeTruthy();
+    expect(screen.getByText("45")).toBeTruthy();
   });
 
   it("formats the value and the scale with formatValue", () => {
@@ -80,7 +82,7 @@ describe("Gauge value text", () => {
     expect(meter().getAttribute("aria-valuetext")).toBe("5 kg of 10 kg");
   });
 
-  it("can be reworded with labels.gaugeValue", () => {
+  it("rewords aria-valuetext with labels.gaugeValue, not the visible text", () => {
     render(
       <Gauge
         value={60}
@@ -90,14 +92,14 @@ describe("Gauge value text", () => {
       />,
     );
     expect(meter().getAttribute("aria-valuetext")).toBe("100 sur 60");
-    expect(screen.getByText("100 sur 60")).toBeTruthy();
+    expect(screen.getByText("60")).toBeTruthy();
   });
 
   it("pins a value above the scale: aria-valuenow at max, the real value in the text", () => {
     const { container } = render(<Gauge value={120} max={100} title="Over" size={100} />);
     expect(meter().getAttribute("aria-valuenow")).toBe("100");
     expect(meter().getAttribute("aria-valuetext")).toBe("120 of 100");
-    expect(screen.getByText("120 of 100")).toBeTruthy();
+    expect(screen.getByText("120")).toBeTruthy();
     const fill = container.querySelector(".raster-gauge__fill")!;
     expect(Number(fill.getAttribute("stroke-dashoffset"))).toBe(0);
   });
@@ -151,5 +153,35 @@ describe("Gauge locale", () => {
   it("formats the value in labels.locale by default", () => {
     render(<Gauge value={1234.5} max={2000} title="Views" labels={{ locale: "de" }} />);
     expect(screen.getByRole("meter").getAttribute("aria-valuetext")).toBe("1.234,5 of 2.000");
+  });
+});
+
+describe("Gauge centre text fits inside the ring", () => {
+  const box = (size: number, thickness?: number) => {
+    const { container } = render(
+      <Gauge value={1} max={2} title="T" size={size} thickness={thickness} />,
+    );
+    const fo = container.querySelector("foreignObject")!;
+    const inner = size - 2 * (thickness ?? 10);
+    return { fo, inner, w: Number(fo.getAttribute("width")), x: Number(fo.getAttribute("x")) };
+  };
+
+  it.each([80, 120, 200, 400])("keeps the text box inside the inner circle at size %i", (size) => {
+    const { inner, w, x } = box(size);
+    // A square of side w inscribed in the inner circle has a diagonal of w * sqrt(2), kept under the inner diameter.
+    expect(w * Math.SQRT2).toBeLessThan(inner);
+    expect(x).toBeCloseTo((size - w) / 2);
+  });
+
+  it("scales the value font with the inner radius and shrinks it for long text", () => {
+    const small = render(<Gauge value={5} max={9} title="T" size={100} />);
+    const big = render(<Gauge value={5} max={9} title="T" size={300} />);
+    const fs = (el: HTMLElement) =>
+      parseFloat((el.querySelector(".raster-gauge__value") as HTMLElement).style.fontSize);
+    expect(fs(big.container)).toBeGreaterThan(fs(small.container));
+    const long = render(<Gauge value={1200} max={2000} title="T" size={100} />);
+    expect(fs(long.container)).toBeLessThan(fs(small.container));
+    const none = render(<Gauge value={NaN} max={2000} title="T" size={100} />);
+    expect(fs(none.container)).toBeLessThan(fs(small.container));
   });
 });

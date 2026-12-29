@@ -631,13 +631,23 @@
 }
 
 .raster-gauge__value {
-  font-size: 1.5rem;
+  max-width: 100%;
+  white-space: nowrap;
+  font-size: 1.5rem; /* the component sets a size from the ring's inner radius */
   font-weight: 700;
   color: var(--raster-text, currentColor);
   line-height: 1;
 }
 
+/* A long title wraps to two lines, then truncates with an ellipsis. */
 .raster-gauge__label {
+  max-width: 100%;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
   font-size: 0.75rem;
   color: var(--raster-text-subtle, var(--raster-text, currentColor));
 }
