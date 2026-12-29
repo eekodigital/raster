@@ -428,6 +428,40 @@ export function drawnAsNamed(root: Element, { stacked = false } = {}): string[] 
   return out;
 }
 
+/**
+ * I3: no "No data" label of a bar chart lies over a bar or another label. A label's box is
+ * estimated at 7 px a character (the library's own estimate), 12 px high, turned with its text.
+ */
+export function missingLabelsClear(root: Element): string[] {
+  const boxes = [...root.querySelectorAll("text.raster-bar__missing")].map((el) => {
+    const w = (el.textContent ?? "").length * 7;
+    const [x, y] = [at(el, "x", "x"), at(el, "y", "y")];
+    const anchor = el.getAttribute("text-anchor");
+    const along = anchor === "end" ? [-w, 0] : anchor === "middle" ? [-w / 2, w / 2] : [0, w];
+    const rotated = /rotate\(-90/.test(el.getAttribute("transform") ?? "");
+    // Without `dy` the y is the baseline: the text sits above it.
+    const [above, below] = el.hasAttribute("dy") ? [6, 6] : [10, 2];
+    const box: Box = rotated
+      ? { x0: x - above, x1: x + below, y0: y - along[1], y1: y - along[0] }
+      : { x0: x + along[0], x1: x + along[1], y0: y - above, y1: y + below };
+    return { el, box };
+  });
+  const apart = (a: Box, b: Box) =>
+    a.x1 - b.x0 <= 1 || b.x1 - a.x0 <= 1 || a.y1 - b.y0 <= 1 || b.y1 - a.y0 <= 1;
+  const out: string[] = [];
+  const solid = bars(root).filter((b) => b.width > 1 && b.height > 1);
+  for (const [i, { el, box }] of boxes.entries()) {
+    for (const b of solid) {
+      if (!apart(box, { x0: b.x, x1: b.x + b.width, y0: b.y, y1: b.y + b.height }))
+        out.push(`I3: ${who(el)} lies over the bar "${b.name}"`);
+    }
+    for (const other of boxes.slice(i + 1)) {
+      if (!apart(box, other.box)) out.push(`I3: ${who(el)} lies over ${who(other.el)}`);
+    }
+  }
+  return out;
+}
+
 /** The data table's body rows as text, first cell included. */
 export function tableRows(root: Element): string[][] {
   return [...root.querySelectorAll("table tbody tr")].map((tr) =>

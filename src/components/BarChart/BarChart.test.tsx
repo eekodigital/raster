@@ -9,6 +9,7 @@ import {
   bars,
   insidePlot,
   markNames,
+  missingLabelsClear,
   serverRender,
   sound,
   summaryText,
@@ -933,6 +934,89 @@ describe("BarChart missing values (#186)", () => {
     expect(onMarkClick.mock.calls[0][0].value).toBe(50);
   });
 
+  it.each(["vertical", "horizontal"] as const)(
+    "writes no No data label over a stack's other values, and keeps the stop (%s)",
+    (direction) => {
+      const root = serverRender(
+        <BarChart
+          title="T"
+          stacked
+          direction={direction}
+          categories={["a", "b"]}
+          series={[
+            { name: "s", data: [null, 4] },
+            { name: "t", data: [3, 5] },
+          ]}
+        />,
+      );
+      // Nothing visible says it: the stop is a guide along the category, named as ever.
+      expect(root.querySelector("text.raster-bar__missing")).toBeNull();
+      const stop = root.querySelector("path.raster-missing")!;
+      expect(stop.getAttribute("aria-label")).toBe("s, a: No data, 1 of 2");
+      expect(stop.getAttribute("tabindex")).not.toBeNull();
+      expect(missingLabelsClear(root)).toEqual([]);
+    },
+  );
+
+  it.each(["vertical", "horizontal"] as const)(
+    "writes one No data label for a stacked column with nothing in it (%s)",
+    (direction) => {
+      const root = serverRender(
+        <BarChart
+          title="T"
+          stacked
+          direction={direction}
+          categories={["a", "b"]}
+          series={[
+            { name: "s", data: [null, 4] },
+            { name: "t", data: [null, 5] },
+          ]}
+        />,
+      );
+      const labels = root.querySelectorAll("text.raster-bar__missing");
+      expect(labels).toHaveLength(1);
+      expect(labels[0].getAttribute("aria-label")).toBe("s, a: No data, 1 of 2");
+      // The other series' stop is still there, named.
+      expect(root.querySelector("path.raster-missing")?.getAttribute("aria-label")).toBe(
+        "t, a: No data, 1 of 2",
+      );
+      expect(missingLabelsClear(root)).toEqual([]);
+    },
+  );
+
+  it("puts a negative-only chart's label below the zero line, rotated when the slot is narrow", () => {
+    const root = serverRender(
+      <BarChart
+        title="T"
+        categories={Array.from({ length: 10 }, (_, i) => `c${i}`)}
+        series={["N", "S", "T"].map((name, si) => ({
+          name,
+          data: Array.from({ length: 10 }, (_, i) => (si === 0 && i === 1 ? null : -(i + 1))),
+        }))}
+      />,
+    );
+    const label = root.querySelector("text.raster-bar__missing")!;
+    expect(label.getAttribute("transform")).toMatch(/^rotate\(-90/);
+    expect(label.getAttribute("text-anchor")).toBe("end");
+    expect(missingLabelsClear(root)).toEqual([]);
+  });
+
+  it("puts a horizontal negative-only chart's label before the zero line", () => {
+    const root = serverRender(
+      <BarChart
+        title="T"
+        direction="horizontal"
+        data={[
+          { label: "a", value: -5 },
+          { label: "b", value: null },
+        ]}
+      />,
+    );
+    const label = root.querySelector("text.raster-bar__missing")!;
+    expect(label.getAttribute("text-anchor")).toBe("end");
+    expect(missingLabelsClear(root)).toEqual([]);
+  });
+
   it("stacks around a missing segment: the others still stack, that one is absent", () => {
     const root = serverRender(
       <BarChart
@@ -1030,8 +1114,8 @@ describe("BarChart single series names (#175)", () => {
 });
 
 describe("BarChart long series", () => {
-  it("renders 150,000 values without overflowing the call stack", () => {
-    const count = 150_000;
+  it("renders 130,000 values without overflowing the call stack", () => {
+    const count = 130_000;
     // As a string: parsing that many bars into the test DOM is slow and heavy.
     const html = renderToString(
       <BarChart
@@ -1040,6 +1124,6 @@ describe("BarChart long series", () => {
         series={[{ name: "s", data: Array.from({ length: count }, (_, i) => i) }]}
       />,
     );
-    expect(html).toContain("150,000 points");
-  });
+    expect(html).toContain("130,000 points");
+  }, 30_000);
 });

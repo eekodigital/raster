@@ -32,6 +32,7 @@ import type { GaugeFixture, ValuesFixture } from "./test-utils/fixtures.js";
 import {
   drawnAsNamed,
   insidePlot,
+  missingLabelsClear,
   markNames,
   nameParts,
   namesAgree,
@@ -93,7 +94,16 @@ function cumulativeExtent(rows: (number | null)[][], count: number): [number, nu
   return [lo, hi];
 }
 
-type Check = "sound" | "plot" | "drawn" | "table" | "names" | "summary" | "tabs" | "ticks";
+type Check =
+  | "sound"
+  | "labels"
+  | "plot"
+  | "drawn"
+  | "table"
+  | "names"
+  | "summary"
+  | "tabs"
+  | "ticks";
 type Checks = Partial<Record<Check, () => string[]>>;
 
 type Mode = {
@@ -134,6 +144,7 @@ function categoryChecks(
   return {
     sound: () => sound(root),
     plot: () => insidePlot(root),
+    labels: () => missingLabelsClear(root),
     ...(drawn && { drawn: () => drawnAsNamed(root, { stacked }) }),
     table: () =>
       tableAgrees(
@@ -248,6 +259,7 @@ const MODES: Record<string, Mode> = {
   "BarChart vertical": barMode({}, false),
   "BarChart horizontal": barMode({ direction: "horizontal" }, false),
   "BarChart grouped": barMode({}, true),
+  "BarChart horizontal grouped": barMode({ direction: "horizontal" }, true),
   "BarChart stacked": barMode({ stacked: true }, true),
   "BarChart horizontal stacked": barMode({ stacked: true, direction: "horizontal" }, true),
   RadarChart: {

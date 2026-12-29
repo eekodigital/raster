@@ -335,8 +335,14 @@ export function BarChart({
         selected,
         dimmed: selection.selected !== null && !selected,
       });
-      if (v === null && noValues) {
-        // One centred No data says it all; the stop stays, as a guide along its category.
+      // A missing value's stop is a guide along its category, with no label of its own, when
+      // there is no room for one: nothing at all drawn, or a stack, whose slot is shared with the
+      // values stacked there (one label per column, when the whole column is missing).
+      const labelled =
+        !stacked ||
+        (si === rows.findIndex((_, s) => cell(s, i) === null) &&
+          rows.every((_, s) => cell(s, i) === null));
+      if (v === null && (noValues || !labelled)) {
         const r = barRect(si, i);
         const d = isHorizontal
           ? `M0 ${r.y + r.height / 2}H${plotWidth}`
@@ -544,6 +550,7 @@ export function BarChart({
         })}
 
         {bars}
+
         {noValues && (
           <text
             x={plotWidth / 2}
