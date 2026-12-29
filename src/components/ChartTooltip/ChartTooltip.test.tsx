@@ -165,9 +165,16 @@ describe("useChartTooltip", () => {
       return (
         <figure className="raster-chart">
           <div data-chart-container>
-            <button {...mark} onBlur={pinned ? undefined : mark.onBlur}>
-              mark
-            </button>
+            <svg width={20} height={20}>
+              <circle
+                {...mark}
+                onBlur={pinned ? undefined : mark.onBlur}
+                role="img"
+                aria-label="mark"
+                tabIndex={0}
+                r={5}
+              />
+            </svg>
             <ChartTooltip id={tip.tooltipId} {...tip.tooltipProps} />
           </div>
         </figure>
@@ -193,7 +200,7 @@ describe("useChartTooltip", () => {
 
     it("dismisses a tooltip the focus is showing, wherever it is pressed, and does nothing else", () => {
       render(<Probe />);
-      act(() => screen.getByRole("button").focus());
+      act(() => screen.getByRole("img", { name: "mark" }).focus());
       expect(tooltipVisible()).toBe(true);
       // Not heard by the page (a dialog's own listener), and cancelled (a native dialog's close).
       expect(press("Escape")).toEqual({ heard: false, cancelled: true });
@@ -207,7 +214,7 @@ describe("useChartTooltip", () => {
         return q === ":hover" ? this.classList.contains("raster-chart") : matches.call(this, q);
       });
       render(<Probe />);
-      fireEvent.mouseEnter(screen.getByRole("button"));
+      fireEvent.mouseEnter(screen.getByRole("img", { name: "mark" }));
       expect(tooltipVisible()).toBe(true);
       expect(press("Escape")).toEqual({ heard: false, cancelled: true });
       expect(tooltipVisible()).toBe(false);
@@ -217,7 +224,7 @@ describe("useChartTooltip", () => {
       const heard = vi.fn();
       document.addEventListener("keydown", heard, true);
       render(<Probe />);
-      act(() => screen.getByRole("button").focus());
+      act(() => screen.getByRole("img", { name: "mark" }).focus());
       act(() => {
         fireEvent.keyDown(document.body, { key: "Escape" });
       });
@@ -229,16 +236,16 @@ describe("useChartTooltip", () => {
       // A selected mark keeps its tooltip after blur and mouse-leave; Escape belongs to whatever
       // else is open (a menu, a dialog), so it is neither cancelled nor stopped.
       render(<Probe pinned />);
-      act(() => screen.getByRole("button").focus());
-      act(() => screen.getByRole("button").blur());
+      act(() => screen.getByRole("img", { name: "mark" }).focus());
+      act(() => screen.getByRole("img", { name: "mark" }).blur());
       expect(tooltipVisible()).toBe(true);
       expect(press("Escape")).toEqual({ heard: true, cancelled: false });
     });
 
     it("is left alone when no tooltip is showing", () => {
       render(<Probe />);
-      act(() => screen.getByRole("button").focus());
-      act(() => screen.getByRole("button").blur());
+      act(() => screen.getByRole("img", { name: "mark" }).focus());
+      act(() => screen.getByRole("img", { name: "mark" }).blur());
       expect(tooltipVisible()).toBe(false);
       expect(press("Escape")).toEqual({ heard: true, cancelled: false });
       // And before one has ever been shown.
@@ -248,7 +255,7 @@ describe("useChartTooltip", () => {
 
     it("leaves other keys alone while a tooltip is showing", () => {
       render(<Probe />);
-      act(() => screen.getByRole("button").focus());
+      act(() => screen.getByRole("img", { name: "mark" }).focus());
       expect(press("a")).toEqual({ heard: true, cancelled: false });
       expect(tooltipVisible()).toBe(true);
     });
