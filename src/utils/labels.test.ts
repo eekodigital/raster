@@ -201,6 +201,16 @@ describe("labels", () => {
     expect(labels.chartNames.bar).toBe("Balkendiagramm");
   });
 
+  it("keeps the default for any label an override leaves undefined", () => {
+    const labels = resolveLabels({ noDataCount: undefined, locale: undefined, noData: "Gap" });
+    expect(labels.noDataCount).toBe(DEFAULT_LABELS.noDataCount);
+    expect(labels.locale).toBe(DEFAULT_LABELS.locale);
+    expect(labels.noData).toBe("Gap");
+    expect(labels.noDataCount(2, numberFormatter("en"))).toBe(
+      DEFAULT_LABELS.noDataCount(2, numberFormatter("en")),
+    );
+  });
+
   it("falls back to the generic chart label with neither a type nor a name", () => {
     // Only reachable from plain JS or a cast: the type needs one or the other.
     const parts = { series: 1, points: 2 } as Parameters<typeof summarize>[0];

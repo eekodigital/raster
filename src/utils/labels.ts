@@ -262,8 +262,8 @@ export function resolveLabels(overrides?: ChartLabelOverrides): ChartLabels {
   return overrides
     ? {
         ...DEFAULT_LABELS,
-        ...overrides,
-        // A name left undefined (say, a missing translation) keeps its default.
+        // A label left undefined (say, a missing translation) keeps its default.
+        ...Object.fromEntries(Object.entries(overrides).filter(([, label]) => label !== undefined)),
         chartNames: {
           ...DEFAULT_LABELS.chartNames,
           ...Object.fromEntries(
