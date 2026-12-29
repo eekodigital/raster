@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { axe } from "../../test-utils/axe.js";
 import { focusedName, openTable, press, tableText, tabStops } from "../../test-utils/chart.js";
@@ -831,6 +831,39 @@ describe("LineChart dense mode", () => {
     expect(onSelect).toHaveBeenLastCalledWith({ series: 1, point: 150 });
     fireEvent.pointerLeave(hit);
     expect(container.querySelector(".raster-line__marker:not([data-selected])")).toBeNull();
+  });
+
+  it("keeps the tooltip a moment after the pointer leaves, so it can be hovered (WCAG 1.4.13)", () => {
+    vi.useFakeTimers();
+    try {
+      const { container } = render(
+        <LineChart series={[big(300)]} categories={days(300)} title="V" />,
+      );
+      const hit = container.querySelector(".raster-line__hit")!;
+      const tip = () => container.querySelector(".raster-line__overlay + .raster-tooltip")!;
+      fireEvent.pointerMove(hit, { clientX: 33 + 341, clientY: 20 });
+      expect(tip().hasAttribute("data-visible")).toBe(true);
+      // Leaving the plot doesn't hide it at once.
+      fireEvent.pointerLeave(hit);
+      expect(tip().hasAttribute("data-visible")).toBe(true);
+      // Reaching the tooltip keeps it open.
+      act(() => void vi.advanceTimersByTime(100));
+      fireEvent.mouseEnter(tip());
+      act(() => void vi.advanceTimersByTime(1000));
+      expect(tip().hasAttribute("data-visible")).toBe(true);
+      // Leaving the tooltip hides it after the delay.
+      fireEvent.mouseLeave(tip());
+      expect(tip().hasAttribute("data-visible")).toBe(true);
+      act(() => void vi.advanceTimersByTime(1000));
+      expect(tip().hasAttribute("data-visible")).toBe(false);
+      // Without going to the tooltip, it hides after the delay too.
+      fireEvent.pointerMove(hit, { clientX: 33 + 341, clientY: 20 });
+      fireEvent.pointerLeave(hit);
+      act(() => void vi.advanceTimersByTime(1000));
+      expect(tip().hasAttribute("data-visible")).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("keeps pointer and keyboard apart: hovering doesn't move the slider, blur keeps the hover", () => {

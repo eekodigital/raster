@@ -71,6 +71,8 @@ export function DenseOverlay({
   const [hover, setHover] = useState<Point | null>(null);
   const tooltip = useChartTooltip();
   const markers = useRef(new Map<string, SVGPathElement>());
+  // Set when the pointer leaves: the tooltip then stays for the leave delay, so the pointer can reach it.
+  const lingering = useRef(false);
 
   // The tooltip follows the pointer, else the focused slider's point.
   const shown = hover ?? (focused && counts[cs] ? current : null);
@@ -80,12 +82,13 @@ export function DenseOverlay({
     const el = shownKey && markers.current.get(shownKey);
     const box = el && el.closest("[data-chart-container]");
     if (el && box && shown) {
+      lingering.current = false;
       show(
         label(shown.series, shown.point),
         el.getBoundingClientRect(),
         box.getBoundingClientRect(),
       );
-    } else hide();
+    } else if (!lingering.current) hide();
     // oxlint-disable-next-line exhaustive-deps -- `shown` and `label` are keyed by shownKey.
   }, [shownKey, width, height, show, hide]);
 
@@ -169,10 +172,18 @@ export function DenseOverlay({
             height={Math.max(plotHeight, 0)}
             fill="transparent"
             onPointerMove={(e) => {
+              lingering.current = false;
               const at = pointAt(e);
               if (!same(at, hover)) setHover(at);
             }}
-            onPointerLeave={() => setHover(null)}
+            onPointerLeave={() => {
+              setHover(null);
+              // A focused slider keeps its own tooltip.
+              if (focused) return;
+              lingering.current = true;
+              // The same short delay as a mark's, which the pointer entering the tooltip cancels.
+              tooltip.handlers("").onMouseLeave();
+            }}
             onClick={(e) => {
               const at = pointAt(e);
               if (at && activate) activate(at.series, at.point);
