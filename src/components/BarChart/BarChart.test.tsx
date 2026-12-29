@@ -1127,3 +1127,42 @@ describe("BarChart long series", () => {
     expect(html).toContain("130,000 points");
   }, 30_000);
 });
+
+describe("BarChart baseline over the bars", () => {
+  // The stacked separator is a 2px stroke around each bar: it must not erase the axis or zero line.
+  it.each([
+    ["stacked", { stacked: true }],
+    ["grouped", {}],
+  ])("draws the axis and the zero line after the bars (%s)", (_, props) => {
+    for (const direction of ["vertical", "horizontal"] as const) {
+      for (const data of [
+        [3, 5],
+        [3, -5],
+      ]) {
+        const root = serverRender(
+          <BarChart
+            title="T"
+            direction={direction}
+            categories={["a", "b"]}
+            series={[
+              { name: "s", data },
+              { name: "t", data },
+            ]}
+            {...props}
+          />,
+        );
+        const last = [...root.querySelectorAll("rect.raster-bar__bar")].at(-1)!;
+        const baselines = root.querySelectorAll(
+          "line.raster-chart__axis, line.raster-chart__grid--zero, line.raster-chart__edge",
+        );
+        expect(baselines.length).toBeGreaterThan(0);
+        for (const line of baselines) {
+          expect(
+            last.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING,
+            `${direction} ${data}: ${line.getAttribute("class")}`,
+          ).toBeTruthy();
+        }
+      }
+    }
+  });
+});

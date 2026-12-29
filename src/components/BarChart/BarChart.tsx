@@ -459,45 +459,6 @@ export function BarChart({
           );
         })}
 
-        {crosses &&
-          (isHorizontal ? (
-            <line
-              x1={valueScale(0)}
-              x2={valueScale(0)}
-              y1={0}
-              y2={plotHeight}
-              className="raster-chart__grid raster-chart__grid--zero"
-            />
-          ) : (
-            <line
-              x1={0}
-              x2={plotWidth}
-              y1={valueScale(0)}
-              y2={valueScale(0)}
-              className="raster-chart__grid raster-chart__grid--zero"
-            />
-          ))}
-
-        {/* Below zero the zero line is the only solid one; the plot edge is an ordinary gridline,
-            drawn only when the value axis has gridlines. */}
-        {crosses && !(isHorizontal ? showVGrid : showHGrid) ? null : isHorizontal ? (
-          <line
-            x1={0}
-            x2={0}
-            y1={0}
-            y2={plotHeight}
-            className={crosses ? "raster-chart__grid raster-chart__edge" : "raster-chart__axis"}
-          />
-        ) : (
-          <line
-            x1={0}
-            x2={plotWidth}
-            y1={plotHeight}
-            y2={plotHeight}
-            className={crosses ? "raster-chart__grid raster-chart__edge" : "raster-chart__axis"}
-          />
-        )}
-
         {xLabel && !(noValues && isHorizontal) && (
           <text
             x={plotWidth / 2}
@@ -550,6 +511,46 @@ export function BarChart({
         })}
 
         {bars}
+
+        {/* The axis and the zero line go over the bars: a stack's separator would erase them. */}
+        {crosses &&
+          (isHorizontal ? (
+            <line
+              x1={valueScale(0)}
+              x2={valueScale(0)}
+              y1={0}
+              y2={plotHeight}
+              className="raster-chart__grid raster-chart__grid--zero"
+            />
+          ) : (
+            <line
+              x1={0}
+              x2={plotWidth}
+              y1={valueScale(0)}
+              y2={valueScale(0)}
+              className="raster-chart__grid raster-chart__grid--zero"
+            />
+          ))}
+
+        {/* Below zero the zero line is the only solid one; the plot edge is an ordinary gridline,
+            drawn only when the value axis has gridlines. */}
+        {crosses && !(isHorizontal ? showVGrid : showHGrid) ? null : isHorizontal ? (
+          <line
+            x1={0}
+            x2={0}
+            y1={0}
+            y2={plotHeight}
+            className={crosses ? "raster-chart__grid raster-chart__edge" : "raster-chart__axis"}
+          />
+        ) : (
+          <line
+            x1={0}
+            x2={plotWidth}
+            y1={plotHeight}
+            y2={plotHeight}
+            className={crosses ? "raster-chart__grid raster-chart__edge" : "raster-chart__axis"}
+          />
+        )}
 
         {noValues && (
           <text
